@@ -51,3 +51,5 @@ back-to-top), plus a sticky mobile CTA bar rendered directly in `page.tsx`.
 [components](../README.md)
 
 Buttons, inputs, labels, selects, switches and tooltips used here, and cn, are imported from `@merqo/ui/primitives`; there are no local copies.
+
+Kit status badges (`gold` for piloting, `muted` otherwise) use the shared `Badge`.

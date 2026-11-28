@@ -84,7 +84,8 @@ export function GrantSubscriptionForm({
     e.preventDefault();
     if (pending) return;
     const parsedPrice = parseDollarsToCents(price);
-    if (!parsedPrice.ok) {
+    const priceCents = parsedPrice.ok ? parsedPrice.cents : undefined;
+    if (priceCents === undefined) {
       toast.error("Enter the price as dollars, for example 49.00.");
       return;
     }
@@ -93,7 +94,7 @@ export function GrantSubscriptionForm({
         email,
         planSlug: slug,
         interval,
-        priceCents: parsedPrice.cents ?? 0,
+        priceCents,
         periodStart,
         renewalAnchor: anchor,
         founder,

@@ -17,4 +17,4 @@ Founder Telegram alerts use the Vault setup described in DEPLOY.md. The migratio
 
 DEPLOY.md step 7 covers printkit: after migration `0042` adds its `push_only` row, set `app_url` and `provision_secret` so entitlement pushes reach it.
 
-Shared UI primitives (button, input, label, select, switch, tooltip) and `cn` now come from `@merqo/ui/primitives`; only `src/components/ui/badge.tsx` remains a local primitive.
+Shared UI primitives (button, input, label, select, switch, tooltip, badge) and `cn` now come from `@merqo/ui/primitives`; Badge comes from there too, so no local primitive remains.

@@ -7,8 +7,16 @@ import {
 
 export { errorReasons, weakPasswordMessage };
 
-/** Supabase's duplicate-signup message; callers treat it as a normal signup. */
-export const ALREADY_REGISTERED = /already (registered|been registered)/i;
+/**
+ * True for Supabase's duplicate-signup error, whether it arrives as a message
+ * or only as a code; callers treat it as a normal signup.
+ */
+export function isAlreadyRegistered(error: {
+  message?: string;
+  code?: string;
+}): boolean {
+  return authErrorKind(error) === "email_exists";
+}
 
 // Neutral on purpose: naming an existing account would let anyone probe
 // which emails are registered.

@@ -38,3 +38,5 @@ The page shows plain "Could not ... Try again." errors through `authErrorCopy` i
 Buttons, inputs, labels, selects, switches and tooltips used here, and cn, are imported from `@merqo/ui/primitives`; there are no local copies.
 
 The page reads ?error=link after mount and shows the expired-link message; page.dom.test.tsx covers it.
+
+Duplicate signups are detected with `isAlreadyRegistered` (message or error code) from `lib/auth-error-copy.ts`, so the page never reveals an existing account.

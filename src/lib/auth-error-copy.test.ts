@@ -1,5 +1,23 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { authErrorCopy } from "./auth-error-copy";
+import { authErrorCopy, isAlreadyRegistered } from "./auth-error-copy";
+
+describe("isAlreadyRegistered", () => {
+  it("matches the message, a code-only error and 'already exists'", () => {
+    expect(isAlreadyRegistered({ message: "User already registered" })).toBe(
+      true,
+    );
+    expect(isAlreadyRegistered({ code: "user_already_exists" })).toBe(true);
+    expect(isAlreadyRegistered({ code: "email_exists" })).toBe(true);
+    expect(isAlreadyRegistered({ message: "Email already exists" })).toBe(true);
+  });
+
+  it("does not match other errors", () => {
+    expect(isAlreadyRegistered({ message: "Invalid login credentials" })).toBe(
+      false,
+    );
+    expect(isAlreadyRegistered({})).toBe(false);
+  });
+});
 
 describe("authErrorCopy", () => {
   afterEach(() => vi.restoreAllMocks());
