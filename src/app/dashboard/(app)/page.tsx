@@ -14,6 +14,7 @@ import {
   type VendorMetricsResult,
 } from "@/lib/vendor-metrics-client";
 import { VendorKitCard } from "./vendor-kit-card";
+import { PlanOrdersSection } from "./plan-orders-section";
 import { KitDiscoveryCard } from "@/components/dashboard/kit-discovery-card";
 import { ActivateKitsButton } from "@/components/dashboard/activate-kits-button";
 import { KitCardCta } from "@/components/dashboard/kit-card-cta";
@@ -201,6 +202,8 @@ export default async function DashboardPage() {
           </div>
         )}
       </section>
+
+      <PlanOrdersSection />
     </>
   );
 }

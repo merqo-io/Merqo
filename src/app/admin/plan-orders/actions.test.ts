@@ -1,0 +1,83 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const m = vi.hoisted(() => ({
+  requireMerqoTeam: vi.fn(),
+  recordAudit: vi.fn(),
+  reconcileOrder: vi.fn(),
+  cancelOrder: vi.fn(),
+  getOrder: vi.fn(),
+  revalidatePath: vi.fn(),
+}));
+vi.mock("@/lib/team", () => ({ requireMerqoTeam: m.requireMerqoTeam }));
+vi.mock("@/lib/admin", () => ({ recordAudit: m.recordAudit }));
+vi.mock("@/lib/plan-orders/service", () => ({
+  reconcileOrder: m.reconcileOrder,
+  cancelOrder: m.cancelOrder,
+}));
+vi.mock("@/lib/plan-orders/store", () => ({ getOrder: m.getOrder }));
+vi.mock("next/cache", () => ({ revalidatePath: m.revalidatePath }));
+
+import { cancelPlanOrderAction, checkPlanOrderAction } from "./actions";
+
+const ID = "11111111-1111-4111-8111-111111111111";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  vi.stubEnv("PLAN_ORDERS_ENABLED", "true");
+  m.requireMerqoTeam.mockResolvedValue({ user: { id: "admin-1" } });
+  m.reconcileOrder.mockResolvedValue("granted");
+  m.getOrder.mockResolvedValue({ status: "granted", grantRef: "sub-1" });
+  m.cancelOrder.mockResolvedValue(true);
+});
+
+describe("checkPlanOrderAction", () => {
+  it("reconciles and audits the order id with the grant reference", async () => {
+    expect(await checkPlanOrderAction({ id: ID })).toEqual({ success: true });
+    expect(m.reconcileOrder).toHaveBeenCalledWith(ID);
+    expect(m.recordAudit).toHaveBeenCalledWith(
+      "admin-1",
+      "check_plan_order",
+      ID,
+      {
+        outcome: "granted",
+        status: "granted",
+        grant_ref: "sub-1",
+      },
+    );
+  });
+
+  it("does nothing with the flag off", async () => {
+    vi.stubEnv("PLAN_ORDERS_ENABLED", "false");
+    expect((await checkPlanOrderAction({ id: ID })).success).toBe(false);
+    expect(m.reconcileOrder).not.toHaveBeenCalled();
+  });
+
+  it("rejects a malformed id", async () => {
+    expect((await checkPlanOrderAction({ id: "nope" })).success).toBe(false);
+    expect(m.reconcileOrder).not.toHaveBeenCalled();
+  });
+
+  it("reports a paykit failure without throwing", async () => {
+    m.reconcileOrder.mockRejectedValue(new Error("paykit down"));
+    expect((await checkPlanOrderAction({ id: ID })).success).toBe(false);
+  });
+});
+
+describe("cancelPlanOrderAction", () => {
+  it("cancels and audits", async () => {
+    expect(await cancelPlanOrderAction({ id: ID })).toEqual({ success: true });
+    expect(m.recordAudit).toHaveBeenCalledWith(
+      "admin-1",
+      "cancel_plan_order",
+      ID,
+      {},
+    );
+  });
+
+  it("refuses an order that can no longer be cancelled", async () => {
+    m.cancelOrder.mockResolvedValue(false);
+    expect((await cancelPlanOrderAction({ id: ID })).success).toBe(false);
+    expect(m.recordAudit).not.toHaveBeenCalled();
+  });
+});

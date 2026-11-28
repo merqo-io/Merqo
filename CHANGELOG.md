@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- PayNow plan orders, off unless `PLAN_ORDERS_ENABLED=true`: a vendor can pay for any active plan through paykit (amount copied from `merqo.plans`), and the hub grants the plan once the payment is confirmed, checked from the return URL, an admin "Check payment" button on `/admin/plan-orders`, and a daily cron. Needs migration `0049`, env `PAYKIT_URL`, `PAYKIT_KIT_SECRET`, `PAYKIT_OWNER_VENDOR_ID`, and a paykit kit key. Nothing changes for vendors while the flag is off.
 - Demo video recorder (`scripts/demo`, `pnpm demo:record` and `pnpm demo:compose`): records the `one-account` scene (sign up, land on the kit dashboard) against a local Supabase and composes a captioned 1080x1920 clip. Copied from qkit, with the generic core kept apart from Merqo's flows and brand text.
 
 ### Changed

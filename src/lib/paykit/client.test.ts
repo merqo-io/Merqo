@@ -1,0 +1,95 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PaykitError, createCheckout, lookupCheckout } from "./client";
+
+const TX = "11111111-1111-4111-8111-111111111111";
+const fetchMock = vi.fn();
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", fetchMock);
+  vi.stubEnv("PAYKIT_URL", "https://paykit.test/");
+  vi.stubEnv("PAYKIT_KIT_SECRET", "kit-secret");
+  vi.stubEnv("PAYKIT_OWNER_VENDOR_ID", "owner-1");
+  fetchMock.mockReset();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status });
+
+describe("createCheckout", () => {
+  it("posts the owner as seller with the kit bearer and returns the pay url", async () => {
+    fetchMock.mockResolvedValue(
+      json({
+        type: "qr",
+        transaction_id: TX,
+        status: "pending",
+        pay_url: "https://paykit.test/pay/x?k=t",
+        payload: "p",
+      }),
+    );
+    const res = await createCheckout({
+      orderRef: "order-1",
+      amountCents: 1200,
+      returnUrl: "https://merqo.test/api/plan-orders/return",
+      title: "Plan payment",
+    });
+    expect(res.pay_url).toBe("https://paykit.test/pay/x?k=t");
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://paykit.test/api/v1/checkout");
+    expect(init.headers.Authorization).toBe("Bearer kit-secret");
+    expect(JSON.parse(init.body)).toMatchObject({
+      vendor_id: "owner-1",
+      order_ref: "order-1",
+      amount_cents: 1200,
+    });
+  });
+
+  it("throws on a paykit error status", async () => {
+    fetchMock.mockResolvedValue(json({ error: "x" }, 401));
+    await expect(
+      createCheckout({
+        orderRef: "o",
+        amountCents: 1,
+        returnUrl: "https://merqo.test/r",
+        title: "t",
+      }),
+    ).rejects.toBeInstanceOf(PaykitError);
+  });
+
+  it("throws when paykit is not configured", async () => {
+    vi.stubEnv("PAYKIT_KIT_SECRET", "");
+    await expect(lookupCheckout("o")).rejects.toThrow("not configured");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("lookupCheckout", () => {
+  it("returns the status for an order", async () => {
+    fetchMock.mockResolvedValue(
+      json({
+        transaction_id: TX,
+        status: "confirmed",
+        confirmed_at: "2026-11-29T01:00:00Z",
+      }),
+    );
+    const res = await lookupCheckout("a b");
+    expect(res?.status).toBe("confirmed");
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://paykit.test/api/v1/checkout?order_ref=a%20b",
+    );
+  });
+
+  it("returns null on 404", async () => {
+    fetchMock.mockResolvedValue(json({ error: "Not found" }, 404));
+    expect(await lookupCheckout("o")).toBeNull();
+  });
+
+  it("throws when the network fails", async () => {
+    fetchMock.mockRejectedValue(new Error("down"));
+    await expect(lookupCheckout("o")).rejects.toBeInstanceOf(PaykitError);
+  });
+});
