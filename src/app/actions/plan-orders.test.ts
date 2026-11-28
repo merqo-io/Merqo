@@ -3,9 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({
   loadVendorContext: vi.fn(),
   startPlanOrder: vi.fn(),
-  headers: vi.fn(),
 }));
-vi.mock("next/headers", () => ({ headers: m.headers }));
 vi.mock("@/lib/vendor", () => ({ loadVendorContext: m.loadVendorContext }));
 vi.mock("@/lib/plan-orders/service", () => ({
   startPlanOrder: m.startPlanOrder,
@@ -17,9 +15,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.stubEnv("PLAN_ORDERS_ENABLED", "true");
-  m.headers.mockResolvedValue(
-    new Headers({ host: "merqo.test", "x-forwarded-proto": "https" }),
-  );
+  vi.stubEnv("PLAN_ORDERS_RETURN_ORIGIN", "https://merqo.test");
   m.loadVendorContext.mockResolvedValue({ user: { id: "vendor-1" } });
   m.startPlanOrder.mockResolvedValue({ ok: true, url: "https://pay.test/x" });
 });
@@ -53,5 +49,21 @@ describe("startPlanOrderAction", () => {
     m.startPlanOrder.mockRejectedValue(new Error("paykit down"));
     const res = await startPlanOrderAction("tier-a");
     expect(res.success).toBe(false);
+  });
+
+  it("refuses when the return origin is not configured", async () => {
+    vi.stubEnv("PLAN_ORDERS_RETURN_ORIGIN", "");
+    expect((await startPlanOrderAction("tier-a")).success).toBe(false);
+    expect(m.startPlanOrder).not.toHaveBeenCalled();
+  });
+
+  it("keeps only the origin of the configured value", async () => {
+    vi.stubEnv("PLAN_ORDERS_RETURN_ORIGIN", "https://merqo.test/some/path?x=1");
+    await startPlanOrderAction("tier-a");
+    expect(m.startPlanOrder).toHaveBeenCalledWith(
+      expect.objectContaining({
+        returnUrl: "https://merqo.test/api/plan-orders/return",
+      }),
+    );
   });
 });

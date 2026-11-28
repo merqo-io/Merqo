@@ -22,10 +22,23 @@ export interface PlanOrder {
   createdAt: string;
   confirmedAt: string | null;
   grantedAt: string | null;
+  grantedBy: GrantedBy | null;
+  grantedByAdminId: string | null;
+  problem: string | null;
 }
 
+export type GrantedBy = "cron" | "return" | "admin";
+
+/** Who is driving a grant; the admin id is kept when an admin does. */
+export interface GrantActor {
+  by: GrantedBy;
+  adminId?: string;
+}
+
+const LATE_PAYMENT_DAYS = 30;
+
 const COLUMNS =
-  "id, vendor_id, plan_slug, amount_cents, status, paykit_transaction_id, pay_url, grant_ref, created_at, confirmed_at, granted_at";
+  "id, vendor_id, plan_slug, amount_cents, status, paykit_transaction_id, pay_url, grant_ref, created_at, confirmed_at, granted_at, granted_by, granted_by_admin_id, problem";
 
 interface Row {
   id: string;
@@ -39,6 +52,9 @@ interface Row {
   created_at: string;
   confirmed_at: string | null;
   granted_at: string | null;
+  granted_by: GrantedBy | null;
+  granted_by_admin_id: string | null;
+  problem: string | null;
 }
 
 function toOrder(r: Row): PlanOrder {
@@ -54,6 +70,9 @@ function toOrder(r: Row): PlanOrder {
     createdAt: r.created_at,
     confirmedAt: r.confirmed_at,
     grantedAt: r.granted_at,
+    grantedBy: r.granted_by,
+    grantedByAdminId: r.granted_by_admin_id,
+    problem: r.problem,
   };
 }
 
@@ -81,13 +100,20 @@ export async function listRecentOrders(limit: number): Promise<PlanOrder[]> {
   return ((data ?? []) as Row[]).map(toOrder);
 }
 
-/** Orders that can still move: not granted, cancelled or expired. */
+/** Orders that can still move: not granted or cancelled. Orders that expired
+ *  within `LATE_PAYMENT_DAYS` stay in so a payment made after the deadline is
+ *  still granted. */
 export async function listOpenOrders(vendorId?: string): Promise<PlanOrder[]> {
   const supabase = await createServiceClient();
+  const lateCutoff = new Date(
+    Date.now() - LATE_PAYMENT_DAYS * 86_400_000,
+  ).toISOString();
   let query = supabase
     .from("plan_orders")
     .select(COLUMNS)
-    .in("status", ["pending", "paid_claimed", "confirmed"])
+    .or(
+      `status.in.(pending,paid_claimed,confirmed),and(status.eq.expired,created_at.gte.${lateCutoff})`,
+    )
     .order("created_at", { ascending: true })
     .limit(200);
   if (vendorId) query = query.eq("vendor_id", vendorId);
@@ -181,11 +207,20 @@ export async function transition(
   return (data ?? []).length > 0;
 }
 
+function actorColumns(actor: GrantActor) {
+  return {
+    granted_by: actor.by,
+    granted_by_admin_id: actor.adminId ?? null,
+  };
+}
+
 /** Take the one-time right to grant a confirmed order: only the run that sets
- *  `granted_at` from null proceeds. */
+ *  `granted_at` from null proceeds. A late payment on an expired order
+ *  counts. */
 export async function claimGrant(
   id: string,
   confirmedAt: string,
+  actor: GrantActor,
 ): Promise<boolean> {
   const supabase = await createServiceClient();
   const { data, error } = await supabase
@@ -194,12 +229,36 @@ export async function claimGrant(
       status: "confirmed",
       confirmed_at: confirmedAt,
       granted_at: new Date().toISOString(),
+      ...actorColumns(actor),
     })
     .eq("id", id)
-    .in("status", ["pending", "paid_claimed", "confirmed"])
+    .in("status", ["pending", "paid_claimed", "confirmed", "expired"])
     .is("granted_at", null)
     .select("id");
   if (error) throw new Error(`plan order claim: ${error.message}`);
+  return (data ?? []).length > 0;
+}
+
+/** Take over a claim whose run died before it recorded a grant: still
+ *  confirmed, no grant reference, claimed at or before `staleBefore`. */
+export async function reclaimStaleGrant(
+  id: string,
+  staleBefore: string,
+  actor: GrantActor,
+): Promise<boolean> {
+  const supabase = await createServiceClient();
+  const { data, error } = await supabase
+    .from("plan_orders")
+    .update({
+      granted_at: new Date().toISOString(),
+      ...actorColumns(actor),
+    })
+    .eq("id", id)
+    .eq("status", "confirmed")
+    .is("grant_ref", null)
+    .lte("granted_at", staleBefore)
+    .select("id");
+  if (error) throw new Error(`plan order reclaim: ${error.message}`);
   return (data ?? []).length > 0;
 }
 
@@ -208,7 +267,11 @@ export async function releaseGrant(id: string): Promise<void> {
   const supabase = await createServiceClient();
   const { error } = await supabase
     .from("plan_orders")
-    .update({ granted_at: null })
+    .update({
+      granted_at: null,
+      granted_by: null,
+      granted_by_admin_id: null,
+    })
     .eq("id", id)
     .eq("status", "confirmed");
   if (error) throw new Error(`plan order release: ${error.message}`);
@@ -221,6 +284,50 @@ export async function markGranted(id: string, grantRef: string): Promise<void> {
     .update({ status: "granted", grant_ref: grantRef })
     .eq("id", id);
   if (error) throw new Error(`plan order grant mark: ${error.message}`);
+}
+
+/** Record, or clear with null, why an order cannot be granted. */
+export async function setProblem(
+  id: string,
+  problem: string | null,
+): Promise<void> {
+  const supabase = await createServiceClient();
+  const { error } = await supabase
+    .from("plan_orders")
+    .update({ problem })
+    .eq("id", id);
+  if (error) throw new Error(`plan order problem: ${error.message}`);
+}
+
+/** An event pass this order already minted before its run died. Passes are
+ *  matched on vendor, creator and prepaid amount from the order's confirmation
+ *  on, skipping any pass another order already recorded as its grant. */
+export async function findMintedEventPass(
+  order: PlanOrder,
+): Promise<string | null> {
+  if (!order.confirmedAt) return null;
+  const supabase = await createServiceClient();
+  const { data, error } = await supabase
+    .from("event_passes")
+    .select("id")
+    .eq("vendor_id", order.vendorId)
+    .eq("created_by", order.vendorId)
+    .eq("prepaid_cents", order.amountCents)
+    .gte("created_at", order.confirmedAt)
+    .order("created_at", { ascending: true })
+    .limit(20);
+  if (error) throw new Error(`event pass read: ${error.message}`);
+  const ids = ((data ?? []) as { id: string }[]).map((r) => r.id);
+  if (ids.length === 0) return null;
+  const { data: used, error: usedError } = await supabase
+    .from("plan_orders")
+    .select("grant_ref")
+    .in("grant_ref", ids);
+  if (usedError) throw new Error(`plan order read: ${usedError.message}`);
+  const taken = new Set(
+    ((used ?? []) as { grant_ref: string }[]).map((r) => r.grant_ref),
+  );
+  return ids.find((id) => !taken.has(id)) ?? null;
 }
 
 export async function vendorEmail(vendorId: string): Promise<string | null> {

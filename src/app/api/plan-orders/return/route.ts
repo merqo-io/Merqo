@@ -14,7 +14,7 @@ export async function GET(request: Request): Promise<Response> {
   const { user } = await loadVendorContext();
   if (!user) return NextResponse.redirect(new URL("/login", request.url));
   try {
-    await reconcileOpenOrders(user.id);
+    await reconcileOpenOrders({ by: "return" }, user.id);
   } catch (err) {
     console.error("plan order return reconcile failed", err);
   }

@@ -52,6 +52,7 @@ describe("GET /api/cron/plan-orders", () => {
     const res = await call("Bearer s3cret");
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ checked: 2, granted: 1 });
+    expect(reconcileOpenOrders).toHaveBeenCalledWith({ by: "cron" });
   });
 
   it("reports a failed sweep as 500", async () => {

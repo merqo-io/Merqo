@@ -1,16 +1,22 @@
 "use client";
 import { useState, useTransition } from "react";
 import { Button } from "@merqo/ui/primitives";
-import { cancelPlanOrderAction, checkPlanOrderAction } from "./actions";
+import {
+  cancelPlanOrderAction,
+  checkPlanOrderAction,
+  retryPlanOrderGrantAction,
+} from "./actions";
 
 export function OrderButtons({
   id,
   open,
   cancellable,
+  stuck,
 }: {
   id: string;
   open: boolean;
   cancellable: boolean;
+  stuck: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +41,16 @@ export function OrderButtons({
       >
         {pending ? "Checking…" : "Check payment"}
       </Button>
+      {stuck && (
+        <Button
+          type="button"
+          size="xs"
+          disabled={pending}
+          onClick={() => run(retryPlanOrderGrantAction)}
+        >
+          Retry grant
+        </Button>
+      )}
       {cancellable && (
         <Button
           type="button"

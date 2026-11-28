@@ -73,14 +73,25 @@ describe("lookupCheckout", () => {
       json({
         transaction_id: TX,
         status: "confirmed",
+        amount_cents: 1500,
+        order_ref: "a b",
         confirmed_at: "2026-11-29T01:00:00Z",
       }),
     );
     const res = await lookupCheckout("a b");
     expect(res?.status).toBe("confirmed");
+    expect(res?.amount_cents).toBe(1500);
+    expect(res?.order_ref).toBe("a b");
     expect(fetchMock.mock.calls[0][0]).toBe(
       "https://paykit.test/api/v1/checkout?order_ref=a%20b",
     );
+  });
+
+  it("rejects an answer without the amount and reference", async () => {
+    fetchMock.mockResolvedValue(
+      json({ transaction_id: TX, status: "confirmed", confirmed_at: null }),
+    );
+    await expect(lookupCheckout("o")).rejects.toBeInstanceOf(PaykitError);
   });
 
   it("returns null on 404", async () => {

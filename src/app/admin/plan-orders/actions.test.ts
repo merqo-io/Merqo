@@ -17,7 +17,11 @@ vi.mock("@/lib/plan-orders/service", () => ({
 vi.mock("@/lib/plan-orders/store", () => ({ getOrder: m.getOrder }));
 vi.mock("next/cache", () => ({ revalidatePath: m.revalidatePath }));
 
-import { cancelPlanOrderAction, checkPlanOrderAction } from "./actions";
+import {
+  cancelPlanOrderAction,
+  checkPlanOrderAction,
+  retryPlanOrderGrantAction,
+} from "./actions";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 
@@ -34,7 +38,9 @@ beforeEach(() => {
 describe("checkPlanOrderAction", () => {
   it("reconciles and audits the order id with the grant reference", async () => {
     expect(await checkPlanOrderAction({ id: ID })).toEqual({ success: true });
-    expect(m.reconcileOrder).toHaveBeenCalledWith(ID);
+    expect(m.reconcileOrder).toHaveBeenCalledWith(ID, {
+      actor: { by: "admin", adminId: "admin-1" },
+    });
     expect(m.recordAudit).toHaveBeenCalledWith(
       "admin-1",
       "check_plan_order",
@@ -79,5 +85,34 @@ describe("cancelPlanOrderAction", () => {
     m.cancelOrder.mockResolvedValue(false);
     expect((await cancelPlanOrderAction({ id: ID })).success).toBe(false);
     expect(m.recordAudit).not.toHaveBeenCalled();
+  });
+});
+
+describe("retryPlanOrderGrantAction", () => {
+  it("retries now as the admin and audits it", async () => {
+    expect(await retryPlanOrderGrantAction({ id: ID })).toEqual({
+      success: true,
+    });
+    expect(m.reconcileOrder).toHaveBeenCalledWith(ID, {
+      actor: { by: "admin", adminId: "admin-1" },
+      retryNow: true,
+    });
+    expect(m.recordAudit).toHaveBeenCalledWith(
+      "admin-1",
+      "retry_plan_order_grant",
+      ID,
+      expect.objectContaining({ outcome: "granted" }),
+    );
+  });
+
+  it("says so when nothing was granted", async () => {
+    m.reconcileOrder.mockResolvedValue("unchanged");
+    expect((await retryPlanOrderGrantAction({ id: ID })).success).toBe(false);
+  });
+
+  it("does nothing with the flag off", async () => {
+    vi.stubEnv("PLAN_ORDERS_ENABLED", "false");
+    expect((await retryPlanOrderGrantAction({ id: ID })).success).toBe(false);
+    expect(m.reconcileOrder).not.toHaveBeenCalled();
   });
 });

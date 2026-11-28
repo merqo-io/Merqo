@@ -20,7 +20,9 @@ export async function checkPlanOrderAction(
     return { success: false, error: GENERIC_ERROR };
   }
   try {
-    const outcome = await reconcileOrder(parsed.data.id);
+    const outcome = await reconcileOrder(parsed.data.id, {
+      actor: { by: "admin", adminId: user.id },
+    });
     const order = await getOrder(parsed.data.id);
     await recordAudit(user.id, "check_plan_order", parsed.data.id, {
       outcome,
@@ -31,6 +33,35 @@ export async function checkPlanOrderAction(
     return { success: true };
   } catch (err) {
     console.error("checkPlanOrderAction failed", err);
+    return { success: false, error: GENERIC_ERROR };
+  }
+}
+
+export async function retryPlanOrderGrantAction(
+  input: z.input<typeof idSchema>,
+): Promise<ActionResult> {
+  const { user } = await requireMerqoTeam();
+  const parsed = idSchema.safeParse(input);
+  if (!planOrdersEnabled() || !parsed.success) {
+    return { success: false, error: GENERIC_ERROR };
+  }
+  try {
+    const outcome = await reconcileOrder(parsed.data.id, {
+      actor: { by: "admin", adminId: user.id },
+      retryNow: true,
+    });
+    const order = await getOrder(parsed.data.id);
+    await recordAudit(user.id, "retry_plan_order_grant", parsed.data.id, {
+      outcome,
+      status: order?.status ?? null,
+      grant_ref: order?.grantRef ?? null,
+    });
+    revalidatePath("/admin/plan-orders");
+    return outcome === "granted"
+      ? { success: true }
+      : { success: false, error: "Nothing was granted. Check the order." };
+  } catch (err) {
+    console.error("retryPlanOrderGrantAction failed", err);
     return { success: false, error: GENERIC_ERROR };
   }
 }

@@ -31,7 +31,7 @@ export async function GET(request: Request): Promise<Response> {
     );
   }
   try {
-    return NextResponse.json(await reconcileOpenOrders(), {
+    return NextResponse.json(await reconcileOpenOrders({ by: "cron" }), {
       headers: NO_STORE,
     });
   } catch (err) {

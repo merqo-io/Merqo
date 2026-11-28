@@ -14,7 +14,13 @@ create table merqo.plan_orders (
   grant_ref             uuid,
   created_at            timestamptz not null default now(),
   confirmed_at          timestamptz,
-  granted_at            timestamptz
+  granted_at            timestamptz,
+  -- Who triggered the grant. Cron and return have no auth user, and
+  -- admin_audit needs one, so the order row is the record of the actor.
+  granted_by            text check (granted_by in ('cron', 'return', 'admin')),
+  granted_by_admin_id   uuid references auth.users(id) on delete set null,
+  -- Set when paykit's answer disagrees with the order (amount or reference).
+  problem               text
 );
 
 create index plan_orders_vendor_id_idx on merqo.plan_orders (vendor_id);

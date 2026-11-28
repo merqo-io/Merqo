@@ -38,7 +38,10 @@ describe("GET /api/plan-orders/return", () => {
 
   it("reconciles only the signed-in vendor's orders then goes to the dashboard", async () => {
     const res = await call();
-    expect(m.reconcileOpenOrders).toHaveBeenCalledWith("vendor-1");
+    expect(m.reconcileOpenOrders).toHaveBeenCalledWith(
+      { by: "return" },
+      "vendor-1",
+    );
     expect(res.headers.get("location")).toBe(
       "https://merqo.test/dashboard?plan_order=1",
     );

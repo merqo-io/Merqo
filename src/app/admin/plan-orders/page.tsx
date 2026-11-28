@@ -2,7 +2,11 @@ import { notFound } from "next/navigation";
 import { formatMoney } from "@merqo/ui";
 import { requireMerqoTeam } from "@/lib/team";
 import { planOrdersEnabled } from "@/lib/plan-orders/flag";
-import { listRecentOrders, vendorEmail } from "@/lib/plan-orders/store";
+import {
+  listRecentOrders,
+  vendorEmail,
+  type PlanOrder,
+} from "@/lib/plan-orders/store";
 import { OrderButtons } from "./order-buttons";
 
 export const revalidate = 0;
@@ -10,6 +14,10 @@ export const revalidate = 0;
 export const metadata = { title: "Plan orders" };
 
 const RECENT = 50;
+
+function isStuck(o: PlanOrder): boolean {
+  return o.status === "confirmed" && o.grantedAt !== null && !o.grantRef;
+}
 
 export default async function PlanOrdersPage() {
   await requireMerqoTeam();
@@ -64,6 +72,7 @@ export default async function PlanOrdersPage() {
                 open={["pending", "paid_claimed", "confirmed"].includes(
                   o.status,
                 )}
+                stuck={isStuck(o)}
                 cancellable={["pending", "paid_claimed"].includes(o.status)}
               />
             </li>

@@ -11,6 +11,8 @@ const checkoutSchema = z.object({
 const lookupSchema = z.object({
   transaction_id: z.string().uuid(),
   status: z.enum(["pending", "claimed", "confirmed"]),
+  amount_cents: z.number().int(),
+  order_ref: z.string(),
   confirmed_at: z.string().nullable(),
 });
 
