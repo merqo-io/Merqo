@@ -14,7 +14,7 @@ Team-only list of vendor PayNow plan orders. Gated by the admin layout's
 - `order-buttons.tsx`: "Check payment", "Retry grant" (stuck orders) and
   Cancel for open orders.
 - `actions.ts`: `checkPlanOrderAction` (reconcile with paykit, grants once
-  confirmed), `retryPlanOrderGrantAction` (takes over a stuck claim at once)
+  confirmed), `retryPlanOrderGrantAction` (only once the claim is past the 10 minute stale window)
   and `cancelPlanOrderAction` (unpaid orders only; refused when paykit shows
   the order paid or claimed). All are audited.
 - `actions.test.ts`: flag-off refusal and the audited paths.

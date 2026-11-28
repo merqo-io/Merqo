@@ -216,19 +216,21 @@ function actorColumns(actor: GrantActor) {
 
 /** Take the one-time right to grant a confirmed order: only the run that sets
  *  `granted_at` from null proceeds. A late payment on an expired order
- *  counts. */
+ *  counts. Returns this run's claim timestamp, or null when another run holds
+ *  the claim. */
 export async function claimGrant(
   id: string,
   confirmedAt: string,
   actor: GrantActor,
-): Promise<boolean> {
+): Promise<string | null> {
   const supabase = await createServiceClient();
+  const claimedAt = new Date().toISOString();
   const { data, error } = await supabase
     .from("plan_orders")
     .update({
       status: "confirmed",
       confirmed_at: confirmedAt,
-      granted_at: new Date().toISOString(),
+      granted_at: claimedAt,
       ...actorColumns(actor),
     })
     .eq("id", id)
@@ -236,34 +238,39 @@ export async function claimGrant(
     .is("granted_at", null)
     .select("id");
   if (error) throw new Error(`plan order claim: ${error.message}`);
-  return (data ?? []).length > 0;
+  return (data ?? []).length > 0 ? claimedAt : null;
 }
 
-/** Take over a claim whose run died before it recorded a grant: still
- *  confirmed, no grant reference, claimed at or before `staleBefore`. */
+/** Take over a claim whose run died before it finished: still confirmed (not
+ *  granted) and claimed at or before `staleBefore`. Returns this run's claim
+ *  timestamp, or null. */
 export async function reclaimStaleGrant(
   id: string,
   staleBefore: string,
   actor: GrantActor,
-): Promise<boolean> {
+): Promise<string | null> {
   const supabase = await createServiceClient();
+  const claimedAt = new Date().toISOString();
   const { data, error } = await supabase
     .from("plan_orders")
     .update({
-      granted_at: new Date().toISOString(),
+      granted_at: claimedAt,
       ...actorColumns(actor),
     })
     .eq("id", id)
     .eq("status", "confirmed")
-    .is("grant_ref", null)
     .lte("granted_at", staleBefore)
     .select("id");
   if (error) throw new Error(`plan order reclaim: ${error.message}`);
-  return (data ?? []).length > 0;
+  return (data ?? []).length > 0 ? claimedAt : null;
 }
 
-/** Give the claim back after a failed grant so the next run retries. */
-export async function releaseGrant(id: string): Promise<void> {
+/** Give back the claim taken at `claimedAt` after a failed grant so the next
+ *  run retries. A claim another run has since taken is left alone. */
+export async function releaseGrant(
+  id: string,
+  claimedAt: string,
+): Promise<void> {
   const supabase = await createServiceClient();
   const { error } = await supabase
     .from("plan_orders")
@@ -273,7 +280,8 @@ export async function releaseGrant(id: string): Promise<void> {
       granted_by_admin_id: null,
     })
     .eq("id", id)
-    .eq("status", "confirmed");
+    .eq("status", "confirmed")
+    .eq("granted_at", claimedAt);
   if (error) throw new Error(`plan order release: ${error.message}`);
 }
 
@@ -299,35 +307,40 @@ export async function setProblem(
   if (error) throw new Error(`plan order problem: ${error.message}`);
 }
 
-/** An event pass this order already minted before its run died. Passes are
- *  matched on vendor, creator and prepaid amount from the order's confirmation
- *  on, skipping any pass another order already recorded as its grant. */
-export async function findMintedEventPass(
-  order: PlanOrder,
-): Promise<string | null> {
-  if (!order.confirmedAt) return null;
+/** Fix the id of the event pass this order will mint, before minting it, so
+ *  a retry after a crash finds the same pass. The first reservation wins and
+ *  is the one returned. */
+export async function reserveGrantRef(
+  id: string,
+  candidate: string,
+): Promise<string> {
+  const supabase = await createServiceClient();
+  const { error } = await supabase
+    .from("plan_orders")
+    .update({ grant_ref: candidate })
+    .eq("id", id)
+    .is("grant_ref", null);
+  if (error) throw new Error(`plan order reserve: ${error.message}`);
+  const { data, error: readError } = await supabase
+    .from("plan_orders")
+    .select("grant_ref")
+    .eq("id", id)
+    .single();
+  if (readError) throw new Error(`plan order read: ${readError.message}`);
+  const ref = (data as { grant_ref: string | null }).grant_ref;
+  if (!ref) throw new Error("plan order reserve: no grant reference");
+  return ref;
+}
+
+export async function eventPassExists(passId: string): Promise<boolean> {
   const supabase = await createServiceClient();
   const { data, error } = await supabase
     .from("event_passes")
     .select("id")
-    .eq("vendor_id", order.vendorId)
-    .eq("created_by", order.vendorId)
-    .eq("prepaid_cents", order.amountCents)
-    .gte("created_at", order.confirmedAt)
-    .order("created_at", { ascending: true })
-    .limit(20);
+    .eq("id", passId)
+    .maybeSingle();
   if (error) throw new Error(`event pass read: ${error.message}`);
-  const ids = ((data ?? []) as { id: string }[]).map((r) => r.id);
-  if (ids.length === 0) return null;
-  const { data: used, error: usedError } = await supabase
-    .from("plan_orders")
-    .select("grant_ref")
-    .in("grant_ref", ids);
-  if (usedError) throw new Error(`plan order read: ${usedError.message}`);
-  const taken = new Set(
-    ((used ?? []) as { grant_ref: string }[]).map((r) => r.grant_ref),
-  );
-  return ids.find((id) => !taken.has(id)) ?? null;
+  return data !== null;
 }
 
 export async function vendorEmail(vendorId: string): Promise<string | null> {

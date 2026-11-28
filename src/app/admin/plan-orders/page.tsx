@@ -2,11 +2,8 @@ import { notFound } from "next/navigation";
 import { formatMoney } from "@merqo/ui";
 import { requireMerqoTeam } from "@/lib/team";
 import { planOrdersEnabled } from "@/lib/plan-orders/flag";
-import {
-  listRecentOrders,
-  vendorEmail,
-  type PlanOrder,
-} from "@/lib/plan-orders/store";
+import { listRecentOrders, vendorEmail } from "@/lib/plan-orders/store";
+import { isStuckGrant } from "@/lib/plan-orders/service";
 import { OrderButtons } from "./order-buttons";
 
 export const revalidate = 0;
@@ -14,10 +11,6 @@ export const revalidate = 0;
 export const metadata = { title: "Plan orders" };
 
 const RECENT = 50;
-
-function isStuck(o: PlanOrder): boolean {
-  return o.status === "confirmed" && o.grantedAt !== null && !o.grantRef;
-}
 
 export default async function PlanOrdersPage() {
   await requireMerqoTeam();
@@ -65,14 +58,25 @@ export default async function PlanOrdersPage() {
                   {o.status.replace("_", " ")} · created{" "}
                   {o.createdAt.slice(0, 10)}
                   {o.grantRef ? ` · grant ${o.grantRef}` : ""}
+                  {o.grantedBy ? ` · granted by ${o.grantedBy}` : ""}
                 </p>
+                {isStuckGrant(o) ? (
+                  <p className="text-xs text-destructive">
+                    Paid, but the grant did not finish. Retry it.
+                  </p>
+                ) : null}
+                {o.problem ? (
+                  <p className="text-xs text-destructive">
+                    Not granted: {o.problem}
+                  </p>
+                ) : null}
               </div>
               <OrderButtons
                 id={o.id}
                 open={["pending", "paid_claimed", "confirmed"].includes(
                   o.status,
                 )}
-                stuck={isStuck(o)}
+                stuck={isStuckGrant(o)}
                 cancellable={["pending", "paid_claimed"].includes(o.status)}
               />
             </li>

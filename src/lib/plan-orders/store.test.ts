@@ -8,12 +8,13 @@ vi.mock("@/lib/supabase/server", () => m);
 
 import {
   claimGrant,
-  findMintedEventPass,
+  eventPassExists,
   insertOrder,
   listOpenOrders,
   listOwnOrders,
   reclaimStaleGrant,
   releaseGrant,
+  reserveGrantRef,
 } from "./store";
 
 /** A thenable query builder that records every call made on it. */
@@ -35,6 +36,7 @@ function builder(result: { data: unknown; error: unknown }) {
     "order",
     "limit",
     "single",
+    "maybeSingle",
   ]) {
     q[name] = (...args: unknown[]) => {
       calls.push([name, args]);
@@ -97,7 +99,9 @@ describe("claimGrant", () => {
     const { client, calls } = builder({ data: [{ id: "o1" }], error: null });
     m.createServiceClient.mockResolvedValue(client);
     const actor = { by: "admin", adminId: "a1" } as const;
-    expect(await claimGrant("o1", "2026-11-29T00:00:00Z", actor)).toBe(true);
+    expect(await claimGrant("o1", "2026-11-29T00:00:00Z", actor)).toEqual(
+      expect.stringMatching(/^2\d{3}-/),
+    );
     expect(calls).toContainEqual(["is", ["granted_at", null]]);
     expect(calls).toContainEqual([
       "in",
@@ -117,19 +121,19 @@ describe("claimGrant", () => {
   it("is false when no row matched", async () => {
     const { client } = builder({ data: [], error: null });
     m.createServiceClient.mockResolvedValue(client);
-    expect(await claimGrant("o1", "2026-11-29T00:00:00Z", CRON)).toBe(false);
+    expect(await claimGrant("o1", "2026-11-29T00:00:00Z", CRON)).toBeNull();
   });
 });
 
 describe("reclaimStaleGrant", () => {
-  it("only takes a confirmed claim with no grant reference that is stale", async () => {
+  it("only takes a confirmed claim that is stale, whatever its grant reference", async () => {
     const { client, calls } = builder({ data: [{ id: "o1" }], error: null });
     m.createServiceClient.mockResolvedValue(client);
-    expect(await reclaimStaleGrant("o1", "2026-11-29T00:00:00Z", CRON)).toBe(
-      true,
+    expect(await reclaimStaleGrant("o1", "2026-11-29T00:00:00Z", CRON)).toEqual(
+      expect.stringMatching(/^2\d{3}-/),
     );
     expect(calls).toContainEqual(["eq", ["status", "confirmed"]]);
-    expect(calls).toContainEqual(["is", ["grant_ref", null]]);
+    expect(calls).not.toContainEqual(["is", ["grant_ref", null]]);
     expect(calls).toContainEqual([
       "lte",
       ["granted_at", "2026-11-29T00:00:00Z"],
@@ -139,17 +143,21 @@ describe("reclaimStaleGrant", () => {
   it("is false when the claim is fresh or already recorded", async () => {
     const { client } = builder({ data: [], error: null });
     m.createServiceClient.mockResolvedValue(client);
-    expect(await reclaimStaleGrant("o1", "2026-11-29T00:00:00Z", CRON)).toBe(
-      false,
-    );
+    expect(
+      await reclaimStaleGrant("o1", "2026-11-29T00:00:00Z", CRON),
+    ).toBeNull();
   });
 });
 
 describe("releaseGrant", () => {
-  it("clears the claim and its actor", async () => {
+  it("clears only the claim with this run's timestamp", async () => {
     const { client, calls } = builder({ data: null, error: null });
     m.createServiceClient.mockResolvedValue(client);
-    await releaseGrant("o1");
+    await releaseGrant("o1", "2026-11-29T00:00:00.000Z");
+    expect(calls).toContainEqual([
+      "eq",
+      ["granted_at", "2026-11-29T00:00:00.000Z"],
+    ]);
     expect(calls).toContainEqual([
       "update",
       [{ granted_at: null, granted_by: null, granted_by_admin_id: null }],
@@ -168,45 +176,30 @@ describe("listOpenOrders", () => {
   });
 });
 
-describe("findMintedEventPass", () => {
-  const order = {
-    vendorId: "v1",
-    amountCents: 900,
-    confirmedAt: "2026-11-29T00:00:00Z",
-  } as never;
+describe("reserveGrantRef", () => {
+  it("writes the reference only while it is empty and returns the stored one", async () => {
+    const { client, calls } = builder({
+      data: { grant_ref: "first" },
+      error: null,
+    });
+    m.createServiceClient.mockResolvedValue(client);
+    expect(await reserveGrantRef("o1", "second")).toBe("first");
+    expect(calls).toContainEqual(["update", [{ grant_ref: "second" }]]);
+    expect(calls).toContainEqual(["is", ["grant_ref", null]]);
+  });
+});
 
-  it("is null without a confirmation time", async () => {
-    expect(
-      await findMintedEventPass({
-        ...(order as object),
-        confirmedAt: null,
-      } as never),
-    ).toBeNull();
+describe("eventPassExists", () => {
+  it("is true when the pass row is there", async () => {
+    const { client, calls } = builder({ data: { id: "p1" }, error: null });
+    m.createServiceClient.mockResolvedValue(client);
+    expect(await eventPassExists("p1")).toBe(true);
+    expect(calls).toContainEqual(["eq", ["id", "p1"]]);
   });
 
-  it("returns a pass minted since confirmation that no order owns", async () => {
-    const passes = builder({ data: [{ id: "p1" }, { id: "p2" }], error: null });
-    const used = builder({ data: [{ grant_ref: "p1" }], error: null });
-    m.createServiceClient.mockResolvedValue({
-      from: (table: string) =>
-        table === "event_passes" ? passes.client.from() : used.client.from(),
-    });
-    expect(await findMintedEventPass(order)).toBe("p2");
-    expect(passes.calls).toContainEqual(["eq", ["created_by", "v1"]]);
-    expect(passes.calls).toContainEqual(["eq", ["prepaid_cents", 900]]);
-    expect(passes.calls).toContainEqual([
-      "gte",
-      ["created_at", "2026-11-29T00:00:00Z"],
-    ]);
-  });
-
-  it("is null when every candidate belongs to another order", async () => {
-    const passes = builder({ data: [{ id: "p1" }], error: null });
-    const used = builder({ data: [{ grant_ref: "p1" }], error: null });
-    m.createServiceClient.mockResolvedValue({
-      from: (table: string) =>
-        table === "event_passes" ? passes.client.from() : used.client.from(),
-    });
-    expect(await findMintedEventPass(order)).toBeNull();
+  it("is false when the row is missing", async () => {
+    const { client } = builder({ data: null, error: null });
+    m.createServiceClient.mockResolvedValue(client);
+    expect(await eventPassExists("p1")).toBe(false);
   });
 });

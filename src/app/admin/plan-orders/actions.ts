@@ -5,7 +5,11 @@ import type { ActionResult } from "@merqo/ui/kit-api";
 import { requireMerqoTeam } from "@/lib/team";
 import { recordAudit } from "@/lib/admin";
 import { planOrdersEnabled } from "@/lib/plan-orders/flag";
-import { cancelOrder, reconcileOrder } from "@/lib/plan-orders/service";
+import {
+  cancelOrder,
+  isStuckGrant,
+  reconcileOrder,
+} from "@/lib/plan-orders/service";
 import { getOrder } from "@/lib/plan-orders/store";
 
 const GENERIC_ERROR = "Could not check that. Try again.";
@@ -46,9 +50,15 @@ export async function retryPlanOrderGrantAction(
     return { success: false, error: GENERIC_ERROR };
   }
   try {
+    const before = await getOrder(parsed.data.id);
+    if (!before || !isStuckGrant(before)) {
+      return {
+        success: false,
+        error: "That grant is still in progress. Try again in a few minutes.",
+      };
+    }
     const outcome = await reconcileOrder(parsed.data.id, {
       actor: { by: "admin", adminId: user.id },
-      retryNow: true,
     });
     const order = await getOrder(parsed.data.id);
     await recordAudit(user.id, "retry_plan_order_grant", parsed.data.id, {

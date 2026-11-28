@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   reconcileOrder: vi.fn(),
   cancelOrder: vi.fn(),
   getOrder: vi.fn(),
+  isStuckGrant: vi.fn(),
   revalidatePath: vi.fn(),
 }));
 vi.mock("@/lib/team", () => ({ requireMerqoTeam: m.requireMerqoTeam }));
@@ -13,6 +14,7 @@ vi.mock("@/lib/admin", () => ({ recordAudit: m.recordAudit }));
 vi.mock("@/lib/plan-orders/service", () => ({
   reconcileOrder: m.reconcileOrder,
   cancelOrder: m.cancelOrder,
+  isStuckGrant: m.isStuckGrant,
 }));
 vi.mock("@/lib/plan-orders/store", () => ({ getOrder: m.getOrder }));
 vi.mock("next/cache", () => ({ revalidatePath: m.revalidatePath }));
@@ -33,6 +35,7 @@ beforeEach(() => {
   m.reconcileOrder.mockResolvedValue("granted");
   m.getOrder.mockResolvedValue({ status: "granted", grantRef: "sub-1" });
   m.cancelOrder.mockResolvedValue(true);
+  m.isStuckGrant.mockReturnValue(true);
 });
 
 describe("checkPlanOrderAction", () => {
@@ -89,13 +92,12 @@ describe("cancelPlanOrderAction", () => {
 });
 
 describe("retryPlanOrderGrantAction", () => {
-  it("retries now as the admin and audits it", async () => {
+  it("retries a stale claim as the admin and audits it", async () => {
     expect(await retryPlanOrderGrantAction({ id: ID })).toEqual({
       success: true,
     });
     expect(m.reconcileOrder).toHaveBeenCalledWith(ID, {
       actor: { by: "admin", adminId: "admin-1" },
-      retryNow: true,
     });
     expect(m.recordAudit).toHaveBeenCalledWith(
       "admin-1",
@@ -103,6 +105,14 @@ describe("retryPlanOrderGrantAction", () => {
       ID,
       expect.objectContaining({ outcome: "granted" }),
     );
+  });
+
+  it("refuses while the claim is inside the stale window", async () => {
+    m.isStuckGrant.mockReturnValue(false);
+    const res = await retryPlanOrderGrantAction({ id: ID });
+    expect(res.success).toBe(false);
+    expect(m.reconcileOrder).not.toHaveBeenCalled();
+    expect(m.recordAudit).not.toHaveBeenCalled();
   });
 
   it("says so when nothing was granted", async () => {

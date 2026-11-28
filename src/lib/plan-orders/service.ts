@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { loadPlanCatalog, type Plan } from "@/lib/pricing/catalog";
 import {
   grantSubscription,
@@ -12,7 +13,7 @@ import {
 } from "@/lib/paykit/client";
 import {
   claimGrant,
-  findMintedEventPass,
+  eventPassExists,
   findPendingOrder,
   getOrder,
   insertOrder,
@@ -20,6 +21,7 @@ import {
   markGranted,
   reclaimStaleGrant,
   releaseGrant,
+  reserveGrantRef,
   setCheckout,
   setProblem,
   transition,
@@ -33,6 +35,16 @@ export const ORDER_TTL_DAYS = 7;
 /** A claim with no recorded grant this old is taken to be a dead run. */
 export const STALE_CLAIM_MS = 10 * 60_000;
 const QKIT = "qkit";
+
+/** True when a claim was taken long enough ago to be a dead run, so another
+ *  run (or an admin retry) may take it over. */
+export function isStuckGrant(order: PlanOrder, now = new Date()): boolean {
+  return (
+    order.status === "confirmed" &&
+    order.grantedAt !== null &&
+    now.getTime() - new Date(order.grantedAt).getTime() >= STALE_CLAIM_MS
+  );
+}
 
 /** What the plan costs for one order, straight from the catalog; null when
  *  the plan cannot be bought this way. */
@@ -58,11 +70,12 @@ async function overlapsActiveSubscription(
   vendorId: string,
   plan: Plan,
   catalog: Plan[],
+  ignoreSlug?: string,
 ): Promise<boolean> {
   const wanted = new Set(planKits(plan));
   const subs = await loadVendorSubscriptions(vendorId);
   return subs
-    .filter((sub) => sub.status === "active")
+    .filter((sub) => sub.status === "active" && sub.planSlug !== ignoreSlug)
     .some((sub) => {
       const owned = catalog.find((p) => p.slug === sub.planSlug);
       const kits = owned ? planKits(owned) : sub.includedKits;
@@ -120,24 +133,47 @@ export async function startPlanOrder(input: {
   return { ok: true, url: checkout.pay_url };
 }
 
-async function grantOrder(order: PlanOrder): Promise<string> {
-  const plan = (await loadPlanCatalog()).find((p) => p.slug === order.planSlug);
-  if (!plan) throw new Error(`plan ${order.planSlug} no longer exists`);
+/** Mint the order's event pass under an id fixed before minting, so a retry
+ *  finds the pass by id and only mints when the row is missing. */
+async function grantEventPass(
+  order: PlanOrder,
+  terms: NonNullable<Plan["eventPass"]>,
+): Promise<string> {
+  const passId = await reserveGrantRef(order.id, randomUUID());
+  if (await eventPassExists(passId)) return passId;
   const now = new Date();
+  return mintEventPass({
+    id: passId,
+    vendorId: order.vendorId,
+    startsAt: now,
+    endsAt: new Date(now.getTime() + terms.durationDays * DAY_MS),
+    prepaidCents: order.amountCents,
+    createdBy: order.vendorId,
+  });
+}
+
+/** The grant reference, or null when the vendor now holds a plan for the kit
+ *  and nothing was granted. */
+async function grantOrder(order: PlanOrder): Promise<string | null> {
+  const catalog = await loadPlanCatalog();
+  const plan = catalog.find((p) => p.slug === order.planSlug);
+  if (!plan) throw new Error(`plan ${order.planSlug} no longer exists`);
   if (plan.kind === "event_pass") {
     if (!plan.eventPass) throw new Error("event pass terms missing");
-    // A retry must not mint a second pass for the same payment.
-    const minted = await findMintedEventPass(order);
-    if (minted) return minted;
-    return mintEventPass({
-      vendorId: order.vendorId,
-      startsAt: now,
-      endsAt: new Date(now.getTime() + plan.eventPass.durationDays * DAY_MS),
-      prepaidCents: order.amountCents,
-      createdBy: order.vendorId,
-    });
+    return grantEventPass(order, plan.eventPass);
   }
-  // Subscriptions upsert on vendor and plan, so a retry rewrites the same row.
+  // The plan's own active row is what a retry upserts, not an overlap.
+  if (
+    await overlapsActiveSubscription(
+      order.vendorId,
+      plan,
+      catalog,
+      order.planSlug,
+    )
+  ) {
+    return null;
+  }
+  const now = new Date();
   return grantSubscription({
     vendorId: order.vendorId,
     plan,
@@ -149,18 +185,33 @@ async function grantOrder(order: PlanOrder): Promise<string> {
   });
 }
 
-/** Grant an order this run has claimed. Only a failed grant gives the claim
- *  back: once the plan is granted, a retry would grant it twice. A run that
- *  dies after granting leaves the claim for `reclaimStaleGrant`. */
-async function grantClaimed(order: PlanOrder): Promise<void> {
-  let grantRef: string;
+async function release(order: PlanOrder, claimedAt: string): Promise<void> {
+  await releaseGrant(order.id, claimedAt).catch((err: unknown) => {
+    console.error("plan order release failed", order.id, err);
+  });
+}
+
+/** Grant an order this run has claimed at `claimedAt`. A failed or refused
+ *  grant gives the claim back; once the plan is granted a retry would grant
+ *  it twice, so a run that dies after granting leaves the claim for
+ *  `reclaimStaleGrant`. False when nothing was granted. */
+async function grantClaimed(
+  order: PlanOrder,
+  claimedAt: string,
+): Promise<boolean> {
+  let grantRef: string | null;
   try {
     grantRef = await grantOrder(order);
   } catch (err) {
-    await releaseGrant(order.id).catch((releaseErr: unknown) => {
-      console.error("plan order release failed", order.id, releaseErr);
-    });
+    await release(order, claimedAt);
     throw err;
+  }
+  if (grantRef === null) {
+    const reason = "vendor already has an active plan for this kit";
+    console.error("plan order refused", order.id, reason);
+    await setProblem(order.id, reason);
+    await release(order, claimedAt);
+    return false;
   }
   try {
     await markGranted(order.id, grantRef);
@@ -170,6 +221,7 @@ async function grantClaimed(order: PlanOrder): Promise<void> {
   }
   const email = await vendorEmail(order.vendorId).catch(() => null);
   if (email) await syncVendorEntitlements({ id: order.vendorId, email });
+  return true;
 }
 
 export type ReconcileOutcome =
@@ -178,8 +230,6 @@ export type ReconcileOutcome =
 export interface ReconcileOptions {
   actor: GrantActor;
   now?: Date;
-  /** Retry a stuck claim now instead of waiting for it to go stale. */
-  retryNow?: boolean;
 }
 
 function mismatch(order: PlanOrder, remote: PaykitLookup): string | null {
@@ -216,18 +266,12 @@ async function grantConfirmed(
   const confirmedAt =
     remote.confirmed_at ?? order.confirmedAt ?? now.toISOString();
   const grantable = { ...order, confirmedAt: order.confirmedAt ?? confirmedAt };
-  if (await claimGrant(order.id, confirmedAt, opts.actor)) {
-    await grantClaimed(grantable);
-    return "granted";
-  }
-  const staleBefore = new Date(
-    now.getTime() - (opts.retryNow ? 0 : STALE_CLAIM_MS),
-  ).toISOString();
-  if (await reclaimStaleGrant(order.id, staleBefore, opts.actor)) {
-    await grantClaimed(grantable);
-    return "granted";
-  }
-  return "unchanged";
+  const staleBefore = new Date(now.getTime() - STALE_CLAIM_MS).toISOString();
+  const claimedAt =
+    (await claimGrant(order.id, confirmedAt, opts.actor)) ??
+    (await reclaimStaleGrant(order.id, staleBefore, opts.actor));
+  if (!claimedAt) return "unchanged";
+  return (await grantClaimed(grantable, claimedAt)) ? "granted" : "mismatch";
 }
 
 /** Bring one order in line with paykit and grant it once confirmed. Safe to
