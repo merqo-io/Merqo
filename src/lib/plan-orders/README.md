@@ -37,7 +37,7 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   `isStuckGrant` (claim past the stale window),
   `orderAmountCents`. `startPlanOrder` refuses a subscription plan for a kit
   the vendor already has an active plan for; event passes are always allowed.
-- Tests: `service.test.ts`, `store.test.ts`.
+- Tests: `service.test.ts`, `store.test.ts` (including the error branch of every query).
 
 Every grant records its actor on the order row (`granted_by` of `cron`,
 `return` or `admin`, plus `granted_by_admin_id`). `admin_audit` needs an auth
