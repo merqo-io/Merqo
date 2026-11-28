@@ -2,7 +2,7 @@
 // so it stays node-unit-testable; the controller maps these to driver's Config.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@merqo/ui/primitives";
 
 export type TourStep = {
   /** CSS selector for the element to spotlight. */

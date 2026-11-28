@@ -1,5 +1,5 @@
-import { Badge } from "@/components/ui/badge";
-import { sgDay } from "@/lib/sg-date";
+import { Badge } from "@merqo/ui/primitives";
+import { sgDayKey } from "@merqo/ui";
 import { isTrialLive, trialDaysLeft } from "@/lib/entitlements/trial";
 import type { TrialRow } from "@/lib/entitlements/trial-store";
 import { TrialControls } from "./trial-controls";
@@ -12,15 +12,15 @@ export function trialStatusLine(trial: TrialRow | null, nowMs: number): string {
   }
   if (isTrialLive(trial, nowMs)) {
     const left = trialDaysLeft(trial, nowMs);
-    return `${left} ${left === 1 ? "day" : "days"} left, ends ${sgDay(trial.endsAt)}`;
+    return `${left} ${left === 1 ? "day" : "days"} left, ends ${sgDayKey(trial.endsAt)}`;
   }
-  return `Ended ${sgDay(trial.endsAt)}`;
+  return `Ended ${sgDayKey(trial.endsAt)}`;
 }
 
 const BADGES = {
   active: { variant: "success", label: "Active" },
   overridden: { variant: "success", label: "Overridden" },
-  blocked: { variant: "destructive", label: "Blocked" },
+  blocked: { variant: "soft-destructive", label: "Blocked" },
   ended: { variant: "muted", label: "Ended" },
 } as const;
 
@@ -50,7 +50,7 @@ export function TrialSection({
       </p>
       {trial?.firstOrderAt && (
         <p className="mt-1 text-sm text-muted-foreground">
-          First order {sgDay(trial.firstOrderAt)}
+          First order {sgDayKey(trial.firstOrderAt)}
         </p>
       )}
       {trial?.overrideReason && (

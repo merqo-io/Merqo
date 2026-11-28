@@ -1,6 +1,5 @@
-import { formatMoney } from "@merqo/ui";
+import { centsToDollarString, formatMoney, sgDayKey } from "@merqo/ui";
 import { requireMerqoTeam } from "@/lib/team";
-import { sgDay } from "@/lib/sg-date";
 import {
   getBillingOpensAt,
   getRevenueConfig,
@@ -80,7 +79,7 @@ export default async function BillingPage() {
           once {FOUNDER_CAP} founders have joined, whichever comes first. Leave
           it empty until billing is ready.
         </p>
-        <BillingOpenForm current={opensAt ? sgDay(opensAt) : null} />
+        <BillingOpenForm current={opensAt ? sgDayKey(opensAt) : null} />
       </section>
 
       <section className="rounded-xl border bg-card p-5 shadow-sm">
@@ -99,7 +98,7 @@ export default async function BillingPage() {
           <div>
             <dt className="text-muted-foreground">Closes by date</dt>
             <dd className="font-medium">
-              {close ? sgDay(close) : "No open date set"}
+              {close ? sgDayKey(close) : "No open date set"}
             </dd>
           </div>
           <div>
@@ -149,7 +148,7 @@ export default async function BillingPage() {
           capDollars={
             revenueConfig.capCents === null
               ? ""
-              : (revenueConfig.capCents / 100).toFixed(2)
+              : centsToDollarString(revenueConfig.capCents)
           }
           windowStart={revenueConfig.windowStart}
           defaultWindowStart={windowStart(null, now)}
@@ -158,7 +157,7 @@ export default async function BillingPage() {
 
       <section className="rounded-xl border bg-card p-5 shadow-sm">
         <h2 className="font-display text-lg font-bold">Record a payment</h2>
-        <PaymentForm today={sgDay(now)} />
+        <PaymentForm today={sgDayKey(now)} />
       </section>
 
       <section>

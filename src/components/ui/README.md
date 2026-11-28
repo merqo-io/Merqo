@@ -1,3 +1,3 @@
 # UI primitives
 
-Only `badge.tsx` lives here: the shared badge in `@merqo/ui/primitives` has no `gold` variant and uses a different destructive treatment, so merqo keeps its own. It exports only `Badge`; `badgeVariants` is module-private because nothing else consumes it. Every other shadcn primitive (button, input, label, select, switch, tooltip, and cn) is imported from `@merqo/ui/primitives`; do not add a local copy.
+Nothing lives here now. Badge (including the `gold`, `soft-destructive`, `success` and `warning` variants) and every other shadcn primitive (button, input, label, select, switch, tooltip, and cn) is imported from `@merqo/ui/primitives`; do not add a local copy. `--warning`, `--gold` and `--gold-foreground` are defined in `src/app/globals.css` because the shared badge needs them.

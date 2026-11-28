@@ -1,6 +1,6 @@
 import { Timestamp } from "@merqo/ui";
 import type { IncidentKind, VendorActivityPayload } from "@merqo/ui/contracts";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@merqo/ui/primitives";
 
 const INCIDENT_LABELS: Record<IncidentKind, string> = {
   payment_callback_failed: "Payment callback failed",
@@ -45,7 +45,7 @@ export function IncidentList({
                   <span className="flex items-center gap-1.5">
                     {INCIDENT_LABELS[i.kind]}
                     <Badge
-                      variant="destructive"
+                      variant="soft-destructive"
                       className="border-0 px-1.5 py-0"
                     >
                       ×{i.count}

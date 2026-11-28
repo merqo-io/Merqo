@@ -1,5 +1,9 @@
 "use client";
-import { formatMoney } from "@merqo/ui";
+import {
+  centsToDollarString,
+  formatMoney,
+  parseDollarsToCents,
+} from "@merqo/ui";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useAsyncAction } from "@/hooks/use-async-action";
@@ -73,18 +77,23 @@ export function GrantSubscriptionForm({
   const [anchorInput, setAnchorInput] = useState<string | null>(null);
 
   const defaultCents = defaultPriceCents(plans, slug, interval);
-  const price = priceInput ?? (defaultCents / 100).toFixed(2);
+  const price = priceInput ?? centsToDollarString(defaultCents);
   const anchor = anchorInput ?? periodStart;
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending) return;
+    const parsedPrice = parseDollarsToCents(price);
+    if (!parsedPrice.ok) {
+      toast.error("Enter the price as dollars, for example 49.00.");
+      return;
+    }
     run(async () => {
       const res = await grantSubscriptionAction({
         email,
         planSlug: slug,
         interval,
-        priceCents: Math.round(Number(price) * 100),
+        priceCents: parsedPrice.cents ?? 0,
         periodStart,
         renewalAnchor: anchor,
         founder,

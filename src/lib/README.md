@@ -56,7 +56,7 @@ console and dashboard figures (`countHealth` counts each kit once, so a lagging 
 report them as nested conversion stages. `kits.ts` is the family configuration (each kit's readiness, `piloting` or `in-build`, its plain-language `outcome` label used in the landing kit nav, and URL
 defaults to `https://<kit>.merqo.io`, overridable with `NEXT_PUBLIC_<KIT>_URL`);
 `format.ts` provides `computeTrend`; money and relative times come from `@merqo/ui` (`formatMoney`, `Timestamp`). The form label and error class strings come from `@merqo/ui` (`FORM_LABEL_CLASS`, `FORM_ERROR_CLASS`).
-`sg-date.ts` provides `sgDay`, the Asia/Singapore YYYY-MM-DD formatter the vendor admin page uses for every date it shows. Its test pins the 16:00Z to 24:00Z window, where the Singapore date is a day ahead of UTC.
+Singapore date keys come from `sgDayKey` in `@merqo/ui` (invalid input gives an empty string, it does not throw); `sg-day-key.test.ts` pins the 16:00Z to 24:00Z window, where the Singapore date is a day ahead of UTC.
 `brand-mark.ts` binds merqo's colours to the shared `brandIcon` for the icon routes; `account.ts` safely reads metadata.
 
 `tour-prefs.ts` persists onboarding timestamps best-effort. Both server-render
@@ -91,7 +91,7 @@ ateLimit, a Postgres fixed-window counter that fails open or closed per caller. 
 
 `kit-route-limits.ts` holds `KIT_ROUTE_MAX`, the length caps the kit bearer routes apply to free-form strings (`kit_slug` 64, `notify_ref` 128, `phone` 32, `doc_version` 64, `user_agent` 512), since the backing columns are unbounded text.
 
-`auth-error-copy.ts` holds `authErrorCopy(raw, fallback, code?, reasons?)`, which maps known Supabase auth error messages to plain copy and otherwise logs only a tag and error code and returns the fallback. It also exports `weakPasswordMessage` (rule-specific weak-password copy built from the server's `reasons` and message) and `errorReasons`. The password requirements tooltip text comes from `PasswordRequirementsHint` in `@merqo/ui`.
+`auth-error-copy.ts` holds `authErrorCopy(raw, fallback, code?, reasons?)`, a wrapper over the shared `authErrorMessage` that keeps neutral copy for duplicate signups, logs only a tag and error code for unmapped errors and returns the fallback. It re-exports `weakPasswordMessage` and `errorReasons` from `@merqo/ui`. The password requirements tooltip text comes from `PasswordRequirementsHint` in `@merqo/ui`.
 `pricing/format.ts` maps the stored `qkit` tier to the label Pro; the stored value is unchanged, only its label. The dashboard kit card uses the shared `tierLabel` from `@merqo/ui`.
 
 `components.json` still lists the shadcn `utils` alias `@/lib/utils`, which no longer exists: primitives come from `@merqo/ui/primitives` (see `src/components/ui/README.md`), so local shadcn generation is not used and the alias is stale.

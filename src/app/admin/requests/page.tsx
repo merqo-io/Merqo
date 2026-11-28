@@ -5,7 +5,7 @@ import {
   listPendingRequests,
   vendorEmailsById,
 } from "@/lib/subscription-requests";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@merqo/ui/primitives";
 import { Button } from "@merqo/ui/primitives";
 import { DeclineButton } from "./decline-button";
 
