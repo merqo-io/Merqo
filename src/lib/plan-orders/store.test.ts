@@ -9,12 +9,20 @@ vi.mock("@/lib/supabase/server", () => m);
 import {
   claimGrant,
   eventPassExists,
+  findPendingOrder,
+  getOrder,
   insertOrder,
   listOpenOrders,
   listOwnOrders,
+  listRecentOrders,
+  markGranted,
   reclaimStaleGrant,
   releaseGrant,
   reserveGrantRef,
+  setCheckout,
+  setProblem,
+  transition,
+  vendorEmail,
 } from "./store";
 
 /** A thenable query builder that records every call made on it. */
@@ -201,5 +209,156 @@ describe("eventPassExists", () => {
     const { client } = builder({ data: null, error: null });
     m.createServiceClient.mockResolvedValue(client);
     expect(await eventPassExists("p1")).toBe(false);
+  });
+});
+
+const ROW = {
+  id: "o1",
+  vendor_id: "v1",
+  plan_slug: "tier-a",
+  amount_cents: 1500,
+  status: "pending",
+};
+
+describe("store reads and writes", () => {
+  const failure = { data: null, error: { message: "boom" } };
+
+  const cases: [string, () => Promise<unknown>, string][] = [
+    ["listOwnOrders", () => listOwnOrders(), "plan orders read: boom"],
+    ["listRecentOrders", () => listRecentOrders(5), "plan orders read: boom"],
+    ["listOpenOrders", () => listOpenOrders("v1"), "plan orders read: boom"],
+    ["getOrder", () => getOrder("o1"), "plan order read: boom"],
+    [
+      "findPendingOrder",
+      () => findPendingOrder("v1", "tier-a"),
+      "plan order read: boom",
+    ],
+    [
+      "insertOrder",
+      () => insertOrder({ vendorId: "v1", planSlug: "p", amountCents: 1 }),
+      "plan order insert: boom",
+    ],
+    [
+      "setCheckout",
+      () => setCheckout("o1", "tx", null),
+      "plan order update: boom",
+    ],
+    [
+      "transition",
+      () => transition("o1", ["pending"], { status: "expired" }),
+      "plan order update: boom",
+    ],
+    [
+      "claimGrant",
+      () => claimGrant("o1", "t", { by: "cron" }),
+      "plan order claim: boom",
+    ],
+    [
+      "reclaimStaleGrant",
+      () => reclaimStaleGrant("o1", "t", { by: "cron" }),
+      "plan order reclaim: boom",
+    ],
+    ["releaseGrant", () => releaseGrant("o1", "t"), "plan order release: boom"],
+    [
+      "markGranted",
+      () => markGranted("o1", "ref"),
+      "plan order grant mark: boom",
+    ],
+    ["setProblem", () => setProblem("o1", "x"), "plan order problem: boom"],
+    [
+      "reserveGrantRef",
+      () => reserveGrantRef("o1", "ref"),
+      "plan order reserve: boom",
+    ],
+    ["eventPassExists", () => eventPassExists("p1"), "event pass read: boom"],
+  ];
+
+  it.each(cases)("%s throws on a database error", async (_n, call, message) => {
+    const { client } = builder(failure);
+    m.createServiceClient.mockResolvedValue(client);
+    m.createServerClient.mockResolvedValue(client);
+    await expect(call()).rejects.toThrow(message);
+  });
+
+  it("maps rows from the recent, single and pending reads", async () => {
+    const { client } = builder({ data: [ROW], error: null });
+    m.createServiceClient.mockResolvedValue(client);
+    expect(await listRecentOrders(5)).toHaveLength(1);
+    expect(await listOpenOrders()).toHaveLength(1);
+    const one = builder({ data: ROW, error: null });
+    m.createServiceClient.mockResolvedValue(one.client);
+    expect((await getOrder("o1"))?.planSlug).toBe("tier-a");
+    expect((await findPendingOrder("v1", "tier-a"))?.id).toBe("o1");
+    expect(
+      (await insertOrder({ vendorId: "v1", planSlug: "p", amountCents: 1 }))
+        ?.id,
+    ).toBe("o1");
+  });
+
+  it("returns null when a single read finds nothing", async () => {
+    const { client } = builder({ data: null, error: null });
+    m.createServiceClient.mockResolvedValue(client);
+    expect(await getOrder("o1")).toBeNull();
+    expect(await findPendingOrder("v1", "tier-a")).toBeNull();
+  });
+
+  it("writes checkout, problem and grant marks, and reports transitions", async () => {
+    const ok = builder({ data: [{ id: "o1" }], error: null });
+    m.createServiceClient.mockResolvedValue(ok.client);
+    await setCheckout("o1", "tx", "https://pay");
+    await setProblem("o1", null);
+    await markGranted("o1", "ref");
+    expect(
+      await transition("o1", ["pending"], {
+        status: "confirmed",
+        confirmedAt: "t",
+      }),
+    ).toBe(true);
+    const none = builder({ data: null, error: null });
+    m.createServiceClient.mockResolvedValue(none.client);
+    expect(await transition("o1", ["pending"], { status: "expired" })).toBe(
+      false,
+    );
+  });
+
+  it("fails reserveGrantRef when the follow-up read errors or is empty", async () => {
+    const sequence = (second: { data: unknown; error: unknown }) => {
+      const queries = [
+        builder({ data: null, error: null }).client.from(),
+        builder(second).client.from(),
+      ];
+      let i = 0;
+      return { from: () => queries[i++] };
+    };
+    m.createServiceClient.mockResolvedValueOnce(
+      sequence({ data: null, error: { message: "boom" } }),
+    );
+    await expect(reserveGrantRef("o1", "ref")).rejects.toThrow(
+      "plan order read: boom",
+    );
+    m.createServiceClient.mockResolvedValueOnce(
+      sequence({ data: { grant_ref: null }, error: null }),
+    );
+    await expect(reserveGrantRef("o1", "ref")).rejects.toThrow(
+      "no grant reference",
+    );
+  });
+
+  it("looks up a vendor email through the auth admin api", async () => {
+    const admin = (result: unknown) => ({
+      auth: { admin: { getUserById: async () => result } },
+    });
+    m.createServiceClient.mockResolvedValue(
+      admin({ data: { user: { email: "v@test.sg" } }, error: null }),
+    );
+    expect(await vendorEmail("v1")).toBe("v@test.sg");
+    m.createServiceClient.mockResolvedValue(
+      admin({ data: { user: null }, error: null }),
+    );
+    expect(await vendorEmail("v1")).toBeNull();
+    m.createServiceClient.mockResolvedValue(
+      admin({ data: { user: null }, error: { message: "boom" } }),
+    );
+    await expect(vendorEmail("v1")).rejects.toThrow("vendor email: boom");
   });
 });

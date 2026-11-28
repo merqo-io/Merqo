@@ -18,6 +18,7 @@ Team-only list of vendor PayNow plan orders. Gated by the admin layout's
   and `cancelPlanOrderAction` (unpaid orders only; refused when paykit shows
   the order paid or claimed). All are audited.
 - `actions.test.ts`: flag-off refusal and the audited paths.
+- `order-buttons.dom.test.tsx`: check, retry and cancel buttons and the error they show.
 
 ## Parent
 

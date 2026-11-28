@@ -63,6 +63,7 @@ section; one or more kits gets the savings + per-kit overview.
   (server) lists the plans a vendor can pay for with their catalog amounts and
   the vendor's open orders; `PayByPayNowButton` calls `startPlanOrderAction` and
   goes to the pay page. Renders nothing unless `PLAN_ORDERS_ENABLED=true`.
+  `pay-by-paynow-button.dom.test.tsx` covers its redirect, error and fallback states.
 - `vendor-metric-list.tsx` — `VendorMetricList({ result, now })`: renders a
   kit's headline metric (in the "Harbour Control" theme's amber `text-gold-text` "value
   moment" accent, as of 2026-08-19) plus up to three supporting figures,

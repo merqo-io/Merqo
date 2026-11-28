@@ -187,6 +187,18 @@ describe("startPlanOrder", () => {
     );
   });
 
+  it("fails when paykit returns no pay url", async () => {
+    m.findPendingOrder.mockResolvedValue(null);
+    m.insertOrder.mockResolvedValue(order());
+    m.createCheckout.mockResolvedValue({
+      transaction_id: "tx-1",
+      status: "pending",
+    });
+    const res = await startPlanOrder(input);
+    expect(res.ok).toBe(false);
+    expect(m.setCheckout).not.toHaveBeenCalled();
+  });
+
   it("reuses the pending order and replays the same checkout", async () => {
     m.findPendingOrder.mockResolvedValue(order({ amountCents: 1000 }));
     await startPlanOrder(input);

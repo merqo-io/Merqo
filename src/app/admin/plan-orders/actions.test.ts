@@ -84,6 +84,18 @@ describe("cancelPlanOrderAction", () => {
     );
   });
 
+  it("does nothing with the flag off or a malformed id", async () => {
+    expect((await cancelPlanOrderAction({ id: "nope" })).success).toBe(false);
+    vi.stubEnv("PLAN_ORDERS_ENABLED", "false");
+    expect((await cancelPlanOrderAction({ id: ID })).success).toBe(false);
+    expect(m.cancelOrder).not.toHaveBeenCalled();
+  });
+
+  it("reports a failure without throwing", async () => {
+    m.cancelOrder.mockRejectedValue(new Error("down"));
+    expect((await cancelPlanOrderAction({ id: ID })).success).toBe(false);
+  });
+
   it("refuses an order that can no longer be cancelled", async () => {
     m.cancelOrder.mockResolvedValue(false);
     expect((await cancelPlanOrderAction({ id: ID })).success).toBe(false);
@@ -113,6 +125,11 @@ describe("retryPlanOrderGrantAction", () => {
     expect(res.success).toBe(false);
     expect(m.reconcileOrder).not.toHaveBeenCalled();
     expect(m.recordAudit).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed retry without throwing", async () => {
+    m.reconcileOrder.mockRejectedValue(new Error("down"));
+    expect((await retryPlanOrderGrantAction({ id: ID })).success).toBe(false);
   });
 
   it("says so when nothing was granted", async () => {
