@@ -8,7 +8,11 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import fs from "node:fs";
-import { localDemoBaseUrl, localDemoDbUrl } from "./base-url.mjs";
+import {
+  assertLocalDockerTarget,
+  localDemoBaseUrl,
+  localDemoDbUrl,
+} from "./base-url.mjs";
 import { formatSceneList, parseArgs, resolveScene } from "./scenes.mjs";
 import { BRAND } from "./brand.mjs";
 
@@ -285,14 +289,22 @@ function runDemoSql(file) {
     stdio: "inherit",
   });
   if (res.error?.code === "ENOENT") {
+    const ctx = spawnSync("docker", ["context", "show"], { encoding: "utf8" });
+    const container = assertLocalDockerTarget({
+      container: process.env.DEMO_DB_CONTAINER ?? BRAND.dbContainer,
+      dockerHost: process.env.DOCKER_HOST,
+      contextName: (ctx.stdout || "default").trim() || "default",
+    });
     res = spawnSync(
       "docker",
       [
         "exec",
         "-i",
-        process.env.DEMO_DB_CONTAINER ?? BRAND.dbContainer,
+        container,
         "psql",
         "-U",
+        "postgres",
+        "-d",
         "postgres",
         ...base,
       ],

@@ -3,7 +3,7 @@
 // caption rules and the CLI contract are unit-testable and the two stages
 // agree on scene names without importing each other.
 
-const EM_DASH = "—";
+const LONG_DASHES = ["—", "–"];
 
 /**
  * mode "single": one phone-sized recording. mode "split": two recordings
@@ -100,7 +100,7 @@ export function sceneCaptionTexts(scene) {
 }
 
 export function hasEmDash(text) {
-  return text.includes(EM_DASH);
+  return LONG_DASHES.some((dash) => text.includes(dash));
 }
 
 /**

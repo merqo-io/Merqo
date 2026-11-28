@@ -19,7 +19,11 @@ import {
   panelX,
 } from "../scripts/demo/filters.mjs";
 import { BRAND } from "../scripts/demo/brand.mjs";
-import { assertLoopback, localDemoDbUrl } from "../scripts/demo/base-url.mjs";
+import {
+  assertLocalDockerTarget,
+  assertLoopback,
+  localDemoDbUrl,
+} from "../scripts/demo/base-url.mjs";
 
 describe("demo scene registry", () => {
   it("has unique names and the one-account scene", () => {
@@ -45,6 +49,10 @@ describe("demo scene registry", () => {
   it("detects an em dash", () => {
     expect(hasEmDash("a — b")).toBe(true);
     expect(hasEmDash("a - b")).toBe(false);
+  });
+
+  it("detects an en dash", () => {
+    expect(hasEmDash("a – b")).toBe(true);
   });
 
   it("keeps the brand outro line free of an em dash", () => {
@@ -233,6 +241,39 @@ describe("demo database guard", () => {
     "postgresql:///postgres",
   ])("rejects a redirecting or hostless url %s", (url) => {
     expect(() => localDemoDbUrl(url)).toThrow();
+  });
+});
+
+describe("docker fallback guard", () => {
+  const ok = { container: "supabase_db_merqo" };
+
+  it("accepts a local Supabase database container", () => {
+    expect(assertLocalDockerTarget(ok)).toBe("supabase_db_merqo");
+  });
+
+  it("refuses a set DOCKER_HOST", () => {
+    expect(() =>
+      assertLocalDockerTarget({ ...ok, dockerHost: "tcp://10.0.0.5:2375" }),
+    ).toThrow(/DOCKER_HOST/);
+  });
+
+  it("refuses a non-default docker context", () => {
+    expect(() =>
+      assertLocalDockerTarget({ ...ok, contextName: "prod-remote" }),
+    ).toThrow(/docker context/);
+  });
+
+  it.each(["postgres", "supabase_db_", "supabase_db_X", "x; supabase_db_a"])(
+    "refuses container %s",
+    (container) => {
+      expect(() => assertLocalDockerTarget({ container })).toThrow(
+        /supabase_db_/,
+      );
+    },
+  );
+
+  it("refuses a missing container name", () => {
+    expect(() => assertLocalDockerTarget({ container: undefined })).toThrow();
   });
 });
 

@@ -13,6 +13,7 @@
 // Selectors use roles and visible text. If a beat times out, the app markup
 // moved: fix the locator, not the timeout.
 
+import { assertLoopback } from "./base-url.mjs";
 import {
   beat,
   center,
@@ -76,6 +77,7 @@ async function oneAccountScene({ browser, scene, dir }) {
 
   await offCamera(async () => {
     await page.waitForURL("**/dashboard");
+    assertLoopback(page.url());
     await dismissTour(page);
     runDemoSql("join-kits.sql");
     await page.reload({ waitUntil: "domcontentloaded" });

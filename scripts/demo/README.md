@@ -46,7 +46,10 @@ Prerequisites:
 - `ffmpeg` and `ffprobe` on PATH, and a bold `.ttf` (set `DEMO_FONT` when the
   default `C:/Windows/Fonts/arialbd.ttf` is absent).
 
-Environment variables:
+Environment variables (`DEMO_DB_URL` must point at the local stack, never at a
+tunnel to a hosted database; the docker fallback also refuses a set
+`DOCKER_HOST`, a non-default docker context and any container not named
+`supabase_db_*`):
 
 | Variable               | Purpose                                                               |
 | ---------------------- | --------------------------------------------------------------------- |

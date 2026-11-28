@@ -51,3 +51,34 @@ export function localDemoBaseUrl(value = "http://localhost:3000") {
   }
   return url.origin;
 }
+
+const DB_CONTAINER = /^supabase_db_[a-z0-9_-]+$/;
+
+/**
+ * Validate the docker-exec fallback for running demo SQL. A remote DOCKER_HOST
+ * or a non-default docker context could point `docker exec` at another
+ * machine's database, so both are refused, and the container must be a
+ * Supabase database container by name.
+ */
+export function assertLocalDockerTarget({
+  container,
+  dockerHost = "",
+  contextName = "default",
+}) {
+  if (dockerHost) {
+    throw new Error(
+      "Refusing to run demo SQL through docker: DOCKER_HOST is set. Unset it so docker uses the local engine.",
+    );
+  }
+  if (contextName !== "default") {
+    throw new Error(
+      `Refusing to run demo SQL through docker: the active docker context is "${contextName}", not "default".`,
+    );
+  }
+  if (!DB_CONTAINER.test(container ?? "")) {
+    throw new Error(
+      `Refusing to run demo SQL in container "${container}": expected a local Supabase database container named supabase_db_<project>.`,
+    );
+  }
+  return container;
+}
