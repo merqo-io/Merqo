@@ -135,6 +135,7 @@ export default function LoginPage() {
         connectErrorMessage={FALLBACKS.signin}
         initialError={linkExpired ? LINK_ERROR : undefined}
         emailPlaceholder="you@business.sg"
+        passwordPlaceholder="••••••••"
         modeTogglePrompt={{
           signin: "New to Merqo?",
           signup: "Already have an account?",

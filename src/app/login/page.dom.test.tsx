@@ -75,3 +75,10 @@ it("confirms a reset link with an inline notice", async () => {
   await tap(user, screen.getByRole("button", { name: "Forgot password?" }));
   expect(await screen.findByRole("status")).toHaveTextContent("a@business.sg");
 });
+
+it("keeps the placeholders the e2e sign-in depends on", () => {
+  render(<LoginPage />);
+  expect(screen.getByPlaceholderText("you@business.sg")).toBeInTheDocument();
+  expect(screen.getByPlaceholderText("••••••••")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+});
