@@ -1,12 +1,11 @@
-import { formatMoney } from "@merqo/ui";
-import { Badge } from "@/components/ui/badge";
+import { formatMoney, sgDayKey } from "@merqo/ui";
+import { Badge } from "@merqo/ui/primitives";
 import {
   quotePlanChange,
   subscriptionPhase,
 } from "@/lib/entitlements/lifecycle";
 import type { SubscriptionRow } from "@/lib/entitlements/store";
 import { planLabel } from "@/lib/pricing/format";
-import { sgDay } from "@/lib/sg-date";
 import {
   ChangePlanForm,
   ClearScheduledButton,
@@ -19,20 +18,20 @@ import type { SellablePlan } from "./subscription-controls";
 export function lifecycleBadge(
   sub: SubscriptionRow,
   nowMs: number,
-): { label: string; variant: "destructive" | "muted" } | null {
+): { label: string; variant: "soft-destructive" | "muted" } | null {
   const phase = subscriptionPhase(sub, nowMs);
   if (phase.kind === "grace") {
     const days = phase.daysLeft;
     return {
       label: `Grace: ${days} ${days === 1 ? "day" : "days"} left`,
-      variant: "destructive",
+      variant: "soft-destructive",
     };
   }
   if (phase.kind === "paused") {
     return { label: `Paused until ${phase.endsOn}`, variant: "muted" };
   }
   if (phase.kind === "expired" && sub.status === "active") {
-    return { label: "Lapsed", variant: "destructive" };
+    return { label: "Lapsed", variant: "soft-destructive" };
   }
   return null;
 }
@@ -56,8 +55,8 @@ function changeOptions(
       });
       const hint =
         quote.kind === "upgrade"
-          ? `Upgrades now. Collect ${formatMoney(quote.owedCents)} by PayNow for the rest of this period. The billing date stays ${sgDay(sub.currentPeriodEnd)}.`
-          : `Takes effect when you renew on ${sgDay(sub.currentPeriodEnd)}.`;
+          ? `Upgrades now. Collect ${formatMoney(quote.owedCents)} by PayNow for the rest of this period. The billing date stays ${sgDayKey(sub.currentPeriodEnd)}.`
+          : `Takes effect when you renew on ${sgDayKey(sub.currentPeriodEnd)}.`;
       return { slug: p.slug, label: planLabel(p.slug), hint };
     });
 }
@@ -86,7 +85,7 @@ export function SubscriptionLifecycle({
         <p className="flex flex-wrap items-center gap-2 text-sm">
           <Badge variant="muted" className="border-0 px-1.5 py-0">
             Changes to {planLabel(sub.scheduledPlanSlug)} on{" "}
-            {sgDay(sub.currentPeriodEnd)}
+            {sgDayKey(sub.currentPeriodEnd)}
           </Badge>
           <ClearScheduledButton email={email} subscriptionId={sub.id} />
         </p>

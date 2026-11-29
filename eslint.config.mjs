@@ -50,8 +50,6 @@ const eslintConfig = defineConfig([
   // support and tour content into the shared components.
   // use-async-action: adapter that keeps the per-call closure shape of seven
   // call sites over the shared hook, which binds its action at creation.
-  // components/ui/badge: kept on purpose for the gold and soft destructive
-  // variants the shared badge lacks.
   ...merqoNoLocalCopies({
     allow: [
       "supabase-client",
@@ -61,7 +59,6 @@ const eslintConfig = defineConfig([
       "dashboard-nav",
       "dashboard-tour",
       "use-async-action",
-      "components/ui/badge",
     ],
   }),
   {

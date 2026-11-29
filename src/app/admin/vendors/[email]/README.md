@@ -42,7 +42,7 @@ own admin console separately.
   Kit entitlements sections. Shows each subscription's locked price, period and
   founder window (with the kept number, for example "Founder #07"), an open request banner, the grant form, event pass minting and
   the last push per kit (status, failure kind and HTTP code, last success).
-  Dates are shown in Singapore time (`sgDay`), a canceled or lapsed
+  Dates are shown in Singapore time (`sgDayKey`), a canceled or lapsed
   subscription reads "Cancelled. Period was A to B." instead of the renew hint,
   and both stored cancel spellings display as "Cancelled"
   (`subscription-labels.ts`, with `subscription-labels.test.ts`).
@@ -111,3 +111,5 @@ Empty states use the shared `EmptyState size="compact"` from `@merqo/ui`; there 
 Pause, plan-change and scheduled-downgrade controls (`lifecycle-actions.ts`, `lifecycle-controls.tsx`, `subscription-lifecycle.tsx`) show only on active `admin_manual` subscriptions. The pro-rata amount owed is shown here and never to the vendor. A scheduled downgrade is applied by the existing renew action in `subscription-actions.ts`, which ends grace.
 
 Money shows through `formatMoney` and relative times through `RelativeTime` (`@/components/relative-time`, a client wrapper over `Timestamp` from `@merqo/ui`, which breaks when rendered from a server component); there are no local copies of either.
+
+The grant form parses the price with `parseDollarsToCents` and rejects a blank or malformed price in the browser; `grantSubscriptionAction` still validates `priceCents` as a non-negative integer. Event passes start at `startOfSgDay`.

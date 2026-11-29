@@ -17,3 +17,5 @@ Server Actions here return the shared `ActionResult` from `@merqo/ui/kit-api`.
 Empty states use the shared `EmptyState size="compact"` from `@merqo/ui`; there is no local dashed box.
 
 `vendor-list.tsx` filters with the shared `SearchField` (clear button, Escape to clear) plus status and kit selects.
+
+Kit status badges in the vendor list use the shared `Badge` (`success` or `muted`).

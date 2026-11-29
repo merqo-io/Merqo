@@ -70,3 +70,5 @@ Buttons, inputs, labels, selects, switches and tooltips used here, and cn, are i
 `icon.tsx` and `apple-icon.tsx` draw `lib/brand-mark.ts`, and the root layout takes `themeProps` from `@merqo/ui/next`.
 
 Money shows through `formatMoney` and relative times through `Timestamp`, both from `@merqo/ui`; there are no local copies of either.
+
+Badges anywhere under this tree come from `Badge` in `@merqo/ui/primitives` (variants `gold`, `soft-destructive`, `success`, `warning`); `--warning` lives in `globals.css`.

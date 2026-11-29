@@ -13,3 +13,5 @@ Tiles show "No data yet" in place of a figure when a kit does not report one.
 Empty states use the shared `EmptyState size="compact"` from `@merqo/ui`; there is no local dashed box.
 
 Money shows through `formatMoney` and relative times through `RelativeTime` (`@/components/relative-time`, a client wrapper over `Timestamp` from `@merqo/ui`, which breaks when rendered from a server component); there are no local copies of either.
+
+Tenant health badges use the shared `Badge` (`soft-destructive`, `muted`, `success`).

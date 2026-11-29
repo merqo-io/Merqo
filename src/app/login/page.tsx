@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
-  ALREADY_REGISTERED,
+  isAlreadyRegistered,
   authErrorCopy,
   errorReasons,
 } from "@/lib/auth-error-copy";
@@ -95,7 +95,7 @@ export default function LoginPage() {
         if (error) {
           // Same screen as a fresh signup so the page never reveals whether
           // the email already has an account.
-          if (ALREADY_REGISTERED.test(error.message)) {
+          if (isAlreadyRegistered(error)) {
             setSent({ email, kind: "signup" });
             return;
           }

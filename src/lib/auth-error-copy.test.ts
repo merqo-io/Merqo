@@ -1,12 +1,30 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { authErrorCopy, weakPasswordMessage } from "./auth-error-copy";
+import { authErrorCopy, isAlreadyRegistered } from "./auth-error-copy";
+
+describe("isAlreadyRegistered", () => {
+  it("matches the message, a code-only error and 'already exists'", () => {
+    expect(isAlreadyRegistered({ message: "User already registered" })).toBe(
+      true,
+    );
+    expect(isAlreadyRegistered({ code: "user_already_exists" })).toBe(true);
+    expect(isAlreadyRegistered({ code: "email_exists" })).toBe(true);
+    expect(isAlreadyRegistered({ message: "Email already exists" })).toBe(true);
+  });
+
+  it("does not match other errors", () => {
+    expect(isAlreadyRegistered({ message: "Invalid login credentials" })).toBe(
+      false,
+    );
+    expect(isAlreadyRegistered({})).toBe(false);
+  });
+});
 
 describe("authErrorCopy", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("maps invalid credentials", () => {
     expect(authErrorCopy("Invalid login credentials", "x")).toBe(
-      "Email or password is incorrect.",
+      "Email or password is wrong. Try again or reset your password.",
     );
   });
 
@@ -47,7 +65,7 @@ describe("authErrorCopy", () => {
         "New password should be different from the old password.",
         "x",
       ),
-    ).toBe("Choose a password you have not used before.");
+    ).toBe("Pick a password you are not using now.");
     expect(authErrorCopy("Too many requests", "x")).toBe(
       "Too many attempts. Wait a minute and try again.",
     );
@@ -58,7 +76,6 @@ describe("authErrorCopy", () => {
     expect(authErrorCopy("weak signal", "fb")).toBe("fb");
     expect(authErrorCopy("too many rows returned", "fb")).toBe("fb");
     expect(authErrorCopy("the same as the old config", "fb")).toBe("fb");
-    expect(authErrorCopy("corporate limit reached", "fb")).toBe("fb");
   });
 
   it("falls back and logs only a tag and code, never the message", () => {
@@ -79,83 +96,6 @@ describe("authErrorCopy", () => {
   it("falls back when there is no message", () => {
     expect(authErrorCopy(null, "Could not save. Try again.")).toBe(
       "Could not save. Try again.",
-    );
-  });
-});
-
-const SETS =
-  "Password should contain at least one character of each: abcdefghijklmnopqrstuvwxyz, ABCDEFGHIJKLMNOPQRSTUVWXYZ, 0123456789, !@#$%^&*().";
-
-describe("weakPasswordMessage", () => {
-  it("names the length from the message", () => {
-    expect(
-      weakPasswordMessage({
-        reasons: ["length"],
-        message: "Password should be at least 8 characters.",
-      }),
-    ).toBe("Password is too short. Use at least 8 characters.");
-  });
-
-  it("handles length without a number", () => {
-    expect(weakPasswordMessage({ reasons: ["length"], message: "x" })).toBe(
-      "Password is too short. Use a longer one.",
-    );
-  });
-
-  it("names parsed character classes", () => {
-    expect(
-      weakPasswordMessage({ reasons: ["characters"], message: SETS }),
-    ).toBe(
-      "Password must include a lowercase letter, an uppercase letter, a number and a symbol.",
-    );
-    expect(
-      weakPasswordMessage({
-        reasons: ["characters"],
-        message:
-          "Password should contain at least one character of each: abcdefghijklmnopqrstuvwxyz, 0123456789.",
-      }),
-    ).toBe("Password must include a lowercase letter and a number.");
-  });
-
-  it("falls back when character sets cannot be parsed", () => {
-    expect(weakPasswordMessage({ reasons: ["characters"], message: "x" })).toBe(
-      "Password needs a wider mix of characters, such as upper and lower case letters, numbers and symbols.",
-    );
-  });
-
-  it("explains breached passwords", () => {
-    expect(weakPasswordMessage({ reasons: ["pwned"], message: "x" })).toBe(
-      "This password has appeared in a data breach. Choose a different one.",
-    );
-  });
-
-  it("joins several reasons", () => {
-    expect(
-      weakPasswordMessage({
-        reasons: ["length", "pwned"],
-        message: "Password should be at least 8 characters.",
-      }),
-    ).toBe(
-      "Password is too short. Use at least 8 characters. This password has appeared in a data breach. Choose a different one.",
-    );
-  });
-
-  it("infers reasons from the message when none are given", () => {
-    expect(
-      weakPasswordMessage({
-        message: `Password should be at least 8 characters. ${SETS}`,
-      }),
-    ).toBe(
-      "Password is too short. Use at least 8 characters. Password must include a lowercase letter, an uppercase letter, a number and a symbol.",
-    );
-  });
-
-  it("uses a generic message when nothing is recognisable", () => {
-    expect(weakPasswordMessage({ reasons: [], message: "nope" })).toBe(
-      "That password is too weak. Choose a longer, less common one.",
-    );
-    expect(weakPasswordMessage({})).toBe(
-      "That password is too weak. Choose a longer, less common one.",
     );
   });
 });

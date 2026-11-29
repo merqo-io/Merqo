@@ -7,7 +7,7 @@
  *  color max inside, static — no idle animation. */
 export function MockupWindow({ children }: { children: React.ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-lg shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_2px_4px_rgba(0,0,0,0.04)]">
+    <div className="overflow-hidden rounded-lg shadow-sm ring-1 ring-foreground/10">
       <div className="flex items-center gap-1.5 border-b bg-muted/40 px-3 py-2">
         <span
           aria-hidden

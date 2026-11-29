@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { cn } from "@merqo/ui/primitives";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@merqo/ui/primitives";
 import {
   KITS,
   KIT_STATUS_EXPLAINER,

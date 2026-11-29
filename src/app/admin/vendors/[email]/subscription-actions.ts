@@ -1,5 +1,6 @@
 "use server";
 import { z } from "zod";
+import { startOfSgDay } from "@merqo/ui";
 import { revalidatePath } from "next/cache";
 import { requireMerqoTeam } from "@/lib/team";
 import { recordAudit } from "@/lib/admin";
@@ -95,11 +96,6 @@ async function effectivePlan(
 
 function utcDay(day: string): Date {
   return new Date(`${day}T00:00:00.000Z`);
-}
-
-// Event passes are for Singapore events, so a pass starts at local midnight.
-function sgDay(day: string): Date {
-  return new Date(`${day}T00:00:00+08:00`);
 }
 
 /** Mark the request this change answers as resolved, if it is still open. */
@@ -275,7 +271,7 @@ export async function mintEventPassAction(
           "That vendor has no Merqo account yet. Ask them to sign in once.",
       };
     }
-    const startsAt = sgDay(data.startsAt);
+    const startsAt = startOfSgDay(data.startsAt);
     const prepaidCents = data.prepaidCents ?? terms.minCents;
     const passId = await mintEventPass({
       vendorId,
