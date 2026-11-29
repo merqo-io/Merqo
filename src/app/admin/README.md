@@ -164,3 +164,5 @@ Money shows through `formatMoney` and relative times through `Timestamp`, both f
 Admin badges use the shared `Badge`; the red status treatment is the `soft-destructive` variant.
 
 The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. `loading.tsx` is built from `Skeleton`, `StatTileSkeleton` and `ListSkeleton`, with the pulsing blocks hidden from assistive tech under the one `role="status"` region. The "no product is reporting" notice on the overview and the unreachable product tile are the shared `EmptyState`.
+
+`product-tile.tsx`: an unreachable product keeps its name as an `h3` with the status badge beside it (outside the heading), and the compact `EmptyState` below says no live metrics.

@@ -55,3 +55,5 @@ Buttons, inputs, labels, selects, switches and tooltips used here, and cn, are i
 Kit status badges (`gold` for piloting, `muted` otherwise) use the shared `Badge`.
 
 `kit-switcher.tsx` announces the selected kit through the shared `LiveRegion`; `waitlist-form.tsx` uses `AsyncSubmitButton`. `kit-journey.tsx` keeps its local press-driven `useTapStack`, which the shared `useScrollPlay` does not cover.
+
+`kit-switcher.tsx`: the `LiveRegion` starts empty and announces the kit only after a selection; `waitlist-form.test.tsx` covers the "Joining…" pending label.
