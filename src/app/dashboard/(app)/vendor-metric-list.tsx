@@ -1,4 +1,4 @@
-import { Timestamp } from "@merqo/ui";
+import { RelativeTime } from "@/components/relative-time";
 import type { VendorMetricsResult } from "@/lib/vendor-metrics-client";
 
 /** The kit tile's stats block — a headline number (the kit's first metric,
@@ -53,7 +53,7 @@ export function VendorMetricList({
       )}
 
       <p className="mt-2 text-[0.7rem] text-muted-foreground">
-        As of <Timestamp value={result.data.generated_at} now={now} />
+        As of <RelativeTime value={result.data.generated_at} now={now} />
       </p>
     </div>
   );
