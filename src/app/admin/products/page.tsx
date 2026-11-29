@@ -1,7 +1,7 @@
 import { requireMerqoTeam } from "@/lib/team";
 import { listLiveProducts } from "@/lib/products";
 import { fetchProductMetrics } from "@/lib/metrics-client";
-import { EmptyState } from "@merqo/ui";
+import { EmptyState, PageHeader } from "@merqo/ui";
 import { ProductHealthCard } from "./product-health-card";
 import { TenantHealthSection } from "./tenant-health-section";
 
@@ -21,15 +21,9 @@ export default async function AdminProductsPage() {
 
   return (
     <main className="mx-auto max-w-7xl px-5 py-8">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-        Admin
-      </p>
-      <h1 className="font-display text-3xl font-semibold leading-none sm:text-4xl">
-        Products
-      </h1>
-      <p className="mt-2 text-sm text-muted-foreground">
+      <PageHeader eyebrow="Admin" title="Products" className="mb-0">
         Per-kit performance and health, then which vendors need attention.
-      </p>
+      </PageHeader>
 
       {products.length === 0 ? (
         <EmptyState

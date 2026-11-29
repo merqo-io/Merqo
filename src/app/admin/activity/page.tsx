@@ -1,4 +1,5 @@
 import { requireMerqoTeam } from "@/lib/team";
+import { PageHeader } from "@merqo/ui";
 import { listAdminAuditEntries } from "@/lib/admin";
 import type { AuditLogEntry } from "@merqo/ui";
 import { ActivityLog } from "./activity-log";
@@ -22,17 +23,9 @@ export default async function AdminActivityPage() {
 
   return (
     <main className="mx-auto max-w-5xl px-5 py-8">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          Admin
-        </p>
-        <h1 className="font-display text-3xl font-semibold leading-none sm:text-4xl">
-          Activity
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Recent admin actions across the console.
-        </p>
-      </div>
+      <PageHeader eyebrow="Admin" title="Activity">
+        Recent admin actions across the console.
+      </PageHeader>
 
       <div className="mt-6">
         <ActivityLog entries={entries} />

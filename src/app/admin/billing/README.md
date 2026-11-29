@@ -38,3 +38,5 @@ layout's `requireMerqoTeam()`. Later billing settings belong here.
 Money shows through `formatMoney` and relative times through `Timestamp`, both from `@merqo/ui`; there are no local copies of either.
 
 The billing page shows dates with `sgDayKey` and the cap field value with `centsToDollarString`, both from `@merqo/ui`.
+
+The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`.

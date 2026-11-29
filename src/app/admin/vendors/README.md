@@ -19,3 +19,5 @@ Empty states use the shared `EmptyState size="compact"` from `@merqo/ui`; there 
 `vendor-list.tsx` filters with the shared `SearchField` (clear button, Escape to clear) plus status and kit selects.
 
 Kit status badges in the vendor list use the shared `Badge` (`success` or `muted`).
+
+The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. Its `loading.tsx` uses `Skeleton` and the shared `ListSkeleton`.

@@ -104,3 +104,5 @@ The vendor kit card labels a plan with the shared `tierLabel` from `@merqo/ui`.
 Money shows through `formatMoney` and relative times through `RelativeTime` (`@/components/relative-time`, a client wrapper over `Timestamp` from `@merqo/ui`, which breaks when rendered from a server component); there are no local copies of either.
 
 The kit card outline is a `ring-1 ring-foreground/5` token ring, and its badges are the shared `Badge` (`gold` for piloting, `success` for active).
+
+The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. `loading.tsx` uses `Skeleton` and the shared `ListSkeleton`.

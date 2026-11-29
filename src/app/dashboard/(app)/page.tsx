@@ -1,3 +1,4 @@
+import { PageHeader } from "@merqo/ui";
 import {
   requireVendorSession,
   tilesForLinks,
@@ -87,25 +88,23 @@ export default async function DashboardPage() {
   return (
     <>
       <div data-tour="dashboard-welcome">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          Your business
-        </p>
-        <h1 className="font-display text-3xl font-semibold leading-none sm:text-4xl">
-          {hasNoKits ? "Pick a kit to get started" : "Your kits"}
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <PageHeader
+          eyebrow="Your business"
+          title={hasNoKits ? "Pick a kit to get started" : "Your kits"}
+          className="mb-0"
+          action={
+            hasNoKits && provisionableSlugs.size > 0 ? (
+              <ActivateKitsButton
+                slugs={[...provisionableSlugs]}
+                label="Activate all my kits"
+              />
+            ) : undefined
+          }
+        >
           {hasNoKits
             ? "Add a kit below and it shows up here."
             : `${active.length} of ${KITS.length} kits connected.`}
-        </p>
-        {hasNoKits && provisionableSlugs.size > 0 && (
-          <div className="mt-4">
-            <ActivateKitsButton
-              slugs={[...provisionableSlugs]}
-              label="Activate all my kits"
-            />
-          </div>
-        )}
+        </PageHeader>
       </div>
 
       {(pending.length > 0 || needsSetup.length > 0) && (
