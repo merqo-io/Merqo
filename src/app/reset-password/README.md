@@ -7,3 +7,5 @@ The form uses the shared components/brand/Wordmark for Merqo branding.
 `layout.tsx` forces per-request rendering so the nonce CSP from `proxy.ts` reaches this page's scripts.
 
 Buttons, inputs, labels, selects, switches and tooltips used here, and cn, are imported from `@merqo/ui/primitives`; there are no local copies.
+
+The form is the shared `ResetPasswordForm` inside the page's `AuthShell`; the page keeps only the Supabase `updateUser` call, the redirect to `/post-login` and the `authErrorCopy` mapping. Length and match checks run in the shared form.

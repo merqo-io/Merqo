@@ -11,3 +11,5 @@ Page header follows the shared admin pattern (Admin eyebrow, display title equal
 Buttons, inputs, labels, selects, switches and tooltips used here, and cn, are imported from `@merqo/ui/primitives`; there are no local copies.
 
 Server Actions here return the shared `ActionResult` from `@merqo/ui/kit-api`.
+
+The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. Its `loading.tsx` uses `Skeleton` and the shared `ListSkeleton`; the add-member button is the shared `AsyncSubmitButton`.

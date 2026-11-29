@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { LiveRegion } from "@merqo/ui";
 import { cn } from "@merqo/ui/primitives";
 import { Badge } from "@merqo/ui/primitives";
 import {
@@ -14,7 +15,7 @@ const DEFAULT_SLUG = "qkit";
 
 function KitCard({ kit }: { kit: Kit }) {
   return (
-    <div aria-live="polite" className="p-5">
+    <div role="group" aria-label="Selected kit" className="p-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <p className="font-display text-2xl font-bold">{kit.outcome}</p>
         <span className="font-mono text-xs text-muted-foreground">
@@ -68,6 +69,9 @@ export function KitSwitcher() {
         })}
       </div>
       <KitCard kit={kit} />
+      <LiveRegion
+        message={`${kit.outcome}, ${kit.name}, ${KIT_STATUS_LABEL[kit.status]}`}
+      />
     </div>
   );
 }

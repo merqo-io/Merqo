@@ -1,4 +1,4 @@
-import { formatMoney } from "@merqo/ui";
+import { EmptyState, formatMoney } from "@merqo/ui";
 import { ProductHealthBadge } from "./product-health-badge";
 import { DollarSign, Users } from "lucide-react";
 import type { MetricsResult } from "@/lib/metrics-client";
@@ -28,16 +28,15 @@ export function ProductTile({
   if (!result.ok) {
     const label = UNREACHABLE_LABEL[result.reason];
     return (
-      // secondary treatment — a listing tile, not the vendor's own active kit
-      <div className="rounded-xl border border-dashed bg-secondary/30 p-5">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="font-display text-lg font-bold">{name}</h3>
-          <Badge variant="soft-destructive">{label}</Badge>
-        </div>
-        <p className="mt-2 text-sm text-muted-foreground">
-          No live metrics right now.
-        </p>
-      </div>
+      <EmptyState
+        title={
+          <span className="flex flex-wrap items-center justify-center gap-2">
+            {name}
+            <Badge variant="soft-destructive">{label}</Badge>
+          </span>
+        }
+        description="No live metrics right now."
+      />
     );
   }
 

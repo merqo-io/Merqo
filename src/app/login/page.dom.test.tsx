@@ -67,18 +67,11 @@ it("shows the password hint only in sign-up mode and opens it by touch", async (
   ).toBeInTheDocument();
 });
 
-it("shows the check-your-email state after a reset link and returns by touch", async () => {
+it("confirms a reset link with an inline notice", async () => {
   resetPasswordForEmail.mockResolvedValue({ error: null });
   const user = userEvent.setup();
   render(<LoginPage />);
   await user.type(screen.getByLabelText("Email"), "a@business.sg");
   await tap(user, screen.getByRole("button", { name: "Forgot password?" }));
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Check your email" }),
-  ).toBeInTheDocument();
-  expect(screen.getByText("a@business.sg")).toBeInTheDocument();
-  await tap(user, screen.getByRole("button", { name: "Back to sign in" }));
-  expect(
-    screen.getByRole("heading", { level: 1, name: "Welcome back" }),
-  ).toBeInTheDocument();
+  expect(await screen.findByRole("status")).toHaveTextContent("a@business.sg");
 });

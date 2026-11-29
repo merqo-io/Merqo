@@ -26,3 +26,5 @@ Buttons, inputs, labels, selects, switches and tooltips used here, and cn, are i
 ## Differences from the former local form
 
 The shared form changes these: pasted text is reduced to six digits; the input gains a placeholder, `name="code"`, `pattern="[0-9]*"`, and `aria-invalid` and `aria-describedby` tied to the error, and non-digits are stripped as typed; the input is disabled while pending; the button reads "Verifying" while pending and ignores duplicate taps; the error clears on edit; thrown errors are shown (as the same wrong-code or setup copy); the QR code renders only for `data:image/` sources.
+
+`loading.tsx` draws its blocks with `Skeleton`.

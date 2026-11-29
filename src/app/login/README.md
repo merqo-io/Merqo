@@ -40,3 +40,5 @@ Buttons, inputs, labels, selects, switches and tooltips used here, and cn, are i
 The page reads ?error=link after mount and shows the expired-link message; page.dom.test.tsx covers it.
 
 Duplicate signups are detected with `isAlreadyRegistered` (message or error code) from `lib/auth-error-copy.ts`, so the page never reveals an existing account.
+
+The form (Google button, email and password fields, sign-in/sign-up toggle, forgot-password link and the check-your-email panel) is the shared `LoginForm`; the page keeps only the `AuthShell`, the Supabase calls and the `authErrorCopy` mapping, so field styling and error markup now come from `@merqo/ui`.
