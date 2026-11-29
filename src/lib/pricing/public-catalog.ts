@@ -1,5 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
-import { annualCents } from "./calc";
+import { annualCents, eventPassChargeCents } from "./calc";
 import { parsePlanRows } from "./catalog";
 import { planLabel } from "./format";
 
@@ -13,10 +13,12 @@ interface PublicPlan {
 }
 
 interface PublicEventPass {
+  price_cents: number;
+  days: number;
+  /** Legacy shape, kept until every kit parses price_cents. */
   per_cup_cents: number;
   min_cents: number;
   cap_cents: number;
-  days: number;
 }
 
 export interface PublicPlanCatalog {
@@ -74,10 +76,11 @@ export async function loadPublicPlanCatalog(): Promise<PublicPlanCatalog> {
   return {
     plans,
     event_pass: {
+      price_cents: eventPassChargeCents(terms),
+      days: terms.durationDays,
       per_cup_cents: terms.perCupCents,
       min_cents: terms.minCents,
       cap_cents: terms.capCents,
-      days: terms.durationDays,
     },
   };
 }

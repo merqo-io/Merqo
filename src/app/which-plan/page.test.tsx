@@ -53,7 +53,7 @@ describe("WhichPlanPage", () => {
       screen.getByRole("heading", { level: 1, name: WHICH_PLAN_TITLE }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/^Merqo is free during the pilot\./),
+      screen.getByText(/^Charging starts 1 January 2027\./),
     ).toBeInTheDocument();
     expect(PLAN_ROWS).toHaveLength(5);
     for (const row of PLAN_ROWS) {
@@ -74,17 +74,13 @@ describe("WhichPlanPage", () => {
   it("keeps every string within the copy guardrails", () => {
     for (const s of allStrings) {
       expect(s).not.toMatch(/[—–]/);
-      expect(s).not.toContain("$");
       expect(s).not.toContain("!");
-      const withoutKeptPrice = s.replace("your price are kept", "");
-      expect(withoutKeptPrice).not.toMatch(
-        /\bprices?\b|per month|\/mo\b|upgrade now/i,
-      );
+      expect(s).not.toMatch(/pilot|starter|csv|per cup|15c|upgrade now/i);
       expect(s).not.toMatch(/\b(live|proven)\b|now available/i);
     }
   });
 
-  it("renders the conditional paid-plan terms with no amounts", async () => {
+  it("renders the paid-plan terms and the approved amounts", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
     const { container } = render(await WhichPlanPage());
     expect(
@@ -97,17 +93,17 @@ describe("WhichPlanPage", () => {
       screen.getByRole("link", { name: FOUNDER_SPOTS_NOTE }),
     ).toHaveAttribute("href", "/waitlist");
     expect(container.textContent).toContain("recorded by hand");
-    expect(container.textContent).not.toContain("S$");
-    expect(container.textContent).not.toContain("$");
+    expect(container.textContent).toContain("S$19.90 a month or S$199 a year");
+    expect(container.textContent).toContain("S$14 flat per event");
+    expect(container.textContent).not.toMatch(/S\$14\.90|S\$149/);
   });
 
   it("shows the waitlist CTA signed out", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
-    const { container } = render(await WhichPlanPage());
+    render(await WhichPlanPage());
     expect(
       screen.getByRole("link", { name: "Join the waitlist" }),
     ).toHaveAttribute("href", "/waitlist");
-    expect(container.textContent).not.toContain("$");
   });
 
   it("shows the dashboard CTA signed in", async () => {

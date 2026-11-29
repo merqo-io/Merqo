@@ -63,16 +63,16 @@ describe("FaqRoute", () => {
     expect(FAQ_GROUPS.flatMap((g) => g.rows)).toHaveLength(14);
   });
 
-  it("describes the billing terms conditionally with no amounts", async () => {
+  it("states the charging date and approved amounts", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
     const { container } = render(await FaqRoute());
     const text = container.textContent ?? "";
-    expect(text).toContain("Merqo is free during the pilot.");
+    expect(text).toContain("Charging starts 1 January 2027.");
+    expect(text).not.toMatch(/Starter|CSV|free during the pilot/i);
     expect(text).toContain("30-day Pro trial");
     expect(text).toContain("first 20 vendors");
     expect(text).toContain("recorded by hand");
     expect(text).toContain("7 days' grace after your billing date");
-    expect(text).not.toContain("$");
   });
 
   it("emits FAQ JSON-LD and no closing line", async () => {
@@ -87,8 +87,7 @@ describe("FaqRoute", () => {
   it("keeps every string within the copy guardrails", () => {
     for (const s of allStrings) {
       expect(s).not.toMatch(/—/);
-      expect(s).not.toContain("$");
-      expect(s).not.toContain("S$");
+      expect(s).not.toMatch(/Starter|CSV|free during the pilot/i);
       expect(s).not.toContain("!");
       expect(s).not.toMatch(/\b(live|proven)\b|now available/i);
     }

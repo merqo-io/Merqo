@@ -50,7 +50,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
       },
       {
         q: "Which plan would suit me?",
-        a: "Merqo is free during the pilot. The Which plan fits you page at /which-plan suggests a plan for each kind of vendor, in case paid plans are introduced. If they are, payment is in advance, by PayNow, recorded by hand. Nothing is charged before Merqo is registered as a business.",
+        a: "Charging starts 1 January 2027. Free stays free: the whole order flow, including order-ready alerts. Pro is S$19.90 a month or S$199 a year, and an Event Pass is S$14 flat per event for up to 3 consecutive days. The Which plan fits you page at /which-plan suggests a plan for each kind of vendor. Payment is in advance, by PayNow, recorded by hand. Nothing is charged before Merqo is registered as a business.",
       },
       {
         q: "If paid plans are introduced, is there a trial?",
@@ -58,7 +58,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
       },
       {
         q: "If paid plans are introduced, what is the founder offer?",
-        a: "The first 20 vendors would get numbered founder spots. The offer closes when 20 are taken, or 60 days after paid plans open. Founders are on Pro and skip the trial. The waitlist page shows how many spots are left.",
+        a: "The first 20 vendors, or 60 days after charging opens, whichever comes first, get Pro at a founder price that is locked for life while they stay subscribed. The waitlist page shows how many spots are left.",
       },
       {
         q: "If paid plans are introduced, can I pause or miss a payment?",

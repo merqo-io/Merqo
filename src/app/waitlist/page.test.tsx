@@ -99,13 +99,12 @@ describe("WaitlistPage", () => {
     const block = screen
       .getByRole("heading", { name: "Founding merchant offer" })
       .closest("section")!;
-    expect(block).toHaveTextContent("If we introduce paid plans");
+    expect(block).toHaveTextContent("Charging starts 1 January 2027.");
     expect(block).toHaveTextContent("first 20 founding merchants");
-    expect(block).toHaveTextContent("every kit we release");
-    expect(block).toHaveTextContent("setup done for them");
-    expect(block).toHaveTextContent("does not go up");
+    expect(block).toHaveTextContent("locked for life");
     expect(block).toHaveTextContent("Nothing to pay today");
-    expect(block).toHaveTextContent("free during the pilot");
+    expect(block).toHaveTextContent("Free stays free");
+    expect(block).not.toHaveTextContent(/pilot/i);
     expect(block).not.toHaveTextContent("sole trader");
     expect(block).not.toHaveTextContent("becomes a company");
     expect(block).not.toHaveTextContent("PayNow");
