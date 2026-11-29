@@ -99,3 +99,5 @@ ateLimit, a Postgres fixed-window counter that fails open or closed per caller. 
 kits.ts also exports KIT_AUTH_ORIGINS, the exact kit origins (from the NEXT_PUBLIC_<KIT>_URL overrides, printkit included) that /auth/confirm may forward emailed auth links to.
 
 `paykit/` is the server-only client for paykit's kit API; `plan-orders/` holds the PayNow plan order store and reconcile logic (see their READMEs).
+
+Plan kinds no longer include `starter` (retired in `0050`): `subscription-requests.ts`, `pricing/` and `entitlements/` accept only `free`, `kit`, `bundle` and `event_pass` plans.

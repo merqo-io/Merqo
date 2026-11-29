@@ -44,6 +44,8 @@ Every grant records its actor on the order row (`granted_by` of `cron`,
 user, so cron and return grants have no row there; admin Check, Retry grant
 and Cancel are audited.
 
+Orders for the retired `starter` plan no longer exist: `0050` moves them to `qkit`, and `orderAmountCents` and `planKits` have no starter branch.
+
 ## Parent
 
 [lib](../README.md)
