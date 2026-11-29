@@ -1,7 +1,7 @@
 import { requireMerqoTeam } from "@/lib/team";
 import { createServerClient } from "@/lib/supabase/server";
 import { NpsCard } from "@/components/nps-card";
-import { EmptyState } from "@merqo/ui";
+import { EmptyState, PageHeader } from "@merqo/ui";
 import {
   groupVendorFeedbackByKit,
   type VendorFeedbackRow,
@@ -43,17 +43,9 @@ export default async function AdminFeedbackPage() {
 
   return (
     <main className="mx-auto max-w-3xl px-5 py-8">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          Admin
-        </p>
-        <h1 className="font-display text-3xl font-semibold leading-none sm:text-4xl">
-          Feedback
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          What vendors score and say about each kit.
-        </p>
-      </div>
+      <PageHeader eyebrow="Admin" title="Feedback">
+        What vendors score and say about each kit.
+      </PageHeader>
 
       <NpsCard
         title="Vendor NPS · most recent 200 responses"

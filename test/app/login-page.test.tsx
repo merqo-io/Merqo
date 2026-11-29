@@ -55,7 +55,7 @@ it("recovers after a rejected OAuth request", async () => {
     .setup()
     .click(screen.getByRole("button", { name: /continue with google/i }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Could not sign in. Try again.",
+    "Could not sign in with Google. Try again.",
   );
   expect(
     screen.getByRole("button", { name: /continue with google/i }),

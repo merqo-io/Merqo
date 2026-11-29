@@ -51,7 +51,7 @@ it.each(["password", "signup", "reset"] as const)(
     };
     const expected = {
       password: "Could not sign in. Try again.",
-      signup: "Could not sign in. Try again.",
+      signup: "Could not create your account. Try again.",
       reset: "Could not send a reset link. Try again.",
     };
     const label = labels[method];
@@ -79,7 +79,7 @@ it("recovers when browser client construction throws", async () => {
     .setup()
     .click(screen.getByRole("button", { name: "Continue with Google" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Could not sign in. Try again.",
+    "Could not sign in with Google. Try again.",
   );
   expect(
     screen.getByRole("button", { name: "Continue with Google" }),

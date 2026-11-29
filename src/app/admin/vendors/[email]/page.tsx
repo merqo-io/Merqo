@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import Link from "next/link";
-import { BackButton, EmptyState, sgDayKey } from "@merqo/ui";
+import { BackButton, EmptyState, PageHeader, sgDayKey } from "@merqo/ui";
 import { notFound } from "next/navigation";
 import { requireMerqoTeam } from "@/lib/team";
 import { getVendorGrant, listProducts, recordAudit } from "@/lib/admin";
@@ -145,22 +145,19 @@ export default async function VendorDetailPage({
 
   return (
     <main className="mx-auto max-w-7xl space-y-8 px-5 py-8">
-      <div>
-        <BackButton
-          href="/admin/vendors"
-          label="All vendors"
-          LinkComponent={Link}
-        />
-        <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          Admin
-        </p>
-        <h1 className="break-all font-display text-3xl font-semibold leading-none sm:text-4xl">
-          {grant.email}
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Kits, subscriptions and activity for this vendor.
-        </p>
-      </div>
+      <PageHeader
+        back={
+          <BackButton
+            href="/admin/vendors"
+            label="All vendors"
+            LinkComponent={Link}
+          />
+        }
+        eyebrow="Admin"
+        title={<span className="break-all">{grant.email}</span>}
+      >
+        Kits, subscriptions and activity for this vendor.
+      </PageHeader>
 
       <section>
         <h2 className="font-display text-lg font-bold">Kits</h2>

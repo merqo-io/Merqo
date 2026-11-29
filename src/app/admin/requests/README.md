@@ -33,3 +33,5 @@ Server Actions here return the shared `ActionResult` from `@merqo/ui/kit-api`.
 Empty states use the shared `EmptyState size="compact"` from `@merqo/ui`; there is no local dashed box.
 
 The request status badge is the shared `Badge` from `@merqo/ui/primitives`.
+
+The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`.

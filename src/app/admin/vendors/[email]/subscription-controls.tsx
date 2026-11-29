@@ -1,5 +1,6 @@
 "use client";
 import {
+  AsyncSubmitButton,
   centsToDollarString,
   formatMoney,
   parseDollarsToCents,
@@ -298,9 +299,9 @@ export function MintEventPassForm({
           onChange={(e) => setStartsAt(e.target.value)}
         />
       </div>
-      <Button type="submit" disabled={pending}>
-        {pending ? "Minting…" : "Mint event pass"}
-      </Button>
+      <AsyncSubmitButton pending={pending} pendingChildren="Minting…">
+        Mint event pass
+      </AsyncSubmitButton>
       <p className="basis-full text-xs text-muted-foreground">
         Runs {durationDays} days. Mint it after the vendor has prepaid{" "}
         {formatMoney(minCents)} by PayNow.
