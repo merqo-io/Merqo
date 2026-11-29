@@ -23,3 +23,5 @@ The form has a separate, unticked general-updates checkbox, stored only when tic
 The kit select includes printkit, since it is an in-build kit. The consent line under the email field reads "We may email you about this kit."; `page.test.tsx` asserts that wording.
 
 The page title and intro are the shared `PageHeader`.
+
+The founding-offer paragraph states the 2027 charging date, that Free stays free and that nothing is due today.

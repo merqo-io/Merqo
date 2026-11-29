@@ -101,3 +101,5 @@ kits.ts also exports KIT_AUTH_ORIGINS, the exact kit origins (from the NEXT_PUBL
 `paykit/` is the server-only client for paykit's kit API; `plan-orders/` holds the PayNow plan order store and reconcile logic (see their READMEs).
 
 Plan kinds no longer include `starter` (retired in `0050`): `subscription-requests.ts`, `pricing/` and `entitlements/` accept only `free`, `kit`, `bundle` and `event_pass` plans.
+
+`kits.ts` `PRICING_LINE` is "Charging starts 1 January 2027. Free stays free."
