@@ -1,4 +1,5 @@
-import { StatTile, StatusBadge, Timestamp } from "@merqo/ui";
+import { StatTile, StatusBadge } from "@merqo/ui";
+import { RelativeTime } from "@/components/relative-time";
 import type { VendorActivityResult } from "@/lib/vendor-activity-client";
 import { VENDOR_ACTIVITY_STATUS_CONFIG } from "./vendor-activity-status-config";
 import { IncidentList } from "./incident-list";
@@ -52,7 +53,7 @@ export function VendorActivityCard({
       <p className="mt-3 text-[0.7rem] text-muted-foreground">
         {lastActivityAt ? (
           <>
-            Last activity <Timestamp value={lastActivityAt} now={now} />
+            Last activity <RelativeTime value={lastActivityAt} now={now} />
           </>
         ) : (
           "No activity recorded"
