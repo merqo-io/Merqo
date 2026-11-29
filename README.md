@@ -16,6 +16,7 @@ This app is the public brand landing plus a role-gated operator console:
 - `/admin/products` — per-kit health from the metrics API
 - `/admin/feedback` — vendor NPS + comments per kit
 - `/admin/activity` — the admin-audit trail (every real mutating admin action)
+- `/admin/plan-orders` — PayNow plan orders paid through paykit, with Check payment, Retry grant and Cancel; the whole feature is off unless `PLAN_ORDERS_ENABLED=true` (env: `PLAN_ORDERS_ENABLED`, `PLAN_ORDERS_RETURN_ORIGIN`, `PAYKIT_URL`, `PAYKIT_KIT_SECRET`, `PAYKIT_OWNER_VENDOR_ID`)
 - `/about` — public "Why Merqo" page: the qkit origin story and a
   founder/business-name line matching `/legal/terms`'s phrasing
 - `/faq` — public FAQ page on the shared `FaqPage` from `@merqo/ui`
@@ -130,6 +131,13 @@ pnpm format       # prettier --write
 pnpm check:legal-versions  # compare actual legal versions at each product's locked UI commit
 pnpm dlx knip@6.44.2 --no-progress  # unused files, exports and dependencies (config: knip.json); last run in docs/meta/2026-10-24-fresh-eyes-sweep.md
 ```
+
+## Demo videos
+
+`pnpm demo:record -- --scene one-account` then `pnpm demo:compose -- --scene
+one-account` produce a vertical 9:16 captioned clip from a local build.
+Prerequisites, environment variables, scenes and guardrails are in
+[scripts/demo/README.md](scripts/demo/README.md).
 
 ## Dependencies
 

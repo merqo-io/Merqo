@@ -1,0 +1,49 @@
+# plan-orders
+
+## Purpose
+
+A vendor pays for any active `merqo.plans` row by the owner's PayNow through
+paykit; the hub grants the plan once paykit shows the payment confirmed. The
+amount always comes from the catalog (copied onto the order at creation), and
+the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
+
+## Contents
+
+- `flag.ts`: `planOrdersEnabled()`.
+- `store.ts`: `merqo.plan_orders` reads and writes (migration `0049`).
+  `listOwnOrders` uses the session client so RLS scopes it to the vendor; the
+  rest use the service client. `transition` and `claimGrant` are conditional
+  updates, so concurrent runs cannot double-apply. `claimGrant` and
+  `reclaimStaleGrant` return the claim timestamp and `releaseGrant` only
+  clears the claim with that timestamp, so a failed run never clears another
+  run's claim. `reclaimStaleGrant` takes over a claim older than the stale
+  window after a dead run. `reserveGrantRef` fixes an event pass id in
+  `grant_ref` (first writer wins) before the pass is minted, and
+  `eventPassExists` tells a retry whether that pass row exists. `listOpenOrders`
+  keeps orders that expired in the last 30 days so a late payment is granted.
+- `service.ts`: `startPlanOrder` (reuse or create the pending order, replay the
+  paykit checkout keyed by the order id, return the pay URL), `reconcileOrder`
+  (paykit status to order status; the run that wins `claimGrant` grants through
+  `grantSubscription` or `mintEventPass`, records `grant_ref`, then pushes
+  entitlements; a failed grant releases the claim for the next run; a claim
+  older than 10 minutes that never finished is reclaimed, and a retry reuses
+  the reserved event pass id, minting only when that row is missing, so one
+  payment never grants twice; the vendor's kit overlap is re-checked at grant
+  time and a grant that now overlaps is refused with a `problem`;
+  pending orders older than 7 days expire but are still looked up, so a late
+  payment grants; a paykit answer whose amount or order reference differs is
+  refused and stored in `problem`), `reconcileOpenOrders` (cron, return URL),
+  `cancelOrder` (asks paykit first and refuses a paid or claimed order),
+  `isStuckGrant` (claim past the stale window),
+  `orderAmountCents`. `startPlanOrder` refuses a subscription plan for a kit
+  the vendor already has an active plan for; event passes are always allowed.
+- Tests: `service.test.ts`, `store.test.ts` (including the error branch of every query).
+
+Every grant records its actor on the order row (`granted_by` of `cron`,
+`return` or `admin`, plus `granted_by_admin_id`). `admin_audit` needs an auth
+user, so cron and return grants have no row there; admin Check, Retry grant
+and Cancel are audited.
+
+## Parent
+
+[lib](../README.md)
