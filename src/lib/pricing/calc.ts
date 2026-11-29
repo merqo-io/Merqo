@@ -49,39 +49,23 @@ export function aaUpgradeCreditCents(
 }
 
 export interface EventPassTerms {
+  /** Always 0: the pass is a flat price, kept so the public payload shape holds. */
   perCupCents: number;
+  /** The flat pass price; capCents equals it. */
   minCents: number;
   capCents: number;
 }
 
-/** Total Event Pass price for the cups sold: per-cup rate clamped to min..cap. */
-export function eventPassChargeCents(
-  cups: number,
-  terms: EventPassTerms,
-): number {
-  assertCents("cups", cups);
-  return Math.min(
-    terms.capCents,
-    Math.max(terms.minCents, cups * terms.perCupCents),
-  );
+/** Event Pass price: flat, whatever the event sells. */
+export function eventPassChargeCents(terms: EventPassTerms): number {
+  return terms.minCents;
 }
 
-/** Amount billed after the event: the total minus the prepaid minimum. */
-export function eventPassSettleCents(
-  cups: number,
-  terms: EventPassTerms,
-): number {
-  return eventPassChargeCents(cups, terms) - terms.minCents;
-}
-
-/**
- * Amount still owed after the event: the total minus whatever this pass
- * actually prepaid (which can differ from the plan minimum), never negative.
- */
+/** Amount still owed after the event: only the shortfall when a pass was
+ *  minted with less prepaid than the flat price; never negative. */
 export function eventPassTopUpCents(
-  cups: number,
   terms: EventPassTerms,
   prepaidCents: number,
 ): number {
-  return Math.max(0, eventPassChargeCents(cups, terms) - prepaidCents);
+  return Math.max(0, eventPassChargeCents(terms) - prepaidCents);
 }

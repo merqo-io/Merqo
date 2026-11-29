@@ -47,8 +47,7 @@ beforeEach(() => {
   mocks.active.mockReturnValue(true);
   mocks.products.mockResolvedValue([{ slug: "qkit" }]);
   mocks.catalog.mockResolvedValue([
-    plan("starter", "starter", ["qkit"], 1200),
-    plan("qkit", "kit", ["qkit", "printkit"], 1600),
+    plan("qkit", "kit", ["qkit", "printkit"], 1990),
   ]);
   mocks.subscriptions.mockResolvedValue([]);
   mocks.createRequest.mockResolvedValue({ created: true });
@@ -95,7 +94,7 @@ it("upgrade files a request for the cheapest plan including the kit", async () =
   expect(await requestUpgrade("qkit")).toEqual({ success: true });
   expect(mocks.createRequest).toHaveBeenCalledWith({
     vendorId: "vendor-1",
-    planSlug: "starter",
+    planSlug: "qkit",
     kind: "upgrade",
     note: expect.stringContaining("qkit"),
   });

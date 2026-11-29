@@ -43,7 +43,7 @@ const plan = {
 
 const from = {
   id: "s1",
-  planSlug: "starter",
+  planSlug: "loopkit",
   interval: "month" as const,
   status: "active",
   currentPeriodStart: "2026-11-01T00:00:00Z",
@@ -115,9 +115,9 @@ describe("setScheduledPlan", () => {
   it("sets and clears the scheduled plan", async () => {
     const q = chain({ data: [{ id: "s1" }] });
     mocks.from.mockReturnValue(q);
-    expect(await setScheduledPlan("v1", "s1", "starter")).toBe(true);
+    expect(await setScheduledPlan("v1", "s1", "loopkit")).toBe(true);
     expect(q.update).toHaveBeenCalledWith(
-      expect.objectContaining({ scheduled_plan_slug: "starter" }),
+      expect.objectContaining({ scheduled_plan_slug: "loopkit" }),
     );
     mocks.from.mockReturnValue(chain({ data: [] }));
     expect(await setScheduledPlan("v1", "s1", null)).toBe(false);

@@ -91,10 +91,10 @@ beforeEach(() => {
   mocks.requireMerqoTeam.mockResolvedValue({ user: { id: "admin-1" } });
   mocks.loadPlanCatalog.mockResolvedValue([
     plan("qkit", "kit"),
-    plan("starter", "starter"),
+    plan("loopkit", "kit"),
     plan("paykit", "kit", false),
     plan("free", "free"),
-    plan("event_pass", "event_pass", true, { minCents: 1400, durationDays: 2 }),
+    plan("event_pass", "event_pass", true, { minCents: 1400, durationDays: 3 }),
   ]);
   mocks.findVendorId.mockResolvedValue("vendor-1");
   mocks.grantSubscription.mockResolvedValue("sub-1");
@@ -185,13 +185,13 @@ describe("grantSubscriptionAction", () => {
         id: "old-1",
         status: "active",
         planSlug: "qkit",
-        scheduledPlanSlug: "starter",
+        scheduledPlanSlug: "loopkit",
       },
     ]);
     await grantSubscriptionAction({ ...grant, replaceCurrent: false });
     expect(mocks.grantSubscription).toHaveBeenCalledWith(
       expect.objectContaining({
-        plan: expect.objectContaining({ slug: "starter" }),
+        plan: expect.objectContaining({ slug: "loopkit" }),
         priceCents: 1990,
       }),
     );
@@ -201,7 +201,7 @@ describe("grantSubscriptionAction", () => {
       "grant_subscription",
       "sub-1",
       expect.objectContaining({
-        plan: "starter",
+        plan: "loopkit",
         scheduled_change_applied: true,
       }),
     );
@@ -278,7 +278,7 @@ describe("grantSubscriptionAction", () => {
     expect(
       await grantSubscriptionAction({
         ...grant,
-        planSlug: "starter",
+        planSlug: "loopkit",
         founder: true,
       }),
     ).toEqual({
@@ -376,7 +376,7 @@ describe("mintEventPassAction", () => {
     expect(mocks.mintEventPass).toHaveBeenCalledWith({
       vendorId: "vendor-1",
       startsAt: new Date("2026-11-30T16:00:00.000Z"),
-      endsAt: new Date("2026-12-02T16:00:00.000Z"),
+      endsAt: new Date("2026-12-03T16:00:00.000Z"),
       prepaidCents: 1400,
       createdBy: "admin-1",
     });
@@ -409,7 +409,7 @@ describe("mintEventPassAction", () => {
     mocks.loadPlanCatalog.mockResolvedValue([
       plan("event_pass", "event_pass", true, {
         minCents: 1400,
-        durationDays: 2,
+        durationDays: 3,
       }),
     ]);
     mocks.findVendorId.mockResolvedValue(null);
@@ -477,10 +477,10 @@ describe("settleEventPassAction", () => {
   beforeEach(() => {
     mocks.loadPlanCatalog.mockResolvedValue([
       plan("event_pass", "event_pass", true, {
-        perCupCents: 15,
+        perCupCents: 0,
         minCents: 1400,
-        capCents: 2800,
-        durationDays: 2,
+        capCents: 1400,
+        durationDays: 3,
       }),
     ]);
     mocks.loadVendorEventPasses.mockResolvedValue([endedPass()]);
@@ -488,7 +488,7 @@ describe("settleEventPassAction", () => {
     mocks.settleEventPass.mockResolvedValue(true);
   });
 
-  it("re-reads cups server-side, stores the top-up and audits", async () => {
+  it("re-reads cups server-side, owes nothing on a flat pass and audits", async () => {
     expect(await settleEventPassAction(input)).toEqual({ success: true });
     expect(mocks.getEventPassUsage).toHaveBeenCalledWith({
       vendorId: "vendor-1",
@@ -499,23 +499,26 @@ describe("settleEventPassAction", () => {
       vendorId: "vendor-1",
       passId: UUID,
       cups: 150,
-      cents: 850,
+      cents: 0,
       settledBy: "admin-1",
     });
     expect(mocks.recordAudit).toHaveBeenCalledWith(
       "admin-1",
       "settle_event_pass",
       UUID,
-      expect.objectContaining({ cups: 150, settled_cents: 850 }),
+      expect.objectContaining({ cups: 150, settled_cents: 0 }),
     );
     expect(mocks.revalidatePath).toHaveBeenCalled();
   });
 
-  it("never lets the top-up go negative for a small prepaid shortfall", async () => {
-    mocks.getEventPassUsage.mockResolvedValue({ ok: true, cups: 10 });
+  it("charges only the shortfall of a pass minted with less prepaid, whatever the cups", async () => {
+    mocks.loadVendorEventPasses.mockResolvedValue([
+      endedPass({ prepaidCents: 1000 }),
+    ]);
+    mocks.getEventPassUsage.mockResolvedValue({ ok: true, cups: 5000 });
     await settleEventPassAction(input);
     expect(mocks.settleEventPass).toHaveBeenCalledWith(
-      expect.objectContaining({ cups: 10, cents: 0 }),
+      expect.objectContaining({ cups: 5000, cents: 400 }),
     );
   });
 

@@ -90,9 +90,7 @@ async function loadBilling(vendorId: string, requestId: string | undefined) {
     founderCount,
     founderNumber,
     plans: catalog.filter(
-      (p) =>
-        p.active &&
-        (p.kind === "kit" || p.kind === "starter" || p.kind === "bundle"),
+      (p) => p.active && (p.kind === "kit" || p.kind === "bundle"),
     ),
     eventTerms: pass?.eventPass ?? null,
     request: request

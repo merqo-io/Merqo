@@ -69,7 +69,7 @@ function row(extra: Record<string, unknown> = {}) {
   const now = Date.now();
   return {
     id: SUB,
-    planSlug: "starter",
+    planSlug: "loopkit",
     interval: "month",
     status: "active",
     currentPeriodStart: new Date(now - 10 * DAY).toISOString(),
@@ -101,9 +101,9 @@ beforeEach(() => {
   mocks.findVendorId.mockResolvedValue("vendor-1");
   mocks.loadVendorSubscriptions.mockResolvedValue([row()]);
   mocks.loadPlanCatalog.mockResolvedValue([
-    plan("starter", 1490, "starter"),
+    plan("loopkit", 1490),
     plan("qkit", 1990),
-    plan("cheap", 990, "starter"),
+    plan("cheap", 990),
     plan("free", 0, "free"),
     plan("old", 3000, "kit", false),
   ]);
@@ -244,7 +244,7 @@ describe("changePlanAction", () => {
       "admin-1",
       "upgrade_subscription",
       "sub-new",
-      expect.objectContaining({ from: "starter", to: "qkit", replaced: SUB }),
+      expect.objectContaining({ from: "loopkit", to: "qkit", replaced: SUB }),
     );
     expect(mocks.syncVendorEntitlements).toHaveBeenCalledTimes(1);
   });
@@ -278,7 +278,7 @@ describe("changePlanAction", () => {
     mocks.loadVendorSubscriptions.mockResolvedValue([]);
     expect((await changePlanAction(input("qkit"))).success).toBe(false);
     mocks.loadVendorSubscriptions.mockResolvedValue([row()]);
-    expect((await changePlanAction(input("starter"))).success).toBe(false);
+    expect((await changePlanAction(input("loopkit"))).success).toBe(false);
     mocks.findVendorId.mockResolvedValue(null);
     expect((await changePlanAction(input("qkit"))).success).toBe(false);
     expect(mocks.upgradeSubscription).not.toHaveBeenCalled();

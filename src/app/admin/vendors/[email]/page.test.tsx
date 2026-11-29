@@ -62,7 +62,7 @@ vi.mock("@/lib/entitlements/store", () => ({
     },
     {
       id: "sub-2",
-      planSlug: "starter",
+      planSlug: "loopkit",
       interval: "month",
       status: "active",
       currentPeriodStart: "2020-01-01T00:00:00Z",
@@ -120,10 +120,10 @@ vi.mock("@/lib/pricing/catalog", () => ({
       includedKits: ["qkit"],
       active: true,
       eventPass: {
-        perCupCents: 15,
+        perCupCents: 0,
         minCents: 1400,
-        capCents: 2800,
-        durationDays: 2,
+        capCents: 1400,
+        durationDays: 3,
       },
     },
   ]),

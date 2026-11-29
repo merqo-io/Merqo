@@ -1,26 +1,33 @@
 begin;
 select no_plan();
 
--- Catalog after 0044: monthly cents, kind and active flag per plan.
+-- Catalog after 0050: monthly cents, kind and active flag per plan.
 select results_eq(
   $$ select slug, kind, monthly_cents, active from merqo.plans where kind <> 'event_pass' order by monthly_cents, slug $$,
   $$ values
     ('free'::text, 'free'::text, 0, true),
     ('paykit', 'kit', 800, false),
     ('loopkit', 'kit', 1000, false),
-    ('starter', 'starter', 1490, true),
     ('stockkit', 'kit', 1500, false),
     ('qkit', 'kit', 1990, true),
     ('all_access', 'bundle', 3600, false) $$,
   'v3 ladder prices; paykit, loopkit, stockkit and all_access are off sale');
 select results_eq(
-  $$ select slug, included_kits from merqo.plans where slug in ('starter', 'qkit') order by slug $$,
-  $$ values ('qkit'::text, array['qkit', 'printkit', 'paykit']), ('starter', array['qkit', 'paykit']) $$,
-  'starter and qkit include paykit');
+  $$ select slug, included_kits from merqo.plans where slug = 'qkit' $$,
+  $$ values ('qkit'::text, array['qkit', 'printkit', 'paykit']) $$,
+  'qkit includes printkit and paykit');
+select is((select count(*)::int from merqo.plans where slug = 'starter'), 0, 'the starter plan is retired');
+select results_eq(
+  $$ select slug from merqo.plans where founder_monthly_cents is not null $$,
+  $$ values ('qkit'::text) $$,
+  'only qkit carries a founder price');
+select is((select founder_monthly_cents from merqo.plans where slug = 'qkit'), 1490, 'founder price is S$14.90 a month');
+select throws_ok($$ insert into merqo.plans (slug, kind, monthly_cents) values ('bad0', 'starter', 1) $$,
+  '23514', null, 'starter is no longer a plan kind');
 select results_eq(
   $$ select per_cup_cents, min_cents, cap_cents, duration_days from merqo.plans where slug = 'event_pass' $$,
-  $$ values (15, 1400, 2800, 2) $$,
-  'event pass terms are seeded');
+  $$ values (0, 1400, 1400, 3) $$,
+  'event pass is a flat 1400 for 3 days');
 select is(
   (select included_kits from merqo.plans where slug = 'all_access'),
   array['qkit', 'printkit', 'loopkit', 'paykit', 'stockkit'],
@@ -37,8 +44,11 @@ select throws_ok($$ insert into merqo.plans (slug, kind, monthly_cents, per_cup_
 select throws_ok($$ insert into merqo.plans (slug, kind, monthly_cents) values ('bad4', 'event_pass', 0) $$,
   '23514', null, 'event pass without terms is rejected');
 select throws_ok($$ insert into merqo.plans (slug, kind, monthly_cents, per_cup_cents, min_cents, cap_cents, duration_days)
-  values ('bad5', 'event_pass', 0, 15, 2800, 1400, 2) $$,
+  values ('bad5', 'event_pass', 0, 0, 2800, 1400, 2) $$,
   '23514', null, 'event pass cap below minimum is rejected');
+select throws_ok($$ insert into merqo.plans (slug, kind, monthly_cents, per_cup_cents, min_cents, cap_cents, duration_days)
+  values ('bad6', 'event_pass', 0, 0, 1400, 2800, 3) $$,
+  '23514', null, 'event pass cap must equal the flat price');
 
 -- Fixtures: 22 vendors (1..22) and one team member (23).
 insert into auth.users (id, instance_id, aud, role, email)
@@ -98,14 +108,14 @@ select lives_ok($$ update merqo.subscriptions set founder_until = '2026-06-01' w
 
 -- Founder floor: founders must hold a Counter plan (qkit or all_access).
 select throws_ok($$ insert into merqo.subscriptions (vendor_id, plan_slug, interval, current_period_start, current_period_end, renewal_anchor, locked_price_cents, founder, founder_until)
-  values ('36000000-0000-0000-0000-000000000022', 'starter', 'month', '2026-01-01', '2026-02-01', '2026-02-01', 1490, true, '2027-01-01') $$,
-  '23514', 'founder status requires a qkit or all_access subscription', 'a founder on starter is refused');
-select throws_ok($$ update merqo.subscriptions set plan_slug = 'starter'
+  values ('36000000-0000-0000-0000-000000000022', 'loopkit', 'month', '2026-01-01', '2026-02-01', '2026-02-01', 1490, true, '2027-01-01') $$,
+  '23514', 'founder status requires a qkit or all_access subscription', 'a founder on loopkit is refused');
+select throws_ok($$ update merqo.subscriptions set plan_slug = 'loopkit'
   where vendor_id = '36000000-0000-0000-0000-000000000005' and plan_slug = 'qkit' and founder $$,
-  '23514', 'founder status requires a qkit or all_access subscription', 'moving a founder subscription to starter is refused');
+  '23514', 'founder status requires a qkit or all_access subscription', 'moving a founder subscription to loopkit is refused');
 select lives_ok($$ insert into merqo.subscriptions (vendor_id, plan_slug, interval, current_period_start, current_period_end, renewal_anchor, locked_price_cents)
-  values ('36000000-0000-0000-0000-000000000022', 'starter', 'month', '2026-01-01', '2026-02-01', '2026-02-01', 1490) $$,
-  'a non-founder starter subscription is unaffected by the floor');
+  values ('36000000-0000-0000-0000-000000000022', 'loopkit', 'month', '2026-01-01', '2026-02-01', '2026-02-01', 1490) $$,
+  'a non-founder loopkit subscription is unaffected by the floor');
 
 -- billing_credits.
 select throws_ok($$ insert into merqo.billing_credits (vendor_id, amount_cents, reason)

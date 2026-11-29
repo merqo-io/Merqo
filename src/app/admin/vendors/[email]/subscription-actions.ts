@@ -65,7 +65,7 @@ const settlePassSchema = z.object({ email: emailSchema, passId: uuidSchema });
 const repushSchema = z.object({ email: emailSchema });
 
 function isSellable(plan: Plan): boolean {
-  return plan.active && ["kit", "starter", "bundle"].includes(plan.kind);
+  return plan.active && ["kit", "bundle"].includes(plan.kind);
 }
 
 function defaultPriceCents(
@@ -354,7 +354,7 @@ export async function settleEventPassAction(
     if (!usage.ok) {
       return { success: false, error: "Usage is unavailable. Try again." };
     }
-    const cents = eventPassTopUpCents(usage.cups, terms, pass.prepaidCents);
+    const cents = eventPassTopUpCents(terms, pass.prepaidCents);
     const settled = await settleEventPass({
       vendorId,
       passId: pass.id,

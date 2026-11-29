@@ -96,7 +96,7 @@ describe("reads", () => {
             source: "admin_manual",
             founder: true,
             founder_until: "d",
-            scheduled_plan_slug: "starter",
+            scheduled_plan_slug: "loopkit",
             subscription_pauses: [
               {
                 id: "p1",
@@ -123,7 +123,7 @@ describe("reads", () => {
         source: "admin_manual",
         founder: true,
         founderUntil: "d",
-        scheduledPlanSlug: "starter",
+        scheduledPlanSlug: "loopkit",
         pauses: [
           {
             id: "p1",

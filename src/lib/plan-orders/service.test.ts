@@ -142,14 +142,14 @@ describe("orderAmountCents", () => {
           kind: "event_pass",
           monthlyCents: 0,
           eventPass: {
-            minCents: 900,
-            perCupCents: 1,
-            capCents: 2000,
+            minCents: 1400,
+            perCupCents: 0,
+            capCents: 1400,
             durationDays: 3,
           },
         }) as never,
       ),
-    ).toBe(900);
+    ).toBe(1400);
   });
 
   it("refuses free, inactive and unpriced plans", () => {
@@ -256,9 +256,9 @@ describe("reconcileOrder", () => {
       plan({
         kind: "event_pass",
         eventPass: {
-          minCents: 900,
-          perCupCents: 1,
-          capCents: 2000,
+          minCents: 1400,
+          perCupCents: 0,
+          capCents: 1400,
           durationDays: 3,
         },
       }),
@@ -384,9 +384,9 @@ describe("stuck claims", () => {
       plan({
         kind: "event_pass",
         eventPass: {
-          minCents: 900,
-          perCupCents: 1,
-          capCents: 2000,
+          minCents: 1400,
+          perCupCents: 0,
+          capCents: 1400,
           durationDays: 3,
         },
       }),
@@ -404,9 +404,9 @@ describe("stuck claims", () => {
       plan({
         kind: "event_pass",
         eventPass: {
-          minCents: 900,
-          perCupCents: 1,
-          capCents: 2000,
+          minCents: 1400,
+          perCupCents: 0,
+          capCents: 1400,
           durationDays: 3,
         },
       }),
@@ -427,9 +427,9 @@ describe("stuck claims", () => {
       plan({
         kind: "event_pass",
         eventPass: {
-          minCents: 900,
-          perCupCents: 1,
-          capCents: 2000,
+          minCents: 1400,
+          perCupCents: 0,
+          capCents: 1400,
           durationDays: 3,
         },
       }),
@@ -546,15 +546,6 @@ describe("one active plan per kit", () => {
     expect(m.createCheckout).not.toHaveBeenCalled();
   });
 
-  it("treats a starter plan as covering qkit", async () => {
-    m.loadPlanCatalog.mockResolvedValue([
-      plan(),
-      plan({ slug: "tier-b", kind: "starter", includedKits: [] }),
-    ]);
-    m.loadVendorSubscriptions.mockResolvedValue([held()]);
-    expect((await startPlanOrder(input)).ok).toBe(false);
-  });
-
   it("allows a different kit and ignores ended subscriptions", async () => {
     m.findPendingOrder.mockResolvedValue(order());
     m.loadVendorSubscriptions.mockResolvedValue([
@@ -569,9 +560,9 @@ describe("one active plan per kit", () => {
       plan({
         kind: "event_pass",
         eventPass: {
-          minCents: 900,
-          perCupCents: 1,
-          capCents: 2000,
+          minCents: 1400,
+          perCupCents: 0,
+          capCents: 1400,
           durationDays: 3,
         },
       }),

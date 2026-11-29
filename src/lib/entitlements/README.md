@@ -15,7 +15,7 @@ charges anyone; prices and payment stay manual until billing exists.
 - `derive.ts`: `deriveEntitlements()`, pure. Takes a vendor's subscriptions and
   event passes, the plan catalog, the live kit slugs and `now`; returns one
   entitlement per push target (`listEntitlementTargets()`: live and `push_only`). Kit tier is the highest across all active sources.
-- `derive.test.ts`: free default, each plan, starter vs qkit (starter paykit), off-sale plans, All Access,
+- `derive.test.ts`: free default, each plan, qkit and off-sale plans, never a starter tier, All Access,
   founder active vs expired, event pass running/upcoming/expired, overlapping
   sources, canceled and lapsed subscriptions, kits that are not live.
 - `lifecycle.ts`, `lifecycle.test.ts`, `derive-lifecycle.test.ts`, `derive-founder.test.ts`, `store-lifecycle.test.ts`: the billing lifecycle, all computed on read. `subscriptionPhase` says active, grace (7 days after `current_period_end`, `admin_manual` rows only), paused or expired; `derive.ts` grants nothing while paused or expired and keeps the plan in grace. `prorateUpgradeCents` and `quotePlanChange` price a mid-period upgrade (difference x days left / days in period, to cents). `vendorStatusLine` is the vendor-facing text. `store.ts` adds the pause and plan-change writes.
@@ -80,16 +80,14 @@ per vendor, JSON body:
 }
 ```
 
-- `tier`: `qkit` takes `free | starter | qkit`; every other kit takes
-  `free | paid`. A starter subscription grants qkit `starter` plus `paid` for
-  the other kits in its sold `included_kits` (paykit on new sales, not
-  printkit). Plans switched off in the catalog still entitle existing
+- `tier`: `qkit` takes `free | qkit`; every other kit takes `free | paid`.
+  Merqo never emits `starter` (the plan is retired). Plans switched off in the catalog still entitle existing
   subscriptions. printkit is `paid` when the qkit tier is `qkit` (qkit plan,
   All Access or an active founder).
 - `founder`: true only while a founder subscription is active and inside its
   12-month founder window and paid period. The benefits (All Access) arrive as
   `tier`, so a kit never computes them.
-- `stats_window`: `24h` for free and starter; `90d` when the vendor has the full
+- `stats_window`: `24h` for free; `90d` when the vendor has the full
   qkit tier (qkit plan, All Access, founder). Same value on every kit.
 - `event_pass`: the running pass, else the soonest upcoming one, only on qkit,
   printkit and paykit; `null` otherwise. While `now` is inside the window the

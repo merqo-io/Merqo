@@ -15,7 +15,7 @@ billing will build on. Nothing here charges anyone.
   total minus the prepaid minimum), `eventPassTopUpCents` (total minus what the
   pass actually prepaid, floored at 0). Fractions of a cent round half up.
 - `calc.test.ts`: the approved examples (6000 co-term, 6667 credit, annual
-  values, Event Pass minimum, per-cup and cap cases) plus input validation.
+  values, flat Event Pass charge and top-up) plus input validation.
 - `catalog.ts`: `loadPlanCatalog()` reads `merqo.plans` through the service
   client and returns typed `Plan` objects; `parsePlanRows` validates rows.
 - `public-catalog.ts`: `loadPublicPlanCatalog()` reads active plans through the anon client (so plans switched off in the catalog drop out) and shapes the `/api/plans` response (the `PublicPlan` and `PublicEventPass` shapes are module-private; only `PublicPlanCatalog` is exported); `public-catalog.test.ts` covers it.

@@ -8,7 +8,7 @@ export const entitlementPayloadSchema = z
   .object({
     email: z.string().email(),
     kit: z.string().min(1),
-    tier: z.enum(["free", "starter", "qkit", "paid"]),
+    tier: z.enum(["free", "qkit", "paid"]),
     founder: z.boolean(),
     stats_window: z.enum(["24h", "90d"]),
     event_pass: z.object({ starts_at: isoDate, ends_at: isoDate }).nullable(),

@@ -30,7 +30,6 @@ function plan(
 
 const CATALOG: Plan[] = [
   plan("free", "free", ["qkit"]),
-  plan("starter", "starter", ["qkit", "paykit"]),
   plan("qkit", "kit", ["qkit", "printkit", "paykit"]),
   plan("loopkit", "kit", ["loopkit"], { active: false }),
   plan("stockkit", "kit", ["stockkit"], { active: false }),
@@ -88,26 +87,24 @@ describe("deriveEntitlements", () => {
     expect(derive([sub("free")]).qkit.tier).toBe("free");
   });
 
-  it("gives starter the starter qkit tier, 24h stats and no printkit", () => {
-    const out = derive([sub("starter")]);
-    expect(out.qkit).toMatchObject({
-      tier: "starter",
-      stats_window: "24h",
-      valid_until: FUTURE,
-    });
-    expect(out.printkit.tier).toBe("free");
+  it("never yields the retired starter tier", () => {
+    const subs = [
+      sub("free"),
+      sub("qkit"),
+      sub("loopkit"),
+      sub("all_access"),
+      sub("qkit", { founder: true, founderUntil: FUTURE }),
+    ];
+    for (const one of subs) {
+      for (const kit of ALL) {
+        expect(derive([one])[kit].tier).not.toBe("starter");
+      }
+    }
   });
 
-  it("gives starter paykit paid but not printkit or the full qkit tier", () => {
+  it("grants nothing for a subscription on a plan missing from the catalog", () => {
     const out = derive([sub("starter")]);
-    expect(out.qkit.tier).toBe("starter");
-    expect(out.paykit.tier).toBe("paid");
-    expect(out.printkit.tier).toBe("free");
-  });
-
-  it("leaves paykit free on an old starter subscription sold without it", () => {
-    const out = derive([sub("starter", { includedKits: ["qkit"] })]);
-    expect(out.qkit.tier).toBe("starter");
+    expect(out.qkit.tier).toBe("free");
     expect(out.paykit.tier).toBe("free");
   });
 
@@ -136,7 +133,7 @@ describe("deriveEntitlements", () => {
 
   it("derives printkit for a qkit/printkit-only target list", () => {
     const kits = ["qkit", "printkit"];
-    expect(derive([sub("starter")], [], kits).printkit.tier).toBe("free");
+    expect(derive([sub("free")], [], kits).printkit.tier).toBe("free");
     expect(derive([sub("all_access")], [], kits).printkit.tier).toBe("paid");
     const founder = derive(
       [sub("loopkit", { founder: true, founderUntil: FUTURE })],
@@ -242,7 +239,7 @@ describe("deriveEntitlements", () => {
   });
 
   it("takes the highest tier across overlapping sources", () => {
-    const out = derive([sub("starter"), sub("qkit"), sub("loopkit")]);
+    const out = derive([sub("free"), sub("qkit"), sub("loopkit")]);
     expect(out.qkit.tier).toBe("qkit");
     expect(out.loopkit.tier).toBe("paid");
   });
@@ -389,8 +386,8 @@ describe("deriveEntitlements with a trial", () => {
   });
 
   it("does not stack on a paid plan", () => {
-    const out = run({ status: "active", endsAt: trialEnd }, [sub("starter")]);
-    expect(out.qkit.tier).toBe("starter");
+    const out = run({ status: "active", endsAt: trialEnd }, [sub("qkit")]);
+    expect(out.qkit.tier).toBe("qkit");
     expect(out.qkit.valid_until).toBe(FUTURE);
   });
 

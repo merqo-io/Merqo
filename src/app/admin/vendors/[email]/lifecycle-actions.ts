@@ -210,11 +210,7 @@ export async function changePlanAction(
     const plan = (await loadPlanCatalog()).find(
       (p) => p.slug === data.planSlug,
     );
-    if (
-      !plan ||
-      !plan.active ||
-      !["kit", "starter", "bundle"].includes(plan.kind)
-    ) {
+    if (!plan || !plan.active || !["kit", "bundle"].includes(plan.kind)) {
       return { success: false, error: "That plan is not on sale." };
     }
     const nowMs = Date.now();

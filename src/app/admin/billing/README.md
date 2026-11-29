@@ -9,7 +9,7 @@ layout's `requireMerqoTeam()`. Later billing settings belong here.
 
 - `page.tsx`: `BillingPage` (`revalidate = 0`). Shows the offer state (open, or
   closed by date or by 20 founders), spots left, the close date (billing open
-  date plus 60 days) and the founder price. The price appears in admin only.
+  date plus 60 days) and the founder price read from the plan catalog (S$149/yr or S$14.90/mo; admin only).
 - `page.tsx` also links to `/admin/plan-orders` while `PLAN_ORDERS_ENABLED=true`.
 - `billing-form.tsx`: `BillingOpenForm`, a date input to set or clear the billing
   open date.

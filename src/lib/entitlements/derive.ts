@@ -26,7 +26,7 @@ export type KitEntitlement = Omit<
   "email" | "kit" | "issued_at"
 >;
 
-// 0 = nothing, 1 = starter (qkit) or paid (other kits), 2 = full qkit tier.
+// 0 = nothing, 1 = paid (non-qkit kits), 2 = full qkit tier.
 type Level = 0 | 1 | 2;
 
 interface Grant {
@@ -40,7 +40,7 @@ const PRO_PLAN_SLUG = "qkit";
 const PRINTKIT = "printkit";
 
 function toTier(kit: string, level: Level): KitEntitlement["tier"] {
-  if (kit === QKIT) return (["free", "starter", "qkit"] as const)[level];
+  if (kit === QKIT) return level === 2 ? "qkit" : "free";
   return level > 0 ? "paid" : "free";
 }
 
@@ -50,14 +50,6 @@ function planGrants(
   allKits: string[],
   untilMs: number,
 ): Grant[] {
-  if (plan.kind === "starter") {
-    return [
-      { kit: QKIT, level: 1, untilMs },
-      ...sub.includedKits
-        .filter((kit) => kit !== QKIT)
-        .map((kit): Grant => ({ kit, level: 1, untilMs })),
-    ];
-  }
   if (plan.kind === "kit") {
     return sub.includedKits.map((kit) => ({
       kit,
