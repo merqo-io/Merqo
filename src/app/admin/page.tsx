@@ -11,7 +11,7 @@ import { onboardingFunnel } from "@/lib/funnel";
 import { computeTrend, type Trend } from "@/lib/format";
 import { getTenantHealth } from "@/lib/tenant-health";
 import { cn } from "@merqo/ui/primitives";
-import { EmptyState, StatCard, formatMoney } from "@merqo/ui";
+import { EmptyState, PageHeader, StatCard, formatMoney } from "@merqo/ui";
 import { TrendIndicator } from "@/components/dashboard/trend-indicator";
 import { OnboardingFunnelView } from "./onboarding-funnel";
 import { ProductTile } from "./product-tile";
@@ -75,17 +75,9 @@ export default async function AdminOverviewPage() {
 
   return (
     <main className="mx-auto max-w-7xl px-5 py-8">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          Admin
-        </p>
-        <h1 className="font-display text-3xl font-semibold leading-none sm:text-4xl">
-          Overview
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          How every kit and vendor is doing right now.
-        </p>
-      </div>
+      <PageHeader eyebrow="Admin" title="Overview">
+        How every kit and vendor is doing right now.
+      </PageHeader>
 
       <StatusBanner
         reporting={counts.reporting}
@@ -143,12 +135,11 @@ export default async function AdminOverviewPage() {
       )}
 
       {allDown ? (
-        <div
+        <EmptyState
           role="status"
-          className="mt-6 rounded-xl border border-dashed bg-card p-5 text-sm text-muted-foreground"
-        >
-          Metrics unavailable, no product is reporting right now.
-        </div>
+          className="mt-6"
+          title="Metrics unavailable, no product is reporting right now."
+        />
       ) : (
         <section className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
           <StatCard

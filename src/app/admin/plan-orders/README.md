@@ -23,3 +23,5 @@ Team-only list of vendor PayNow plan orders. Gated by the admin layout's
 ## Parent
 
 [admin](../README.md)
+
+The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`.

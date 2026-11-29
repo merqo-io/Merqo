@@ -24,3 +24,5 @@ Linked from an FAQ row (`src/app/faq/faq-content.ts`).
 ## Parent
 
 [app](../README.md)
+
+The page title and intro are the shared `PageHeader`.

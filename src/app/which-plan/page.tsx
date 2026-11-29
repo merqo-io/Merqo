@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeader } from "@merqo/ui";
 import { Badge, Button, Card, CardContent } from "@merqo/ui/primitives";
 import { getLandingNavUser } from "@/lib/landing-nav-user";
 import { Nav } from "@/components/landing/nav";
@@ -30,12 +31,11 @@ export default async function WhichPlanPage() {
       <Nav user={await getLandingNavUser(user)} />
       <main className="flex-1">
         <div className="mx-auto max-w-2xl px-5 py-16 sm:py-20">
-          <h1 className="font-display text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">
-            {WHICH_PLAN_TITLE}
-          </h1>
-          <p className="mt-4 max-w-[60ch] text-muted-foreground">
-            {WHICH_PLAN_INTRO}
-          </p>
+          <PageHeader title={WHICH_PLAN_TITLE} className="mb-0">
+            <span className="block max-w-[60ch] text-base">
+              {WHICH_PLAN_INTRO}
+            </span>
+          </PageHeader>
 
           <ul className="mt-10 space-y-4">
             {PLAN_ROWS.map((row) => (

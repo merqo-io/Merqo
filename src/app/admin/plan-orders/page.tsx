@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { formatMoney } from "@merqo/ui";
+import { PageHeader, formatMoney } from "@merqo/ui";
 import { requireMerqoTeam } from "@/lib/team";
 import { planOrdersEnabled } from "@/lib/plan-orders/flag";
 import { listRecentOrders, vendorEmail } from "@/lib/plan-orders/store";
@@ -27,18 +27,10 @@ export default async function PlanOrdersPage() {
 
   return (
     <main className="mx-auto max-w-7xl space-y-8 px-5 py-8">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          Admin
-        </p>
-        <h1 className="font-display text-3xl font-semibold leading-none sm:text-4xl">
-          Plan orders
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Vendor PayNow orders. A confirmed payment in paykit grants the plan
-          the next time an order is checked; the daily job also checks them.
-        </p>
-      </div>
+      <PageHeader eyebrow="Admin" title="Plan orders">
+        Vendor PayNow orders. A confirmed payment in paykit grants the plan the
+        next time an order is checked; the daily job also checks them.
+      </PageHeader>
 
       {orders.length === 0 ? (
         <p className="text-sm text-muted-foreground">No plan orders yet.</p>

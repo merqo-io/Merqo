@@ -46,3 +46,5 @@ Boundary suites cover admin pagination, team authentication, session/server clie
 `admin-pagination.test.ts` also asserts `listProducts()` excludes `push_only` products from the grant list; `products.test.ts` covers `listLiveProducts()` and `listEntitlementTargets()`.
 
 `kits.test.ts` asserts five kits, including printkit; kit fixtures carry the `outcome` field.
+
+The plan-action boundary suite no longer uses `starter` as an upgrade target, since that plan is retired.

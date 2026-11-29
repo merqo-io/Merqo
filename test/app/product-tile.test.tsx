@@ -51,6 +51,9 @@ describe("ProductTile", () => {
       />,
     );
     expect(screen.getByText("Unavailable")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Queue" }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Revenue (30d)")).not.toBeInTheDocument();
   });
 
