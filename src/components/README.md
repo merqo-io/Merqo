@@ -46,6 +46,7 @@ or scoped to `dashboard/`/`landing/`.
   `../../../docs/superpowers/specs/2026-08-25-tour-example-badge-drift-fix-design.md`
   (workspace root, cross-kit).
 - `tour-steps.test.ts` — unit tests asserting the step list.
+- `relative-time.tsx` — `RelativeTime`: client wrapper over `Timestamp` from `@merqo/ui`; server pages use it because the package's server entry runs the relative renderer without the client boundary.
 - `nps-card.tsx` — `NpsCard({ title, scores })`: renders an NPS score plus
   breakdown for the admin feedback page.
 - `brand/wordmark.tsx` — the single Merqo wordmark used by landing, account, admin and error surfaces.

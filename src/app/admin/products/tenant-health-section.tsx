@@ -1,10 +1,6 @@
 import Link from "next/link";
-import {
-  DataTable,
-  StatusBadge,
-  type DataTableColumn,
-  Timestamp,
-} from "@merqo/ui";
+import { DataTable, StatusBadge, type DataTableColumn } from "@merqo/ui";
+import { RelativeTime } from "@/components/relative-time";
 import type { RegistryRow } from "@/lib/products";
 import { listVendorGrants } from "@/lib/admin";
 import { getTenantHealth, type TenantHealthRow } from "@/lib/tenant-health";
@@ -110,7 +106,7 @@ export async function TenantHealthSection({
         const at = lastIncident(row);
         return (
           <span className="text-xs text-muted-foreground">
-            {at ? <Timestamp value={at} now={now} /> : "-"}
+            {at ? <RelativeTime value={at} now={now} /> : "-"}
           </span>
         );
       },

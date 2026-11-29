@@ -13,6 +13,7 @@ path).
 - `kit-discovery-card.test.tsx` — `src/components/dashboard/kit-discovery-card.tsx`'s card rendering per kit status (fixture `href` is the `qkit.merqo.io` production host).
 - `kit-previews.test.tsx` — the `src/components/dashboard/kit-previews/` mockup-window preview components.
 - `providers.test.tsx` — `src/components/providers.tsx`'s app-wide client providers.
+- `relative-time.test.ts` — guards that no source file imports `Timestamp` from `@merqo/ui` outside the `RelativeTime` client wrapper.
 - `resolve-support-message-button.test.tsx` — `src/app/admin/resolve-support-message-button.tsx`'s resolve-and-refresh flow.
 
 `account-menu.test.tsx`, `feedback-form.test.tsx`, and `support-form.test.tsx`
