@@ -96,4 +96,4 @@ The vendor kit card labels a plan with the shared `tierLabel` from `@merqo/ui`.
 
 `layout.tsx` loads the vendor profile and passes `accountLabel(user, profile.stall_name)` to the header, so the menu shows the stall name (falling back to display name, then the email local part).
 
-Money shows through `formatMoney` and relative times through `Timestamp`, both from `@merqo/ui`; there are no local copies of either.
+Money shows through `formatMoney` and relative times through `RelativeTime` (`@/components/relative-time`, a client wrapper over `Timestamp` from `@merqo/ui`, which breaks when rendered from a server component); there are no local copies of either.
