@@ -11,6 +11,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - PayNow plan orders, off unless `PLAN_ORDERS_ENABLED=true`: a vendor can pay for any active plan through paykit (amount copied from `merqo.plans`), and the hub grants the plan once the payment is confirmed, checked from the return URL, an admin "Check payment" button on `/admin/plan-orders`, and a daily cron. A grant is idempotent per order: a dead run's claim is reclaimed after ten minutes (or by an admin "Retry grant" once it is that old) without minting a second event pass, which gets its id before it is minted, paykit's amount and order reference must match the order, late payments on expired orders still grant, cancelling checks paykit first, a vendor cannot order a subscription for a kit they already have, and every grant records who triggered it. Needs migration `0049`, env `PAYKIT_URL`, `PAYKIT_KIT_SECRET`, `PAYKIT_OWNER_VENDOR_ID`, `PLAN_ORDERS_RETURN_ORIGIN`, and a paykit kit key. Nothing changes for vendors while the flag is off.
 - Demo video recorder (`scripts/demo`, `pnpm demo:record` and `pnpm demo:compose`): records the `one-account` scene (sign up, land on the kit dashboard) against a local Supabase and composes a captioned 1080x1920 clip. Copied from qkit, with the generic core kept apart from Merqo's flows and brand text.
 
+### Fixed
+
+- `/dashboard` no longer fails with "That didn't load" for vendors with a synced kit: relative times now render through a client wrapper, because `@merqo/ui`'s server `Timestamp` ran a hook component in the server render.
+
 ### Changed
 
 - `@merqo/ui` repinned to v0.62.1. The About page's kit list now reads qkit "running in a pilot" and the others "In build", adds printkit and drops the one-sign-in sentence; the shared header and footer tap targets are at least 44px.
