@@ -39,7 +39,7 @@ charges anyone; prices and payment stay manual until billing exists.
   `merqo.billing_config` (`billing_opens_at`, `revenue_cap_cents`,
   `revenue_window_start`), used by `/admin/billing`.
 - `revenue.ts`: pure integer-cent helpers: `capSummary` (status at 80% and 100%),
-  `dollarsToCents`, `windowStart` (1 January of the Singapore year by default).
+  `dollarsToCents` (whole or two-decimal dollars only, delegating to the shared parser), `windowStart` (1 January of the Singapore year by default).
   `revenue.test.ts` covers them.
 - `ledger.ts`: service-client reads and writes of `merqo.payments` and the
   `revenue_total` and `recent_payments` functions. `ledger.test.ts` covers it.

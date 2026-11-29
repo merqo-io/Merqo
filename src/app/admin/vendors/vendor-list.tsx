@@ -8,7 +8,7 @@ import type {
   ProductOption,
   VendorGrant,
 } from "@/lib/vendor-grants";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@merqo/ui/primitives";
 import {
   Select,
   SelectContent,

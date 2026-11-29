@@ -9,7 +9,7 @@ import {
   usePrefersReducedMotion,
   useScrollPlay,
 } from "@merqo/ui";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@merqo/ui/primitives";
 import {
   KITS,
   KIT_STATUS_LABEL,

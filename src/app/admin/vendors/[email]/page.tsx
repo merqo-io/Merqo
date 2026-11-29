@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import Link from "next/link";
-import { BackButton, EmptyState } from "@merqo/ui";
+import { BackButton, EmptyState, sgDayKey } from "@merqo/ui";
 import { notFound } from "next/navigation";
 import { requireMerqoTeam } from "@/lib/team";
 import { getVendorGrant, listProducts, recordAudit } from "@/lib/admin";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@merqo/ui/primitives";
 import { GrantForm } from "../grant-form";
 import { RevokeButton } from "../revoke-button";
 import { listLiveProducts } from "@/lib/products";
@@ -19,7 +19,6 @@ import {
   loadVendorEventPasses,
   loadVendorSubscriptions,
 } from "@/lib/entitlements/store";
-import { sgDay } from "@/lib/sg-date";
 import { getPendingRequest } from "@/lib/subscription-requests";
 import { VendorActivityCard } from "./vendor-activity-card";
 import { getEventPassUsage } from "@/lib/event-pass-usage-client";
@@ -200,7 +199,7 @@ export default async function VendorDetailPage({
         <SubscriptionSection
           email={grant.email}
           {...billing}
-          today={sgDay(now)}
+          today={sgDayKey(now)}
           nowMs={now}
         />
       ) : (
@@ -217,7 +216,7 @@ export default async function VendorDetailPage({
       {billing && (
         <section className="rounded-xl border bg-card p-5 shadow-sm">
           <h2 className="font-display text-lg font-bold">Payments</h2>
-          <PaymentForm fixedEmail={grant.email} today={sgDay(now)} />
+          <PaymentForm fixedEmail={grant.email} today={sgDayKey(now)} />
           <PaymentList
             payments={payments}
             email={grant.email}

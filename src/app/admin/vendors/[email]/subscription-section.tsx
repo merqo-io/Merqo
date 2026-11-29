@@ -1,7 +1,6 @@
-import { formatMoney } from "@merqo/ui";
-import { Badge } from "@/components/ui/badge";
+import { formatMoney, sgDayKey } from "@merqo/ui";
+import { Badge } from "@merqo/ui/primitives";
 import { planLabel } from "@/lib/pricing/format";
-import { sgDay } from "@/lib/sg-date";
 import {
   statusLabel,
   subscriptionPeriodLine,
@@ -35,7 +34,7 @@ import {
   type SellablePlan,
 } from "./subscription-controls";
 
-const day = sgDay;
+const day = sgDayKey;
 
 function founderLabel(
   until: string | null,
@@ -54,7 +53,7 @@ function founderLabel(
 
 const SYNC_BADGES = {
   ok: { variant: "success", label: "In sync" },
-  failed: { variant: "destructive", label: "Failed" },
+  failed: { variant: "soft-destructive", label: "Failed" },
   skipped: { variant: "muted", label: "Not configured" },
 } as const;
 
