@@ -19,7 +19,6 @@ import {
   settleEventPass,
 } from "@/lib/entitlements/store";
 import { annualCents, eventPassTopUpCents } from "@/lib/pricing/calc";
-import { getEventPassUsage } from "@/lib/event-pass-usage-client";
 import { syncVendorEntitlements } from "@/lib/entitlements/push";
 import { closeRequest, getPendingRequest } from "@/lib/subscription-requests";
 
@@ -346,19 +345,10 @@ export async function settleEventPassAction(
     if (Date.parse(pass.endsAt) > Date.now()) {
       return { success: false, error: "That event pass hasn't ended yet." };
     }
-    const usage = await getEventPassUsage({
-      vendorId,
-      startsAt: pass.startsAt,
-      endsAt: pass.endsAt,
-    });
-    if (!usage.ok) {
-      return { success: false, error: "Usage is unavailable. Try again." };
-    }
     const cents = eventPassTopUpCents(terms, pass.prepaidCents);
     const settled = await settleEventPass({
       vendorId,
       passId: pass.id,
-      cups: usage.cups,
       cents,
       settledBy: user.id,
     });
@@ -367,7 +357,6 @@ export async function settleEventPassAction(
     }
     await recordAudit(user.id, "settle_event_pass", pass.id, {
       email: data.email,
-      cups: usage.cups,
       settled_cents: cents,
     });
     revalidatePath(`/admin/vendors/${encodeURIComponent(data.email)}`);

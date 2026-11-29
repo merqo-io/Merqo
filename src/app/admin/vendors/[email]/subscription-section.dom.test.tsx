@@ -115,7 +115,7 @@ describe("event pass settle view", () => {
     );
     expect(screen.getByText("Settled")).toBeInTheDocument();
     expect(
-      screen.getByText(/120 cups, top-up S\$4.00 \(S\$14.00 prepaid\)/),
+      screen.getByText(/top-up S\$4.00 \(S\$14.00 prepaid\)/),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /settled/ }),

@@ -458,7 +458,6 @@ export async function mintEventPass(input: {
 export async function settleEventPass(input: {
   vendorId: string;
   passId: string;
-  cups: number;
   cents: number;
   settledBy: string;
 }): Promise<boolean> {
@@ -468,7 +467,8 @@ export async function settleEventPass(input: {
     .from("event_passes")
     .update({
       status: "settled",
-      settled_cups: input.cups,
+      // Required non-null by the settled CHECK; a flat pass has no cup count.
+      settled_cups: 0,
       settled_cents: input.cents,
       settled_at: now,
       settled_by: input.settledBy,

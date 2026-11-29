@@ -82,9 +82,9 @@ function PassUsageLine({
   ) {
     return (
       <p className="basis-full text-xs text-muted-foreground">
-        Settled {pass.settledAt ? day(pass.settledAt) : ""}: {pass.settledCups}{" "}
-        cups, top-up {formatMoney(pass.settledCents)} (
-        {formatMoney(pass.prepaidCents)} prepaid)
+        Settled {pass.settledAt ? day(pass.settledAt) : ""}: top-up{" "}
+        {formatMoney(pass.settledCents)} ({formatMoney(pass.prepaidCents)}{" "}
+        prepaid)
       </p>
     );
   }

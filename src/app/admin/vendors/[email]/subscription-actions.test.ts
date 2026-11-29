@@ -488,17 +488,11 @@ describe("settleEventPassAction", () => {
     mocks.settleEventPass.mockResolvedValue(true);
   });
 
-  it("re-reads cups server-side, owes nothing on a flat pass and audits", async () => {
+  it("owes nothing on a flat pass and audits", async () => {
     expect(await settleEventPassAction(input)).toEqual({ success: true });
-    expect(mocks.getEventPassUsage).toHaveBeenCalledWith({
-      vendorId: "vendor-1",
-      startsAt: "2020-01-01T00:00:00.000Z",
-      endsAt: "2020-01-03T00:00:00.000Z",
-    });
     expect(mocks.settleEventPass).toHaveBeenCalledWith({
       vendorId: "vendor-1",
       passId: UUID,
-      cups: 150,
       cents: 0,
       settledBy: "admin-1",
     });
@@ -506,7 +500,7 @@ describe("settleEventPassAction", () => {
       "admin-1",
       "settle_event_pass",
       UUID,
-      expect.objectContaining({ cups: 150, settled_cents: 0 }),
+      expect.objectContaining({ settled_cents: 0 }),
     );
     expect(mocks.revalidatePath).toHaveBeenCalled();
   });
@@ -515,20 +509,16 @@ describe("settleEventPassAction", () => {
     mocks.loadVendorEventPasses.mockResolvedValue([
       endedPass({ prepaidCents: 1000 }),
     ]);
-    mocks.getEventPassUsage.mockResolvedValue({ ok: true, cups: 5000 });
     await settleEventPassAction(input);
     expect(mocks.settleEventPass).toHaveBeenCalledWith(
-      expect.objectContaining({ cups: 5000, cents: 400 }),
+      expect.objectContaining({ cents: 400 }),
     );
   });
 
-  it("refuses when usage is unavailable", async () => {
+  it("settles without reading usage, so a kit outage cannot block it", async () => {
     mocks.getEventPassUsage.mockResolvedValue({ ok: false });
-    expect(await settleEventPassAction(input)).toMatchObject({
-      success: false,
-      error: expect.stringContaining("unavailable"),
-    });
-    expect(mocks.settleEventPass).not.toHaveBeenCalled();
+    expect(await settleEventPassAction(input)).toEqual({ success: true });
+    expect(mocks.getEventPassUsage).not.toHaveBeenCalled();
   });
 
   it("refuses a pass that has not ended", async () => {

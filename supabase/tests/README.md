@@ -17,6 +17,8 @@ Run the rollback-only pgTAP suites with `supabase test db` against local Supabas
 - `db-hygiene.test.sql`: `0035` foreign key indexes, RLS on every table, and `admin_audit` access (no anon access, team-only reads, no client writes). It also covers `0040` `marketing_consents` (RLS on, no policies, no anon or authenticated writes, service role insert and update).
 - `rate-limit.test.sql`: the `0041` limiter allows up to the limit, counts rejected hits, keeps keys independent, rejects non-positive limits, and is executable by `service_role` only.
 
+Data migrations that need pre-migration rows live in `supabase/migration-checks/` (not run by `supabase test db`, which sees only the final schema): `run-0050.sh` applies `0001`..`0049` in a rolled-back transaction on a local Supabase container, seeds Starter subscriptions, orders and requests, applies `0050` and asserts the folded rows, locked price, founder flag and kit lists.
+
 The latest prepared migrations and fixtures still need local database execution; their presence is not a passing runtime result. Keep fixed pgTAP plans aligned with assertion counts; focused suites using `no_plan()` report their count automatically.
 
 [Repository README](../../README.md)
