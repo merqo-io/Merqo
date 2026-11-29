@@ -55,3 +55,18 @@ describe("Hero kit switcher", () => {
     expect(screen.queryByText("No hardware")).toBeNull();
   });
 });
+
+describe("KitSwitcher announcements", () => {
+  it("is silent on mount and announces the kit after a selection", async () => {
+    const user = userEvent.setup();
+    render(<Hero />);
+    const group = screen.getByRole("group", { name: "Selected kit" });
+    const region = group.parentElement?.querySelector('[role="status"]');
+    expect(region).toHaveTextContent("");
+    await user.pointer({
+      keys: "[TouchA]",
+      target: screen.getByRole("button", { name: "Take orders" }),
+    });
+    expect(region).toHaveTextContent("Take orders");
+  });
+});

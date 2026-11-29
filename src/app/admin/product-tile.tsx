@@ -28,15 +28,17 @@ export function ProductTile({
   if (!result.ok) {
     const label = UNREACHABLE_LABEL[result.reason];
     return (
-      <EmptyState
-        title={
-          <span className="flex flex-wrap items-center justify-center gap-2">
-            {name}
-            <Badge variant="soft-destructive">{label}</Badge>
-          </span>
-        }
-        description="No live metrics right now."
-      />
+      <div className="rounded-xl border border-dashed p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-display text-lg font-bold">{name}</h3>
+          <Badge variant="soft-destructive">{label}</Badge>
+        </div>
+        <EmptyState
+          size="compact"
+          title="Metrics unavailable"
+          description="No live metrics right now."
+        />
+      </div>
     );
   }
 

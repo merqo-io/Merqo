@@ -100,3 +100,10 @@ it("recovers if client creation throws", async () => {
   );
   expect(screen.getByRole("button", { name: "Update password" })).toBeEnabled();
 });
+it("shows the pending label while the password saves", async () => {
+  mocks.updateUser.mockReturnValue(new Promise(() => {}));
+  submit();
+  expect(
+    await screen.findByRole("button", { name: "Updating…" }),
+  ).toBeDisabled();
+});
