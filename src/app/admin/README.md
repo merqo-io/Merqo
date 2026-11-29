@@ -107,6 +107,11 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
   clears the billing open date through `setBillingOpensAtAction` (Zod-validated,
   a Singapore calendar day, service-role write to `merqo.billing_config`,
   audited as `set_billing_opens_at`). Later billing settings belong on this page.
+- `plan-orders/` — sub-route behind `PLAN_ORDERS_ENABLED` (404 when off; a link
+  appears on `billing/` only when on): lists recent PayNow plan orders with a
+  "Check payment" button (reconciles with paykit and grants once confirmed) and
+  Cancel for unpaid ones. Both actions are team-gated and audited
+  (`check_plan_order`, `cancel_plan_order`). See `plan-orders/README.md`.
 - `activity/` — sub-route (`page.tsx` + `page.test.tsx`): `AdminActivityPage`
   server-fetches the most recent 100 `merqo.admin_audit` rows via
   `listAdminAuditEntries()` (`@/lib/admin`) and maps each row to an

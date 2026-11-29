@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { formatMoney } from "@merqo/ui";
+import { planOrdersEnabled } from "@/lib/plan-orders/flag";
 import { requireMerqoTeam } from "@/lib/team";
 import { sgDay } from "@/lib/sg-date";
 import {
@@ -71,6 +73,14 @@ export default async function BillingPage() {
         <p className="mt-2 text-sm text-muted-foreground">
           When billing opens, and where the founder offer stands.
         </p>
+        {planOrdersEnabled() && (
+          <Link
+            href="/admin/plan-orders"
+            className="mt-2 inline-block text-sm font-medium hover:underline"
+          >
+            Plan orders
+          </Link>
+        )}
       </div>
 
       <section className="rounded-xl border bg-card p-5 shadow-sm">

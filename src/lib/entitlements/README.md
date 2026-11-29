@@ -25,7 +25,9 @@ charges anyone; prices and payment stay manual until billing exists.
 - `periods.ts`: `addMonths`, `periodEnd`, `founderUntil` (UTC calendar months,
   month-end clamped). `periods.test.ts` covers them.
 - `store.ts`: service-client reads and writes for subscriptions, event passes,
-  push state and the founder count (`FOUNDER_CAP` 20). The founder cap is
+  push state and the founder count (`FOUNDER_CAP` 20). `mintEventPass` takes an
+  optional `id` so plan orders can fix a pass id before minting and find the
+  same pass again after a crash. The founder cap is
   enforced by a database trigger; `grantSubscription` turns its `23514` into
   `FounderCapError` and the closed-offer `23514` into `FounderClosedError`; `loadFounderNumber` reads a vendor's kept badge number from `merqo.founder_numbers`. `findVendorId` maps an email to the auth id through the
   service-only `user_id_for_email` function. `settleEventPass` records the

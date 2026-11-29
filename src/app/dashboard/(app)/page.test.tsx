@@ -25,6 +25,7 @@ vi.mock("@/lib/vendor", async (importOriginal) => {
   };
 });
 
+vi.mock("./plan-orders-section", () => ({ PlanOrdersSection: () => null }));
 vi.mock("@/lib/vendor-sync", () => ({
   syncVendorKits: syncVendorKitsMock,
 }));

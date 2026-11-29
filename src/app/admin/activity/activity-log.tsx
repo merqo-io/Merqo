@@ -23,6 +23,8 @@ const ACTION_LABELS: Record<string, string> = {
   override_trial: "Overrode trial",
   resolve_subscription_request: "Resolved plan request",
   decline_subscription_request: "Declined plan request",
+  check_plan_order: "Checked plan order",
+  cancel_plan_order: "Cancelled plan order",
 };
 
 function formatAction(action: string): string {

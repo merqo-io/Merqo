@@ -97,3 +97,5 @@ ateLimit, a Postgres fixed-window counter that fails open or closed per caller. 
 `components.json` still lists the shadcn `utils` alias `@/lib/utils`, which no longer exists: primitives come from `@merqo/ui/primitives` (see `src/components/ui/README.md`), so local shadcn generation is not used and the alias is stale.
 
 kits.ts also exports KIT_AUTH_ORIGINS, the exact kit origins (from the NEXT_PUBLIC_<KIT>_URL overrides, printkit included) that /auth/confirm may forward emailed auth links to.
+
+`paykit/` is the server-only client for paykit's kit API; `plan-orders/` holds the PayNow plan order store and reconcile logic (see their READMEs).

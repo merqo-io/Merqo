@@ -1,0 +1,95 @@
+import { z } from "zod";
+
+const TIMEOUT_MS = 10_000;
+
+const checkoutSchema = z.object({
+  transaction_id: z.string().uuid(),
+  status: z.enum(["pending", "claimed", "confirmed"]),
+  pay_url: z.string().url().optional(),
+});
+
+const lookupSchema = z.object({
+  transaction_id: z.string().uuid(),
+  status: z.enum(["pending", "claimed", "confirmed"]),
+  amount_cents: z.number().int(),
+  order_ref: z.string(),
+  confirmed_at: z.string().nullable(),
+});
+
+export type PaykitCheckout = z.infer<typeof checkoutSchema>;
+export type PaykitLookup = z.infer<typeof lookupSchema>;
+
+export class PaykitError extends Error {}
+
+function config(): { url: string; secret: string; ownerVendorId: string } {
+  const url = process.env.PAYKIT_URL;
+  const secret = process.env.PAYKIT_KIT_SECRET;
+  const ownerVendorId = process.env.PAYKIT_OWNER_VENDOR_ID;
+  if (!url || !secret || !ownerVendorId) {
+    throw new PaykitError("paykit is not configured");
+  }
+  return {
+    url: url.endsWith("/") ? url.slice(0, -1) : url,
+    secret,
+    ownerVendorId,
+  };
+}
+
+async function call(
+  path: string,
+  init: { method: string; body?: string },
+): Promise<Response> {
+  const { url, secret } = config();
+  try {
+    return await fetch(`${url}${path}`, {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${secret}`,
+        "Content-Type": "application/json",
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch {
+    throw new PaykitError("paykit unreachable");
+  }
+}
+
+/** Create, or replay, the checkout for an order; paykit is idempotent on the
+ *  order reference. The seller is the owner's paykit vendor. */
+export async function createCheckout(input: {
+  orderRef: string;
+  amountCents: number;
+  returnUrl: string;
+  title: string;
+}): Promise<PaykitCheckout> {
+  const res = await call("/api/v1/checkout", {
+    method: "POST",
+    body: JSON.stringify({
+      vendor_id: config().ownerVendorId,
+      order_ref: input.orderRef,
+      amount_cents: input.amountCents,
+      return_url: input.returnUrl,
+      title: input.title,
+    }),
+  });
+  if (!res.ok) throw new PaykitError(`paykit checkout ${res.status}`);
+  const parsed = checkoutSchema.safeParse(await res.json().catch(() => null));
+  if (!parsed.success) throw new PaykitError("paykit checkout shape");
+  return parsed.data;
+}
+
+/** The order's current paykit status, or null when paykit has no such order. */
+export async function lookupCheckout(
+  orderRef: string,
+): Promise<PaykitLookup | null> {
+  const res = await call(
+    `/api/v1/checkout?order_ref=${encodeURIComponent(orderRef)}`,
+    { method: "GET" },
+  );
+  if (res.status === 404) return null;
+  if (!res.ok) throw new PaykitError(`paykit lookup ${res.status}`);
+  const parsed = lookupSchema.safeParse(await res.json().catch(() => null));
+  if (!parsed.success) throw new PaykitError("paykit lookup shape");
+  return parsed.data;
+}
