@@ -17,6 +17,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- On staging and preview deployments (`VERCEL_ENV === "preview"`), `/login` hides the sign-up form and only offers sign-in (`src/lib/signup-enabled.ts`). Production signups are unchanged.
 - Repinned `@merqo/ui` to 0.64.1 (855c2fd). The shared `authErrorMessage` matches rate-limit and network messages on word boundaries; no exports changed.
 - Public pricing copy for 2027: the FAQ, waitlist, which-plan page and the pricing line say "Charging starts 1 January 2027. Free stays free." with Pro at S$19.90 a month or S$199 a year and the Event Pass at S$14 for up to 3 days; Starter, "free while we pilot" and per-cup wording are gone. `/api/plans` now returns the Event Pass as `{price_cents, days}` read from the catalog alongside the legacy `per_cup_cents`, `min_cents` and `cap_cents` so kits on older merqo-ui keep working, and `@merqo/ui` is repinned to v0.64.0.
 - 2027 pricing data: Pro is S$19.90 a month with a founder price of S$14.90 a month (S$149 a year) read from the catalog, and the Event Pass is a flat S$14 for up to three days with no per-cup settlement, so settling it no longer needs kit usage. Starter is retired: migration `0050` moves Starter subscriptions, scheduled plans, orders and requests to Pro (a duplicate Starter is folded into the vendor's Pro row, keeping the lower price and founder status), and every active Pro row now includes qkit, printkit and paykit. Charging starts 2027-01-01.
