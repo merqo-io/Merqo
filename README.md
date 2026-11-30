@@ -9,7 +9,7 @@ House brand + operator console for a modular family of small-business tools
 
 This app is the public brand landing plus a role-gated operator console:
 
-- `/dashboard` — cross-product metrics overview (post-login home)
+- `/dashboard` — cross-product metrics overview (post-login home); with plan orders on it also shows what a vendor's granted PayNow orders give them (Event Pass active until a Singapore-time date, monthly plan renewal)
 - `/admin/vendors` — grant/revoke kit access per vendor, plus subscriptions, event passes and the entitlements pushed to each kit
 - `/admin/requests` — plan-change requests vendors raised from their dashboard
 - `/admin/team` — manage Merqo-team members
