@@ -28,6 +28,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `@merqo/ui` pinned at v0.61.1. Money now shows as `S$12.50` (was `$13` on the admin and dashboard cards, and billing text gains thousands separators), and relative times past a week show the Singapore date instead of `Nd ago`. The local `money`, `timeAgo` and `formatSgd` helpers are replaced by `formatMoney` and `Timestamp`, which also shows the exact time on tap.
 - `/which-plan` and `/faq` now state the conditional billing terms (founder offer, 30-day Pro trial, pause, grace, manual PayNow payment) with no amounts.
 
+## [0.20.1]
+
+### Fixed
+
+- `/dashboard` no longer fails with "That didn't load" for vendors with a synced kit: relative times now render through a client wrapper, because `@merqo/ui`'s server `Timestamp` ran a hook component in the server render.
+
 ## [0.20.0]
 
 ### Added
