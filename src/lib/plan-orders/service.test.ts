@@ -630,23 +630,51 @@ describe("confirmAndGrantOrder", () => {
     ["without a transaction", { paykitTransactionId: null }],
   ])("refuses an order that is %s", async (_n, over) => {
     m.getOrder.mockResolvedValue(claimed(over));
-    expect(await confirmAndGrantOrder("order-1", run())).toBe("refused");
+    expect(await confirmAndGrantOrder("order-1", run())).toBe(
+      "not_confirmable",
+    );
     expect(m.confirmCheckout).not.toHaveBeenCalled();
   });
 
   it("refuses an unknown order", async () => {
     m.getOrder.mockResolvedValue(null);
-    expect(await confirmAndGrantOrder("order-1", run())).toBe("refused");
+    expect(await confirmAndGrantOrder("order-1", run())).toBe(
+      "not_confirmable",
+    );
+  });
+
+  it("says already confirmed when the grant is stuck", async () => {
+    m.getOrder.mockResolvedValue(claimed({ status: "confirmed" }));
+    expect(await confirmAndGrantOrder("order-1", run())).toBe(
+      "already_confirmed",
+    );
+    expect(m.confirmCheckout).not.toHaveBeenCalled();
   });
 
   it("refuses when paykit has no such transaction", async () => {
     m.getOrder.mockResolvedValue(claimed());
+    m.lookupCheckout.mockResolvedValue(remote("claimed"));
     m.confirmCheckout.mockResolvedValue(null);
-    expect(await confirmAndGrantOrder("order-1", run())).toBe("refused");
+    expect(await confirmAndGrantOrder("order-1", run())).toBe(
+      "paykit_not_found",
+    );
     expect(m.grantSubscription).not.toHaveBeenCalled();
   });
 
-  it("confirms in paykit then grants", async () => {
+  it("does not confirm when paykit's amount differs", async () => {
+    m.getOrder.mockResolvedValue(claimed());
+    m.lookupCheckout.mockResolvedValue(
+      remote("claimed", null, { amount_cents: 99 }),
+    );
+    expect(await confirmAndGrantOrder("order-1", run())).toBe("mismatch");
+    expect(m.setProblem).toHaveBeenCalledWith(
+      "order-1",
+      expect.stringContaining("amount"),
+    );
+    expect(m.confirmCheckout).not.toHaveBeenCalled();
+  });
+
+  it("confirms in paykit, signals it, then grants", async () => {
     m.getOrder.mockResolvedValue(claimed());
     m.confirmCheckout.mockResolvedValue(
       remote("confirmed", "2026-11-29T00:10:00Z"),
@@ -654,9 +682,26 @@ describe("confirmAndGrantOrder", () => {
     m.lookupCheckout.mockResolvedValue(
       remote("confirmed", "2026-11-29T00:10:00Z"),
     );
-    expect(await confirmAndGrantOrder("order-1", run())).toBe("granted");
+    const onConfirmed = vi.fn().mockResolvedValue(undefined);
+    expect(await confirmAndGrantOrder("order-1", run({ onConfirmed }))).toBe(
+      "granted",
+    );
     expect(m.confirmCheckout).toHaveBeenCalledWith("tx-1");
+    expect(onConfirmed).toHaveBeenCalledTimes(1);
     expect(m.grantSubscription).toHaveBeenCalled();
+  });
+
+  it("signals the confirmation before a failing reconcile throws", async () => {
+    m.getOrder.mockResolvedValue(claimed());
+    m.confirmCheckout.mockResolvedValue(remote("confirmed"));
+    m.lookupCheckout
+      .mockResolvedValueOnce(remote("claimed"))
+      .mockRejectedValueOnce(new Error("paykit down"));
+    const onConfirmed = vi.fn().mockResolvedValue(undefined);
+    await expect(
+      confirmAndGrantOrder("order-1", run({ onConfirmed })),
+    ).rejects.toThrow("paykit down");
+    expect(onConfirmed).toHaveBeenCalledTimes(1);
   });
 });
 

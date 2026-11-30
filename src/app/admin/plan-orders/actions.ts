@@ -42,6 +42,13 @@ export async function checkPlanOrderAction(
   }
 }
 
+const CONFIRM_REFUSALS: Record<string, string> = {
+  not_confirmable: "Only an order the vendor marked as paid can be confirmed.",
+  already_confirmed:
+    "That payment is already confirmed. Use Check payment, or Retry grant once it is offered.",
+  paykit_not_found: "paykit has no record of that payment. Check the order.",
+};
+
 export async function confirmPlanOrderAction(
   input: z.input<typeof idSchema>,
 ): Promise<ActionResult> {
@@ -50,18 +57,23 @@ export async function confirmPlanOrderAction(
   if (!planOrdersEnabled() || !parsed.success) {
     return { success: false, error: GENERIC_ERROR };
   }
+  const id = parsed.data.id;
   try {
-    const outcome = await confirmAndGrantOrder(parsed.data.id, {
+    const outcome = await confirmAndGrantOrder(id, {
       actor: { by: "admin", adminId: user.id },
+      onConfirmed: () =>
+        recordAudit(user.id, "confirm_plan_order", id, {
+          outcome: "confirmed_in_paykit",
+        }),
     });
-    if (outcome === "refused") {
-      return {
-        success: false,
-        error: "Only an order the vendor marked as paid can be confirmed.",
-      };
+    if (outcome in CONFIRM_REFUSALS) {
+      if (outcome === "paykit_not_found") {
+        await recordAudit(user.id, "confirm_plan_order", id, { outcome });
+      }
+      return { success: false, error: CONFIRM_REFUSALS[outcome] };
     }
-    const order = await getOrder(parsed.data.id);
-    await recordAudit(user.id, "confirm_plan_order", parsed.data.id, {
+    const order = await getOrder(id);
+    await recordAudit(user.id, "confirm_plan_order", id, {
       outcome,
       status: order?.status ?? null,
       grant_ref: order?.grantRef ?? null,
