@@ -9,8 +9,9 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(search.value),
 }));
 const resetPasswordForEmail = vi.hoisted(() => vi.fn());
+const signUp = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/supabase/client", () => ({
-  createClient: () => ({ auth: { resetPasswordForEmail } }),
+  createClient: () => ({ auth: { resetPasswordForEmail, signUp } }),
 }));
 vi.mock("@/app/actions/auth", () => ({ signInWithPasswordAction: vi.fn() }));
 import { LoginClient } from "./login-client";
@@ -98,4 +99,19 @@ it("keeps the placeholders the e2e sign-in depends on", () => {
   expect(screen.getByPlaceholderText("you@business.sg")).toBeInTheDocument();
   expect(screen.getByPlaceholderText("••••••••")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+});
+
+it("treats a duplicate signup like a fresh one by code alone", async () => {
+  signUp.mockResolvedValue({
+    data: { session: null },
+    error: { code: "user_already_exists" },
+  });
+  const user = userEvent.setup();
+  render(<LoginPage />);
+  await tap(user, screen.getByRole("button", { name: "Create an account" }));
+  await user.type(screen.getByLabelText("Email"), "a@business.sg");
+  await user.type(screen.getByPlaceholderText("••••••••"), "secure-password");
+  await tap(user, screen.getByRole("button", { name: "Create account" }));
+  expect(await screen.findByText(/a@business\.sg/)).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).toBeNull();
 });

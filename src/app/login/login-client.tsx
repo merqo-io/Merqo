@@ -3,15 +3,13 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import {
-  isAlreadyRegistered,
-  authErrorCopy,
-  errorReasons,
-} from "@/lib/auth-error-copy";
+import { NEUTRAL_EMAIL_EXISTS } from "@/lib/auth-error-copy";
 import { signInWithPasswordAction } from "@/app/actions/auth";
 import { Wordmark } from "@/components/brand/wordmark";
 import {
   AuthShell,
+  authErrorKind,
+  authErrorMessage,
   LoginForm,
   PasswordRequirementsHint,
   type LoginCredentials,
@@ -34,21 +32,16 @@ const FALLBACKS: Record<LoginErrorContext, string> = {
   reset: "Could not send a reset link. Try again.",
 };
 
-type ProviderError = { message?: string; code?: string };
+function mapErrorObject(error: unknown, context: LoginErrorContext): string {
+  return authErrorMessage(error, context, {
+    overrides: { email_exists: NEUTRAL_EMAIL_EXISTS },
+    fallback: FALLBACKS[context],
+  });
+}
 
 function mapError(raw: string, context: LoginErrorContext): string {
   if (OWN_MESSAGES.has(raw)) return raw;
-  return authErrorCopy(raw, FALLBACKS[context]);
-}
-
-function mapErrorObject(error: unknown, context: LoginErrorContext): string {
-  const e = (error ?? {}) as ProviderError;
-  return authErrorCopy(
-    e.message,
-    FALLBACKS[context],
-    e.code,
-    errorReasons(e as Parameters<typeof errorReasons>[0]),
-  );
+  return mapErrorObject({ message: raw }, context);
 }
 
 export function LoginClient({ signupEnabled }: { signupEnabled: boolean }) {
@@ -83,7 +76,8 @@ export function LoginClient({ signupEnabled }: { signupEnabled: boolean }) {
     if (error) {
       // Same screen as a fresh signup so the page never reveals whether
       // the email already has an account.
-      if (isAlreadyRegistered(error)) return { confirmEmail: email };
+      if (authErrorKind(error) === "email_exists")
+        return { confirmEmail: email };
       return { error };
     }
     // Email confirmation on means no session yet, so show "check your email"

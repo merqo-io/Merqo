@@ -72,6 +72,15 @@ it("shows a specific message for a weak password", async () => {
   );
   expect(mocks.push).not.toHaveBeenCalled();
 });
+it("keeps the neutral copy when the provider reports an existing account", async () => {
+  mocks.updateUser.mockResolvedValue({
+    error: { message: "User already registered", code: "email_exists" },
+  });
+  submit();
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Check your email to continue.",
+  );
+});
 it("shows the password requirements when the hint is tapped", async () => {
   const user = userEvent.setup();
   render(<ResetPasswordPage />);

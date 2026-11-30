@@ -91,7 +91,7 @@ ateLimit, a Postgres fixed-window counter that fails open or closed per caller. 
 
 `kit-route-limits.ts` holds `KIT_ROUTE_MAX`, the length caps the kit bearer routes apply to free-form strings (`kit_slug` 64, `notify_ref` 128, `phone` 32, `doc_version` 64, `user_agent` 512), since the backing columns are unbounded text.
 
-`auth-error-copy.ts` holds `authErrorCopy(raw, fallback, code?, reasons?)`, a wrapper over the shared `authErrorMessage` that keeps neutral copy for duplicate signups, logs only a tag and error code for unmapped errors and returns the fallback. It exports `isAlreadyRegistered` (the shared `email_exists` kind, by message or code) and re-exports `weakPasswordMessage` and `errorReasons` from `@merqo/ui`. The password requirements tooltip text comes from `PasswordRequirementsHint` in `@merqo/ui`.
+`auth-error-copy.ts` holds `authErrorCopy(raw, fallback, code?, reasons?)`, a wrapper over the shared `authErrorMessage` that keeps neutral copy for duplicate signups, logs only a tag and error code for unmapped errors and returns the fallback. It exports `NEUTRAL_EMAIL_EXISTS` (also used by the login and reset-password pages with the shared `authErrorMessage`) and re-exports `weakPasswordMessage` and `errorReasons` from `@merqo/ui`. The password requirements tooltip text comes from `PasswordRequirementsHint` in `@merqo/ui`.
 `pricing/format.ts` maps the stored `qkit` tier to the label Pro; the stored value is unchanged, only its label. The dashboard kit card uses the shared `tierLabel` from `@merqo/ui`.
 
 `components.json` still lists the shadcn `utils` alias `@/lib/utils`, which no longer exists: primitives come from `@merqo/ui/primitives` (see `src/components/ui/README.md`), so local shadcn generation is not used and the alias is stale.

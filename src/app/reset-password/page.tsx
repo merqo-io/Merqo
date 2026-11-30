@@ -2,15 +2,23 @@
 
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { authErrorCopy, errorReasons } from "@/lib/auth-error-copy";
+import { NEUTRAL_EMAIL_EXISTS } from "@/lib/auth-error-copy";
 import {
   AuthShell,
+  authErrorMessage,
   PasswordRequirementsHint,
   ResetPasswordForm,
 } from "@merqo/ui";
 import { Wordmark } from "@/components/brand/wordmark";
 
 const UPDATE_FAILED = "Could not update your password. Try again.";
+
+function updateErrorCopy(error: unknown): string {
+  return authErrorMessage(error, "update", {
+    overrides: { email_exists: NEUTRAL_EMAIL_EXISTS },
+    fallback: UPDATE_FAILED,
+  });
+}
 
 // Reached from the password-reset email → /auth/callback establishes a recovery
 // session and forwards here. We update the password on that session, then land
@@ -34,16 +42,8 @@ export default function ResetPasswordPage() {
     >
       <ResetPasswordForm
         onSubmit={updatePassword}
-        mapError={(raw) => authErrorCopy(raw, UPDATE_FAILED)}
-        mapErrorObject={(error) => {
-          const e = error as { message?: string; code?: string };
-          return authErrorCopy(
-            e.message,
-            UPDATE_FAILED,
-            e.code,
-            errorReasons(error as Parameters<typeof errorReasons>[0]),
-          );
-        }}
+        mapError={(raw) => updateErrorCopy({ message: raw })}
+        mapErrorObject={updateErrorCopy}
         errorFallback={UPDATE_FAILED}
         passwordLabelSlot={<PasswordRequirementsHint />}
       />

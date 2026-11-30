@@ -34,13 +34,13 @@ In sign-up mode a weak password shows the specific failed rule (from the server'
 
 Password sign-in runs through the signInWithPasswordAction server action so attempts are counted per IP (10 per 15 minutes, fail open).
 
-The page shows plain "Could not ... Try again." errors through `authErrorCopy` instead of raw Supabase messages.
+The page shows plain "Could not ... Try again." errors through the shared `authErrorMessage` from `@merqo/ui` instead of raw Supabase messages, with neutral copy for an existing account.
 
 Buttons, inputs, labels, selects, switches and tooltips used here, and cn, are imported from `@merqo/ui/primitives`; there are no local copies.
 
 The page reads ?error=link after mount and shows the expired-link message; page.dom.test.tsx covers it.
 
-Duplicate signups are detected with `isAlreadyRegistered` (message or error code) from `lib/auth-error-copy.ts`, so the page never reveals an existing account.
+Duplicate signups are detected with the shared `authErrorKind` (`email_exists`, by message or error code), so the page never reveals an existing account.
 
 The form (Google button, email and password fields, sign-in/sign-up toggle, forgot-password link and the check-your-email panel) is the shared `LoginForm`; the page keeps only the `AuthShell`, the Supabase calls and the `authErrorCopy` mapping, so field styling and error markup now come from `@merqo/ui`.
 

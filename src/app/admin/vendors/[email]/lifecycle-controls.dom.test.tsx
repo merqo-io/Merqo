@@ -88,6 +88,28 @@ describe("ChangePlanForm", () => {
     { slug: "loopkit", label: "Loopkit", hint: "Takes effect at renewal." },
   ];
 
+  it("keeps the button busy until the plan change settles", async () => {
+    const user = userEvent.setup();
+    let finish: (v: unknown) => void = () => {};
+    actions.changePlanAction.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    render(
+      <ChangePlanForm email="a@b.co" subscriptionId="s1" options={options} />,
+    );
+    await user.pointer({
+      keys: "[TouchA]",
+      target: screen.getByRole("button", { name: "Change plan" }),
+    });
+    const busy = await screen.findByRole("button", { name: "Saving…" });
+    expect(busy).toBeDisabled();
+    expect(busy).toHaveAttribute("aria-busy", "true");
+    finish({ success: false, error: "no" });
+    await screen.findByRole("button", { name: "Change plan" });
+  });
+
   it("shows the hint for the chosen plan and announces what to collect", async () => {
     actions.changePlanAction.mockResolvedValue({
       success: true,
