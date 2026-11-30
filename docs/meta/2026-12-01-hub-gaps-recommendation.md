@@ -6,13 +6,13 @@ The kit freeze and "sell before build" are in force, and there are no pilot vend
 
 ## 1. Summary
 
-| Question | Recommendation |
-|---|---|
-| Is there a buildable hub code gap? | No. The gaps sit in shopkit and reachkit, which have no repo. |
-| Build shopkit now? | No. Wait for a paying vendor to ask. If one does, host preorder slots and discount codes in qkit first. |
-| Build reachkit now? | No. A shared customer record and a WhatsApp cost model come first. |
-| Does the kit split cost onboarding? | Possibly, but there is no direct evidence either way. Reduce it with framing, not a merge. |
-| Are kit statuses in `src/lib/kits.ts` right? | Yes. Leave unchanged. |
+| Question                                     | Recommendation                                                                                          |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Is there a buildable hub code gap?           | No. The gaps sit in shopkit and reachkit, which have no repo.                                           |
+| Build shopkit now?                           | No. Wait for a paying vendor to ask. If one does, host preorder slots and discount codes in qkit first. |
+| Build reachkit now?                          | No. A shared customer record and a WhatsApp cost model come first.                                      |
+| Does the kit split cost onboarding?          | Possibly, but there is no direct evidence either way. Reduce it with framing, not a merge.              |
+| Are kit statuses in `src/lib/kits.ts` right? | Yes. Leave unchanged.                                                                                   |
 
 ## 2. Kit status
 
@@ -53,16 +53,16 @@ Each is a suggestion and needs no new product or merged kit.
 
 shopkit is waitlist only, with no repo. Sizes: S is days, M is weeks, L is a quarter or more. They are rough estimates, not from a code review.
 
-| Gap | Rival evidence | Size | Could live in | Order |
-|---|---|---|---|---|
-| Discount codes | Dinggo, Take.app (free plan), Cococart | S | qkit (shared) | 1 |
-| Minimum order quantity | Tabao Us | S | qkit (shared) | 2 |
-| Preorder pickup slots and capacity | Dinggo, Take.app, Cococart (15/30/60 min, per-slot and per-day limits) | M | qkit preorders | 3 |
-| Always-on store link | Dinggo, Tabao Us, Take.app, Cococart | M | qkit booth page kept live, or shopkit | 4 |
-| Reviews and FAQ on store page | Tabao Us | S | Store page, after the link exists | 5 |
-| Custom domain | Take.app (paid) | M | shopkit, paid tier | 6 |
-| Delivery | Take.app (Lalamove, Ninja Van, Uber Direct), Cococart (Lalamove), Dinggo | L | shopkit only | Last |
-| Entry price | Dinggo free (50 orders a month), Take.app free (50 orders per rolling 30 days), Tabao Us S$9.90 a month | None | Pricing decision | Owner |
+| Gap                                | Rival evidence                                                                                          | Size | Could live in                         | Order |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------- | ---- | ------------------------------------- | ----- |
+| Discount codes                     | Dinggo, Take.app (free plan), Cococart                                                                  | S    | qkit (shared)                         | 1     |
+| Minimum order quantity             | Tabao Us                                                                                                | S    | qkit (shared)                         | 2     |
+| Preorder pickup slots and capacity | Dinggo, Take.app, Cococart (15/30/60 min, per-slot and per-day limits)                                  | M    | qkit preorders                        | 3     |
+| Always-on store link               | Dinggo, Tabao Us, Take.app, Cococart                                                                    | M    | qkit booth page kept live, or shopkit | 4     |
+| Reviews and FAQ on store page      | Tabao Us                                                                                                | S    | Store page, after the link exists     | 5     |
+| Custom domain                      | Take.app (paid)                                                                                         | M    | shopkit, paid tier                    | 6     |
+| Delivery                           | Take.app (Lalamove, Ninja Van, Uber Direct), Cococart (Lalamove), Dinggo                                | L    | shopkit only                          | Last  |
+| Entry price                        | Dinggo free (50 orders a month), Take.app free (50 orders per rolling 30 days), Tabao Us S$9.90 a month | None | Pricing decision                      | Owner |
 
 Notes:
 
@@ -77,12 +77,12 @@ Recommendation: build nothing. If a paying vendor asks for slots or codes, do it
 
 reachkit is planned, with no repo.
 
-| Gap | Rival evidence | Size | Could live in | Order |
-|---|---|---|---|---|
-| Customer profiles | Dinggo (Plus), Take.app (tags, Business) | M | A shared customer table | 1 |
-| Broadcasts | Take.app (Business) | M | reachkit | 2 |
-| WhatsApp or email marketing | Tabao Us (WhatsApp S$0.11 a message), Cococart (email S$24, CRM S$24), Take.app (WhatsApp broadcasts) | M | reachkit, with a cost model | 3 |
-| Winback or abandoned-cart automation | Take.app (winback workflow, Business) | L | reachkit | 4 |
+| Gap                                  | Rival evidence                                                                                        | Size | Could live in               | Order |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------- | ---- | --------------------------- | ----- |
+| Customer profiles                    | Dinggo (Plus), Take.app (tags, Business)                                                              | M    | A shared customer table     | 1     |
+| Broadcasts                           | Take.app (Business)                                                                                   | M    | reachkit                    | 2     |
+| WhatsApp or email marketing          | Tabao Us (WhatsApp S$0.11 a message), Cococart (email S$24, CRM S$24), Take.app (WhatsApp broadcasts) | M    | reachkit, with a cost model | 3     |
+| Winback or abandoned-cart automation | Take.app (winback workflow, Business)                                                                 | L    | reachkit                    | 4     |
 
 Notes:
 
