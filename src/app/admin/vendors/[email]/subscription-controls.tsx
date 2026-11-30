@@ -263,12 +263,12 @@ export function CancelSubscriptionButton({
 export function MintEventPassForm({
   email,
   today,
-  minCents,
+  priceCents,
   durationDays,
 }: {
   email: string;
   today: string;
-  minCents: number;
+  priceCents: number;
   durationDays: number;
 }) {
   const { pending, run } = useAsyncAction();
@@ -304,7 +304,7 @@ export function MintEventPassForm({
       </AsyncSubmitButton>
       <p className="basis-full text-xs text-muted-foreground">
         Runs {durationDays} days. Mint it after the vendor has prepaid{" "}
-        {formatMoney(minCents)} by PayNow.
+        {formatMoney(priceCents)} by PayNow.
       </p>
     </form>
   );

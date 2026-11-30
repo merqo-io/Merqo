@@ -1,7 +1,7 @@
 begin;
 select no_plan();
 
--- Catalog after 0050: monthly cents, kind and active flag per plan.
+-- Catalog after 0051: monthly cents, kind and active flag per plan.
 select results_eq(
   $$ select slug, kind, monthly_cents, active from merqo.plans where kind <> 'event_pass' order by monthly_cents, slug $$,
   $$ values
@@ -25,9 +25,12 @@ select is((select founder_monthly_cents from merqo.plans where slug = 'qkit'), 1
 select throws_ok($$ insert into merqo.plans (slug, kind, monthly_cents) values ('bad0', 'starter', 1) $$,
   '23514', null, 'starter is no longer a plan kind');
 select results_eq(
-  $$ select per_cup_cents, min_cents, cap_cents, duration_days from merqo.plans where slug = 'event_pass' $$,
-  $$ values (0, 1400, 1400, 3) $$,
+  $$ select price_cents, duration_days from merqo.plans where slug = 'event_pass' $$,
+  $$ values (1400, 3) $$,
   'event pass is a flat 1400 for 3 days');
+select hasnt_column('merqo', 'plans', 'per_cup_cents', 'per_cup_cents is dropped');
+select hasnt_column('merqo', 'plans', 'min_cents', 'min_cents is renamed to price_cents');
+select hasnt_column('merqo', 'plans', 'cap_cents', 'cap_cents is dropped');
 select is(
   (select included_kits from merqo.plans where slug = 'all_access'),
   array['qkit', 'printkit', 'loopkit', 'paykit', 'stockkit'],
@@ -39,16 +42,14 @@ select throws_ok($$ insert into merqo.plans (slug, kind, monthly_cents) values (
   '23514', null, 'unknown plan kind is rejected');
 select throws_ok($$ insert into merqo.plans (slug, kind, monthly_cents) values ('bad2', 'kit', -1) $$,
   '23514', null, 'negative price is rejected');
-select throws_ok($$ insert into merqo.plans (slug, kind, monthly_cents, per_cup_cents) values ('bad3', 'kit', 1, 15) $$,
+select throws_ok($$ insert into merqo.plans (slug, kind, monthly_cents, price_cents) values ('bad3', 'kit', 1, 15) $$,
   '23514', null, 'event pass terms on a non-event plan are rejected');
 select throws_ok($$ insert into merqo.plans (slug, kind, monthly_cents) values ('bad4', 'event_pass', 0) $$,
   '23514', null, 'event pass without terms is rejected');
-select throws_ok($$ insert into merqo.plans (slug, kind, monthly_cents, per_cup_cents, min_cents, cap_cents, duration_days)
-  values ('bad5', 'event_pass', 0, 0, 2800, 1400, 2) $$,
-  '23514', null, 'event pass cap below minimum is rejected');
-select throws_ok($$ insert into merqo.plans (slug, kind, monthly_cents, per_cup_cents, min_cents, cap_cents, duration_days)
-  values ('bad6', 'event_pass', 0, 0, 1400, 2800, 3) $$,
-  '23514', null, 'event pass cap must equal the flat price');
+select throws_ok($$ insert into merqo.plans (slug, kind, monthly_cents, price_cents) values ('bad5', 'event_pass', 0, 1400) $$,
+  '23514', null, 'event pass without a duration is rejected');
+select throws_ok($$ insert into merqo.plans (slug, kind, monthly_cents, price_cents, duration_days) values ('bad6', 'event_pass', 0, 0, 3) $$,
+  '23514', null, 'event pass price must be positive');
 
 -- Fixtures: 22 vendors (1..22) and one team member (23).
 insert into auth.users (id, instance_id, aud, role, email)

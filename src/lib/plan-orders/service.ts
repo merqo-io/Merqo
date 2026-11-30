@@ -50,7 +50,7 @@ export function isStuckGrant(order: PlanOrder, now = new Date()): boolean {
 export function orderAmountCents(plan: Plan): number | null {
   if (!plan.active) return null;
   let cents = 0;
-  if (plan.kind === "event_pass") cents = plan.eventPass?.minCents ?? 0;
+  if (plan.kind === "event_pass") cents = plan.eventPass?.priceCents ?? 0;
   else if (["kit", "bundle"].includes(plan.kind)) {
     cents = plan.monthlyCents;
   }

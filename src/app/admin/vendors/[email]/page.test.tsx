@@ -120,9 +120,7 @@ vi.mock("@/lib/pricing/catalog", () => ({
       includedKits: ["qkit"],
       active: true,
       eventPass: {
-        perCupCents: 0,
-        minCents: 1400,
-        capCents: 1400,
+        priceCents: 1400,
         durationDays: 3,
       },
     },

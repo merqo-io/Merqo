@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The Event Pass is stored and served only as a flat `price_cents` and `days`: `/api/plans` `event_pass` is now exactly `{price_cents, days}`, and migration `0051` drops `plans.per_cup_cents` and `plans.cap_cents` and renames `plans.min_cents` to `price_cents`. Apply `0051` right after this deploy; loopkit and stockkit must be on merqo-ui 0.64 or later first.
+
 ### Added
 
 - PayNow plan orders, off unless `PLAN_ORDERS_ENABLED=true`: a vendor can pay for any active plan through paykit (amount copied from `merqo.plans`), and the hub grants the plan once the payment is confirmed, checked from the return URL, an admin "Check payment" button on `/admin/plan-orders`, and a daily cron. A grant is idempotent per order: a dead run's claim is reclaimed after ten minutes (or by an admin "Retry grant" once it is that old) without minting a second event pass, which gets its id before it is minted, paykit's amount and order reference must match the order, late payments on expired orders still grant, cancelling checks paykit first, a vendor cannot order a subscription for a kit they already have, and every grant records who triggered it. Needs migration `0049`, env `PAYKIT_URL`, `PAYKIT_KIT_SECRET`, `PAYKIT_OWNER_VENDOR_ID`, `PLAN_ORDERS_RETURN_ORIGIN`, and a paykit kit key. Nothing changes for vendors while the flag is off.

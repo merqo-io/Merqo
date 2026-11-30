@@ -94,7 +94,10 @@ beforeEach(() => {
     plan("loopkit", "kit"),
     plan("paykit", "kit", false),
     plan("free", "free"),
-    plan("event_pass", "event_pass", true, { minCents: 1400, durationDays: 3 }),
+    plan("event_pass", "event_pass", true, {
+      priceCents: 1400,
+      durationDays: 3,
+    }),
   ]);
   mocks.findVendorId.mockResolvedValue("vendor-1");
   mocks.grantSubscription.mockResolvedValue("sub-1");
@@ -408,7 +411,7 @@ describe("mintEventPassAction", () => {
     ).toMatchObject({ success: false });
     mocks.loadPlanCatalog.mockResolvedValue([
       plan("event_pass", "event_pass", true, {
-        minCents: 1400,
+        priceCents: 1400,
         durationDays: 3,
       }),
     ]);
@@ -477,9 +480,7 @@ describe("settleEventPassAction", () => {
   beforeEach(() => {
     mocks.loadPlanCatalog.mockResolvedValue([
       plan("event_pass", "event_pass", true, {
-        perCupCents: 0,
-        minCents: 1400,
-        capCents: 1400,
+        priceCents: 1400,
         durationDays: 3,
       }),
     ]);
