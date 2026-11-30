@@ -4,6 +4,7 @@ import { Button } from "@merqo/ui/primitives";
 import {
   cancelPlanOrderAction,
   checkPlanOrderAction,
+  confirmPlanOrderAction,
   retryPlanOrderGrantAction,
 } from "./actions";
 
@@ -12,17 +13,21 @@ export function OrderButtons({
   open,
   cancellable,
   stuck,
+  confirmable = false,
 }: {
   id: string;
   open: boolean;
   cancellable: boolean;
   stuck: boolean;
+  confirmable?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
   function run(action: typeof checkPlanOrderAction) {
     setError(null);
+    setConfirming(false);
     startTransition(async () => {
       const res = await action({ id });
       if (!res.success) setError(res.error);
@@ -41,6 +46,40 @@ export function OrderButtons({
       >
         {pending ? "Checking…" : "Check payment"}
       </Button>
+      {confirmable &&
+        (confirming ? (
+          <>
+            <span className="text-xs">
+              Only confirm if the money is in your bank app.
+            </span>
+            <Button
+              type="button"
+              size="xs"
+              disabled={pending}
+              onClick={() => run(confirmPlanOrderAction)}
+            >
+              Yes, I received it
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              disabled={pending}
+              onClick={() => setConfirming(false)}
+            >
+              Not yet
+            </Button>
+          </>
+        ) : (
+          <Button
+            type="button"
+            size="xs"
+            disabled={pending}
+            onClick={() => setConfirming(true)}
+          >
+            Confirm payment
+          </Button>
+        ))}
       {stuck && (
         <Button
           type="button"

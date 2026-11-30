@@ -79,6 +79,23 @@ export async function createCheckout(input: {
   return parsed.data;
 }
 
+/** Confirm a claimed payment, the only confirm path for kit-created
+ *  transactions. paykit is idempotent; null when it has no such transaction
+ *  for this kit. */
+export async function confirmCheckout(
+  transactionId: string,
+): Promise<PaykitLookup | null> {
+  const res = await call(
+    `/api/v1/checkout/${encodeURIComponent(transactionId)}/confirm`,
+    { method: "POST" },
+  );
+  if (res.status === 404) return null;
+  if (!res.ok) throw new PaykitError(`paykit confirm ${res.status}`);
+  const parsed = lookupSchema.safeParse(await res.json().catch(() => null));
+  if (!parsed.success) throw new PaykitError("paykit confirm shape");
+  return parsed.data;
+}
+
 /** The order's current paykit status, or null when paykit has no such order. */
 export async function lookupCheckout(
   orderRef: string,

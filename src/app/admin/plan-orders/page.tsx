@@ -28,8 +28,8 @@ export default async function PlanOrdersPage() {
   return (
     <main className="mx-auto max-w-7xl space-y-8 px-5 py-8">
       <PageHeader eyebrow="Admin" title="Plan orders">
-        Vendor PayNow orders. A confirmed payment in paykit grants the plan the
-        next time an order is checked; the daily job also checks them.
+        Vendor PayNow orders. When a vendor marks an order paid, check your bank
+        app, then confirm it here to grant the plan.
       </PageHeader>
 
       {orders.length === 0 ? (
@@ -69,6 +69,7 @@ export default async function PlanOrdersPage() {
                   o.status,
                 )}
                 stuck={isStuckGrant(o)}
+                confirmable={o.status === "paid_claimed"}
                 cancellable={["pending", "paid_claimed"].includes(o.status)}
               />
             </li>
