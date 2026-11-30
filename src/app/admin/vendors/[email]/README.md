@@ -51,7 +51,7 @@ own admin console separately.
   founder switch locked at 0 slots left (turning it on selects the annual interval and ten months of the plan price, S$199 for Pro), a "Replace current plan" switch when an active plan exists, period start and renewal anchor),
   `CancelSubscriptionButton`, `MintEventPassForm`, `CancelEventPassButton`,
   `RepushButton`. Plan names come from `planLabel` (`qkit` shows as Pro). `subscription-controls.dom.test.tsx` covers them.
-- `subscription-actions.ts`: zod-validated, team-gated server actions
+- `subscription-actions.ts`: (founder plans come from `FOUNDER_PLANS` in `src/lib/entitlements/founder.ts`) zod-validated, team-gated server actions
   (`grantSubscriptionAction`, `cancelSubscriptionAction`, `mintEventPassAction`,
   `cancelEventPassAction`, `repushEntitlementsAction`). Each write is audited,
   pushes the vendor's entitlements to the kits and revalidates; a grant or cancel
