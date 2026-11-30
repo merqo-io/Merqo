@@ -16,11 +16,30 @@ Team-only list of vendor PayNow plan orders. Gated by the admin layout's
   Cancel for open orders.
 - `actions.ts`: `checkPlanOrderAction` (reconcile with paykit, grants once
   confirmed), `confirmPlanOrderAction` (confirms the claimed payment in paykit,
-  then grants; the only way a vendor PayNow order completes), `retryPlanOrderGrantAction` (only once the claim is past the 10 minute stale window)
+  then grants; the only way a vendor PayNow order completes; see below), `retryPlanOrderGrantAction` (only once the claim is past the 10 minute stale window)
   and `cancelPlanOrderAction` (unpaid orders only; refused when paykit shows
   the order paid or claimed). All are audited.
 - `actions.test.ts`: flag-off refusal and the audited paths.
 - `order-buttons.dom.test.tsx`: check, retry and cancel buttons and the error they show.
+
+## Confirm payment
+
+`confirmPlanOrderAction` calls `confirmAndGrantOrder` with the admin as actor.
+Its `onConfirmed` callback writes a `confirm_plan_order` audit row
+(`outcome: confirmed_in_paykit`) as soon as paykit confirms, before the grant,
+so the confirmation is audited even if the grant fails. What the admin sees:
+
+- `not_confirmable`: "Only an order the vendor marked as paid can be
+  confirmed." Not audited.
+- `already_confirmed`: "That payment is already confirmed. Use Check payment,
+  or Retry grant once it is offered." Not audited.
+- `paykit_not_found`: "paykit has no record of that payment. Check the
+  order." Audited with `outcome: paykit_not_found`.
+- `mismatch`: not a refusal message. The action succeeds, the order shows its
+  `problem` on the page, and the final audit row carries `outcome: mismatch`.
+  Nothing was confirmed in paykit.
+- Any other outcome: success; the final audit row records the outcome, order
+  status and `grant_ref`, and the page revalidates.
 
 ## Parent
 
