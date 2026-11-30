@@ -24,7 +24,11 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   `listActiveHoldings` (service role, filtered by `vendor_id`) returns the
   still-running event passes and active subscriptions behind a vendor's granted
   orders' `grant_ref`s, for the vendor hub's "active until" copy.
-- `service.ts`: `startPlanOrder` (reuse or create the pending order, replay the
+- `service.ts`: `orderAmountCents(plan, interval, founder)` (the only place an
+  order amount is computed: monthly, or `annualCents` for a year, from the
+  founder price when `founder`), `founderEligible` (plan in `FOUNDER_PLANS`,
+  offer open with spots left, vendor not already a founder),
+  `startPlanOrder` (reuse or create the pending order, replay the
   paykit checkout keyed by the order id, return the pay URL), `reconcileOrder`
   (paykit status to order status; the run that wins `claimGrant` grants through
   `grantSubscription` or `mintEventPass`, records `grant_ref`, then pushes
@@ -35,7 +39,7 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   time and a grant that now overlaps is refused with a `problem`;
   pending orders older than 7 days expire but are still looked up, so a late
   payment grants; a paykit answer whose amount or order reference differs is
-  refused and stored in `problem`), `confirmAndGrantOrder` (admin; see below),
+  refused and stored in `problem`; a founder order whose offer filled or closed before the grant is granted as a non-founder at the paid amount and flagged in `problem`), `confirmAndGrantOrder` (admin; see below),
   `reconcileOpenOrders` (cron, return URL),
   `cancelOrder` (asks paykit first and refuses a paid or claimed order),
   `isStuckGrant` (claim past the stale window),

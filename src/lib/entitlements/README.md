@@ -33,7 +33,7 @@ charges anyone; prices and payment stay manual until billing exists.
   service-only `user_id_for_email` function. `settleEventPass` records the
   offline settle (cups, top-up cents, who and when) and only matches a still
   active pass. `store.test.ts` covers it.
-- `founder.ts`: `formatFounderNumber` (`#01`), `founderCloseDate` (billing open
+- `founder.ts`: `FOUNDER_PLANS` (the plans a founder may hold, mirroring `merqo.enforce_founder_cap`, shared by the admin grant and plan orders), `formatFounderNumber` (`#01`), `founderCloseDate` (billing open
   date plus 60 days) and `founderClosedByDate`. `founder.test.ts` covers them.
 - `founder-offer.ts`, `founder-offer.test.ts`: `loadFounderOffer(nowMs)` combines the cap and the date window into one offer (spots left, close date, open). Shared by `/admin/billing` and the `/api/plans` catalog `founders` field. Server-only.
 - `billing-config.ts`: team-gated reads and writes of the one-row

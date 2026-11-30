@@ -69,6 +69,8 @@ and `revenue_window_start` are null until the owner enters them in `/admin/billi
 the total counts from 1 January of the Singapore year. `revenue_total(date)` and `recent_payments(int)`
 are service-role-only. The cap is a value the owner types in, never part of code or seed data.
 
+**Plan orders (0049, 0052):** `plan_orders` holds a vendor's PayNow order for a plan. `amount_cents`, `interval` (`month` or `year`) and `founder` are decided server-side at creation and never taken from the client; vendors have select only, writes are service role. A kit or bundle order costs the plan's monthly price, or ten times it for a year; a founder order uses `founder_monthly_cents` the same way. The unique pending index is per vendor, plan and interval. At grant the order's interval and founder flag go to `grantSubscription`; if the founder offer filled or closed in between, the vendor is granted as a non-founder at the amount paid and `problem` records it.
+
 **Founder numbers and billing open date (0045):** `founder_numbers` (`number` PK 1 to 20, nullable unique
 `vendor_id` to `auth.users` with `on delete set null`, `assigned_at`) holds the founding merchant badge
 (#01 to #20). A trigger on `subscriptions` gives a vendor the lowest free number the first

@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Vendors can pay for a Pro or bundle plan by PayNow monthly or yearly (S$19.90 a month or S$199 a year). Vendors still eligible for the Founders offer (qkit or all access, offer open with spots left, not already a founder) are charged the founder price and granted as founders. The server decides interval-based amount and founder status; the client only sends the interval. If the offer fills between order and confirmation the vendor is granted as a non-founder at the amount paid and the order shows a problem on `/admin/plan-orders`, which also shows each order's interval and a Founder badge. Ordering a different interval for the same plan cancels the vendor's other unpaid order first and is refused while one is paid or awaiting confirmation. Apply migration `0052` before deploying.
+
 ### Changed
 
 - Repinned `@merqo/ui` to 0.65.1 (35444a3), which also takes in 0.65.0. Vendors see the signed-in landing header with Dashboard sitting 4px from About at sm and up, the same gap as FAQ to About. `fetchPlanCatalog` now reads only the flat Event Pass shape `{price_cents, days}`, which `/api/plans` already serves; no merqo code changed.

@@ -3,7 +3,15 @@
 import { useState, useTransition } from "react";
 import { startPlanOrderAction } from "@/app/actions/plan-orders";
 
-export function PayByPayNowButton({ planSlug }: { planSlug: string }) {
+export function PayByPayNowButton({
+  planSlug,
+  interval,
+  label = "Pay by PayNow",
+}: {
+  planSlug: string;
+  interval?: "month" | "year";
+  label?: string;
+}) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -11,7 +19,7 @@ export function PayByPayNowButton({ planSlug }: { planSlug: string }) {
     setError(null);
     startTransition(async () => {
       try {
-        const res = await startPlanOrderAction(planSlug);
+        const res = await startPlanOrderAction(planSlug, interval);
         if (res.success) {
           window.location.assign(res.url);
         } else {
@@ -31,7 +39,7 @@ export function PayByPayNowButton({ planSlug }: { planSlug: string }) {
         disabled={pending}
         className="text-sm font-medium text-foreground hover:underline disabled:opacity-60"
       >
-        {pending ? "Opening…" : "Pay by PayNow"}
+        {pending ? "Opening…" : label}
       </button>
       {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
     </div>

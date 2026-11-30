@@ -1,5 +1,7 @@
 # Merqo — Deploy & Attach Runbook
 
+**Apply migration 0052 before deploying the plan-orders interval and founder code**: the code selects `plan_orders.interval` and `plan_orders.founder` everywhere, so deploying first breaks every plan order read.
+
 The initial attach steps and default domains below record the original bootstrap. For an existing installation, do not repeat the registry INSERT or merge step. Apply every pending numbered migration before deploying dependent application code, and verify current domains and environment scopes in the deployment dashboard. The kit-local Phase A bots were retired in favor of Merqo's shared bot; existing installations reuse that bot rather than registering another one.
 
 One shared Supabase project (renamed **merqo**), schema per kit. merqo tables in

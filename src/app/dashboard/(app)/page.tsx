@@ -202,7 +202,7 @@ export default async function DashboardPage() {
         )}
       </section>
 
-      <PlanOrdersSection />
+      <PlanOrdersSection vendorId={user.id} />
     </>
   );
 }

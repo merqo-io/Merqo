@@ -24,11 +24,17 @@ const m = vi.hoisted(() => ({
   setCheckout: vi.fn(),
   transition: vi.fn(),
   vendorEmail: vi.fn(),
+  loadFounderOffer: vi.fn(),
 }));
 vi.mock("@/lib/pricing/catalog", () => ({
   loadPlanCatalog: m.loadPlanCatalog,
 }));
+vi.mock("@/lib/entitlements/founder-offer", () => ({
+  loadFounderOffer: m.loadFounderOffer,
+}));
 vi.mock("@/lib/entitlements/store", () => ({
+  FounderCapError: class FounderCapError extends Error {},
+  FounderClosedError: class FounderClosedError extends Error {},
   grantSubscription: m.grantSubscription,
   loadVendorSubscriptions: m.loadVendorSubscriptions,
   mintEventPass: m.mintEventPass,
@@ -61,6 +67,7 @@ vi.mock("./store", () => ({
 import {
   cancelOrder,
   confirmAndGrantOrder,
+  founderEligible,
   isStuckGrant,
   orderAmountCents,
   reconcileOpenOrders,
@@ -83,6 +90,8 @@ const order = (over: Partial<PlanOrder> = {}): PlanOrder => ({
   vendorId: "vendor-1",
   planSlug: "tier-a",
   amountCents: 1500,
+  interval: "month",
+  founder: false,
   status: "pending",
   paykitTransactionId: null,
   payUrl: null,
@@ -123,6 +132,9 @@ beforeEach(() => {
   m.reserveGrantRef.mockResolvedValue("pass-ref");
   m.eventPassExists.mockResolvedValue(false);
   m.setProblem.mockResolvedValue(undefined);
+  m.listOpenOrders.mockResolvedValue([]);
+  m.lookupCheckout.mockResolvedValue(null);
+  m.loadFounderOffer.mockResolvedValue({ open: false, spotsLeft: 0 });
   m.loadVendorSubscriptions.mockResolvedValue([]);
   m.markGranted.mockResolvedValue(undefined);
   m.releaseGrant.mockResolvedValue(undefined);
@@ -177,6 +189,8 @@ describe("startPlanOrder", () => {
       vendorId: "vendor-1",
       planSlug: "tier-a",
       amountCents: 1500,
+      interval: "month",
+      founder: false,
     });
     expect(m.createCheckout).toHaveBeenCalledWith(
       expect.objectContaining({ orderRef: "order-1", amountCents: 1500 }),
@@ -736,5 +750,227 @@ describe("reconcileOpenOrders", () => {
       failed: 1,
     });
     expect(m.listOpenOrders).toHaveBeenCalledWith("vendor-1");
+  });
+});
+
+const proPlan = (over: object = {}) =>
+  plan({
+    slug: "qkit",
+    monthlyCents: 1990,
+    founderMonthlyCents: 1490,
+    ...over,
+  });
+
+describe("orderAmountCents interval and founder", () => {
+  it.each([
+    ["month", false, 1990],
+    ["year", false, 19900],
+    ["month", true, 1490],
+    ["year", true, 14900],
+  ] as const)("%s founder=%s costs %i", (interval, founder, cents) => {
+    expect(orderAmountCents(proPlan() as never, interval, founder)).toBe(cents);
+  });
+
+  it("has no founder price for a plan without one", () => {
+    expect(
+      orderAmountCents(
+        proPlan({ founderMonthlyCents: null }) as never,
+        "month",
+        true,
+      ),
+    ).toBeNull();
+  });
+
+  it("ignores interval and founder for an event pass", () => {
+    const pass = plan({
+      kind: "event_pass",
+      monthlyCents: 0,
+      eventPass: { priceCents: 1400, durationDays: 3 },
+    }) as never;
+    expect(orderAmountCents(pass, "year", true)).toBe(1400);
+  });
+});
+
+describe("founderEligible", () => {
+  beforeEach(() => {
+    m.loadFounderOffer.mockResolvedValue({ open: true, spotsLeft: 5 });
+  });
+
+  it("is true for a Pro plan with the offer open and no founder row", async () => {
+    expect(await founderEligible("vendor-1", proPlan() as never)).toBe(true);
+  });
+
+  it("is false once the offer is closed or full", async () => {
+    m.loadFounderOffer.mockResolvedValue({ open: false, spotsLeft: 0 });
+    expect(await founderEligible("vendor-1", proPlan() as never)).toBe(false);
+  });
+
+  it("is false when the vendor already holds a founder subscription", async () => {
+    m.loadVendorSubscriptions.mockResolvedValue([{ founder: true }]);
+    expect(await founderEligible("vendor-1", proPlan() as never)).toBe(false);
+  });
+
+  it("is false for a plan outside the founder plans", async () => {
+    expect(
+      await founderEligible("vendor-1", proPlan({ slug: "other" }) as never),
+    ).toBe(false);
+  });
+});
+
+describe("startPlanOrder interval and founder", () => {
+  const input = {
+    vendorId: "vendor-1",
+    planSlug: "qkit",
+    returnUrl: "https://merqo.test/api/plan-orders/return",
+  };
+
+  beforeEach(() => {
+    m.loadPlanCatalog.mockResolvedValue([proPlan()]);
+    m.findPendingOrder.mockResolvedValue(null);
+    m.insertOrder.mockResolvedValue(order({ planSlug: "qkit" }));
+  });
+
+  it("locks the yearly founder amount on the order", async () => {
+    m.loadFounderOffer.mockResolvedValue({ open: true, spotsLeft: 3 });
+    await startPlanOrder({ ...input, interval: "year" });
+    expect(m.findPendingOrder).toHaveBeenCalledWith("vendor-1", "qkit", "year");
+    expect(m.insertOrder).toHaveBeenCalledWith({
+      vendorId: "vendor-1",
+      planSlug: "qkit",
+      amountCents: 14900,
+      interval: "year",
+      founder: true,
+    });
+  });
+
+  it("charges the standard yearly price when the offer is closed", async () => {
+    await startPlanOrder({ ...input, interval: "year" });
+    expect(m.insertOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ amountCents: 19900, founder: false }),
+    );
+  });
+
+  it("cancels the other interval's pending order before ordering", async () => {
+    m.listOpenOrders.mockResolvedValue([
+      order({ id: "old", planSlug: "qkit", interval: "month" }),
+    ]);
+    await startPlanOrder({ ...input, interval: "year" });
+    expect(m.transition).toHaveBeenCalledWith(
+      "old",
+      ["pending", "paid_claimed"],
+      { status: "cancelled" },
+    );
+    expect(m.insertOrder).toHaveBeenCalled();
+  });
+
+  it("refuses when the other interval is already paid or claimed", async () => {
+    m.listOpenOrders.mockResolvedValue([
+      order({ id: "old", planSlug: "qkit", status: "paid_claimed" }),
+    ]);
+    const res = await startPlanOrder({ ...input, interval: "year" });
+    expect(res.ok).toBe(false);
+    expect(m.transition).not.toHaveBeenCalled();
+    expect(m.insertOrder).not.toHaveBeenCalled();
+  });
+
+  it("refuses when paykit shows the other order as paid", async () => {
+    m.listOpenOrders.mockResolvedValue([
+      order({ id: "old", planSlug: "qkit" }),
+    ]);
+    m.lookupCheckout.mockResolvedValue(remote("confirmed"));
+    const res = await startPlanOrder({ ...input, interval: "year" });
+    expect(res.ok).toBe(false);
+    expect(m.insertOrder).not.toHaveBeenCalled();
+  });
+
+  it("defaults to monthly", async () => {
+    await startPlanOrder(input);
+    expect(m.insertOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ amountCents: 1990, interval: "month" }),
+    );
+  });
+
+  it("treats an event pass as one-off whatever interval is sent", async () => {
+    m.loadPlanCatalog.mockResolvedValue([
+      plan({
+        slug: "event_pass",
+        kind: "event_pass",
+        monthlyCents: 0,
+        eventPass: { priceCents: 1400, durationDays: 3 },
+      }),
+    ]);
+    await startPlanOrder({
+      ...input,
+      planSlug: "event_pass",
+      interval: "year",
+    });
+    expect(m.insertOrder).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amountCents: 1400,
+        interval: "month",
+        founder: false,
+      }),
+    );
+  });
+});
+
+describe("granting an interval and founder order", () => {
+  const confirmed = () =>
+    m.lookupCheckout.mockResolvedValue(
+      remote("confirmed", "2026-11-29T00:10:00Z", { amount_cents: 14900 }),
+    );
+
+  beforeEach(() => {
+    m.loadPlanCatalog.mockResolvedValue([proPlan()]);
+    m.getOrder.mockResolvedValue(
+      order({
+        planSlug: "qkit",
+        amountCents: 14900,
+        interval: "year",
+        founder: true,
+      }),
+    );
+    confirmed();
+  });
+
+  it("grants the order's interval, amount and founder flag", async () => {
+    expect(await reconcileOrder("order-1", run())).toBe("granted");
+    expect(m.grantSubscription).toHaveBeenCalledWith(
+      expect.objectContaining({
+        interval: "year",
+        priceCents: 14900,
+        founder: true,
+      }),
+    );
+    expect(m.setProblem).not.toHaveBeenCalledWith(
+      "order-1",
+      expect.any(String),
+    );
+  });
+
+  it("grants non-founder at the paid amount and flags a problem when the offer filled", async () => {
+    const { FounderCapError } = await import("@/lib/entitlements/store");
+    m.grantSubscription
+      .mockRejectedValueOnce(new FounderCapError())
+      .mockResolvedValueOnce("sub-2");
+    expect(await reconcileOrder("order-1", run())).toBe("granted");
+    expect(m.grantSubscription).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        interval: "year",
+        priceCents: 14900,
+        founder: false,
+      }),
+    );
+    expect(m.setProblem).toHaveBeenCalledWith(
+      "order-1",
+      expect.stringContaining("renew at the catalog price"),
+    );
+    expect(m.markGranted).toHaveBeenCalledWith("order-1", "sub-2");
+  });
+
+  it("does not swallow other grant failures", async () => {
+    m.grantSubscription.mockRejectedValue(new Error("db"));
+    await expect(reconcileOrder("order-1", run())).rejects.toThrow("db");
+    expect(m.grantSubscription).toHaveBeenCalledTimes(1);
   });
 });

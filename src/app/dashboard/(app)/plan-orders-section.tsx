@@ -1,7 +1,8 @@
 import { formatMoney } from "@merqo/ui";
 import { loadPlanCatalog } from "@/lib/pricing/catalog";
 import { planOrdersEnabled } from "@/lib/plan-orders/flag";
-import { orderAmountCents } from "@/lib/plan-orders/service";
+import { loadFounderOffer } from "@/lib/entitlements/founder-offer";
+import { founderEligible, orderAmountCents } from "@/lib/plan-orders/service";
 import {
   listActiveHoldings,
   listOwnOrders,
@@ -32,10 +33,8 @@ function planLabel(slug: string): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
-// Plan orders only sell the monthly, non-founder price (see service.ts).
-function priceLine(p: PlanRow): string {
+function passLine(p: PlanRow): string {
   const money = formatMoney(p.cents);
-  if (p.kind !== "event_pass") return `${money} a month`;
   return p.durationDays === null
     ? `${money} per event`
     : `${money} per event, up to ${p.durationDays} days`;
@@ -43,10 +42,17 @@ function priceLine(p: PlanRow): string {
 
 type PlanRow = {
   slug: string;
+  /** One-off price for an event pass, the monthly price otherwise. */
   cents: number;
+  yearCents: number | null;
+  founder: boolean;
   kind: string;
   durationDays: number | null;
 };
+
+function currentOffer() {
+  return loadFounderOffer(Date.now());
+}
 
 function sgDate(iso: string): string {
   return new Intl.DateTimeFormat("en-SG", {
@@ -57,38 +63,86 @@ function sgDate(iso: string): string {
   }).format(new Date(iso));
 }
 
-function activeCopy(holding: ActiveHolding, planSlug: string): string {
+function activeCopy(
+  holding: ActiveHolding,
+  planSlug: string,
+  interval: PlanOrder["interval"],
+): string {
   if (holding.kind === "event_pass") {
     return `Event Pass active until ${sgDate(holding.endsAt)}`;
   }
-  return `${planLabel(planSlug)} plan active, renews ${sgDate(holding.endsAt)}`;
+  const cadence = interval === "year" ? "yearly" : "monthly";
+  return `${planLabel(planSlug)}, ${cadence}, renews ${sgDate(holding.endsAt)}`;
+}
+
+function payActions(p: PlanRow, running: boolean) {
+  if (p.kind === "event_pass") {
+    return running ? (
+      <span className="text-xs text-muted-foreground">Running</span>
+    ) : (
+      <PayByPayNowButton planSlug={p.slug} />
+    );
+  }
+  return (
+    <span className="flex flex-wrap gap-4">
+      <PayByPayNowButton
+        planSlug={p.slug}
+        interval="month"
+        label={`Pay monthly (${formatMoney(p.cents)} a month)`}
+      />
+      {p.yearCents !== null ? (
+        <PayByPayNowButton
+          planSlug={p.slug}
+          interval="year"
+          label={`Pay yearly (${formatMoney(p.yearCents)} a year, 2 months free)`}
+        />
+      ) : null}
+    </span>
+  );
 }
 
 /** Plans the vendor can pay for by PayNow. Renders nothing while the flag is
  *  off or when a read fails, so the dashboard never breaks over it. */
-export async function PlanOrdersSection() {
+export async function PlanOrdersSection({ vendorId }: { vendorId: string }) {
   if (!planOrdersEnabled()) return null;
   let plans: PlanRow[] = [];
   let orders: PlanOrder[] = [];
+  let spotsLeft = 0;
+  let cap = 0;
   try {
     [plans, orders] = await Promise.all([
       loadPlanCatalog().then((catalog) =>
-        catalog.flatMap((p) => {
-          const cents = orderAmountCents(p);
-          return cents === null
-            ? []
-            : [
-                {
-                  slug: p.slug,
-                  cents,
-                  kind: p.kind,
-                  durationDays: p.eventPass?.durationDays ?? null,
-                },
-              ];
-        }),
+        Promise.all(
+          catalog.map(async (p): Promise<PlanRow[]> => {
+            const founder =
+              p.kind === "event_pass"
+                ? false
+                : await founderEligible(vendorId, p);
+            const cents = orderAmountCents(p, "month", founder);
+            if (cents === null) return [];
+            return [
+              {
+                slug: p.slug,
+                cents,
+                yearCents:
+                  p.kind === "event_pass"
+                    ? null
+                    : orderAmountCents(p, "year", founder),
+                founder,
+                kind: p.kind,
+                durationDays: p.eventPass?.durationDays ?? null,
+              },
+            ];
+          }),
+        ).then((rows) => rows.flat()),
       ),
       listOwnOrders(),
     ]);
+    if (plans.some((p) => p.founder)) {
+      const offer = await currentOffer();
+      spotsLeft = offer.spotsLeft;
+      cap = offer.cap;
+    }
   } catch (err) {
     console.error("plan orders section failed", err);
     return null;
@@ -138,23 +192,28 @@ export async function PlanOrdersSection() {
           >
             <span className="font-medium">
               {planLabel(p.slug)}
-              <span className="font-normal text-muted-foreground">
-                {": "}
-                {priceLine(p)}
-              </span>
+              {p.kind === "event_pass" ? (
+                <span className="font-normal text-muted-foreground">
+                  {": "}
+                  {passLine(p)}
+                </span>
+              ) : null}
+              {p.founder ? (
+                <span className="block text-xs font-normal text-muted-foreground">
+                  {`Founder price, locked while you stay subscribed · ${spotsLeft} of ${cap} spots left`}
+                </span>
+              ) : null}
             </span>
-            {runningPassSlugs.has(p.slug) ? (
-              <span className="text-xs text-muted-foreground">Running</span>
-            ) : (
-              <PayByPayNowButton planSlug={p.slug} />
-            )}
+            {payActions(p, runningPassSlugs.has(p.slug))}
           </li>
         ))}
       </ul>
       {(open.length > 0 || active.length > 0) && (
         <ul className="mt-4 space-y-1 text-xs text-muted-foreground">
           {active.map(({ order, holding }) => (
-            <li key={order.id}>{activeCopy(holding, order.planSlug)}</li>
+            <li key={order.id}>
+              {activeCopy(holding, order.planSlug, order.interval)}
+            </li>
           ))}
           {open.map((o) => (
             <li key={o.id}>
