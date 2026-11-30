@@ -106,7 +106,7 @@ opaque client-reference stub — the root cause of the 2026-09-18 RSC crashes
 across the kits. It also promoted four modules merqo had its own copy of:
 `safeRedirectPath`, `resizeToWebp`, `BackToTop` and `GoogleMark`. The
 landing `Footer` is now a thin adapter over the shared one, passing
-`copyright` and `signInLabel` overrides so the hub keeps saying
+`copyright` and `signInLabel` overrides (and later `layout="compact"`) so the hub keeps saying
 the current-year Merqo copyright and "Sign in →" rather than a kit's "a Merqo kit" /
 "Vendor sign in →"; rendered output is unchanged. v0.31.1 fixes a latent
 `resizeToWebp` bug where a dotless filename yielded the whole name as its
