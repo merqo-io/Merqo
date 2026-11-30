@@ -11,6 +11,7 @@ const m = vi.hoisted(() => ({
   grantSubscription: vi.fn(),
   mintEventPass: vi.fn(),
   syncVendorEntitlements: vi.fn(),
+  confirmCheckout: vi.fn(),
   createCheckout: vi.fn(),
   lookupCheckout: vi.fn(),
   claimGrant: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock("@/lib/entitlements/push", () => ({
   syncVendorEntitlements: m.syncVendorEntitlements,
 }));
 vi.mock("@/lib/paykit/client", () => ({
+  confirmCheckout: m.confirmCheckout,
   createCheckout: m.createCheckout,
   lookupCheckout: m.lookupCheckout,
 }));
@@ -58,6 +60,7 @@ vi.mock("./store", () => ({
 
 import {
   cancelOrder,
+  confirmAndGrantOrder,
   isStuckGrant,
   orderAmountCents,
   reconcileOpenOrders,
@@ -613,6 +616,47 @@ describe("isStuckGrant", () => {
     expect(isStuckGrant(claimed("2026-11-28T00:00:00Z", "granted"), NOW)).toBe(
       false,
     );
+  });
+});
+
+describe("confirmAndGrantOrder", () => {
+  const claimed = (over: Partial<PlanOrder> = {}) =>
+    order({ status: "paid_claimed", paykitTransactionId: "tx-1", ...over });
+
+  it.each([
+    ["pending", { status: "pending" as const }],
+    ["expired", { status: "expired" as const }],
+    ["cancelled", { status: "cancelled" as const }],
+    ["without a transaction", { paykitTransactionId: null }],
+  ])("refuses an order that is %s", async (_n, over) => {
+    m.getOrder.mockResolvedValue(claimed(over));
+    expect(await confirmAndGrantOrder("order-1", run())).toBe("refused");
+    expect(m.confirmCheckout).not.toHaveBeenCalled();
+  });
+
+  it("refuses an unknown order", async () => {
+    m.getOrder.mockResolvedValue(null);
+    expect(await confirmAndGrantOrder("order-1", run())).toBe("refused");
+  });
+
+  it("refuses when paykit has no such transaction", async () => {
+    m.getOrder.mockResolvedValue(claimed());
+    m.confirmCheckout.mockResolvedValue(null);
+    expect(await confirmAndGrantOrder("order-1", run())).toBe("refused");
+    expect(m.grantSubscription).not.toHaveBeenCalled();
+  });
+
+  it("confirms in paykit then grants", async () => {
+    m.getOrder.mockResolvedValue(claimed());
+    m.confirmCheckout.mockResolvedValue(
+      remote("confirmed", "2026-11-29T00:10:00Z"),
+    );
+    m.lookupCheckout.mockResolvedValue(
+      remote("confirmed", "2026-11-29T00:10:00Z"),
+    );
+    expect(await confirmAndGrantOrder("order-1", run())).toBe("granted");
+    expect(m.confirmCheckout).toHaveBeenCalledWith("tx-1");
+    expect(m.grantSubscription).toHaveBeenCalled();
   });
 });
 

@@ -5,11 +5,13 @@ import userEvent from "@testing-library/user-event";
 
 const m = vi.hoisted(() => ({
   check: vi.fn(),
+  confirm: vi.fn(),
   retry: vi.fn(),
   cancel: vi.fn(),
 }));
 vi.mock("./actions", () => ({
   checkPlanOrderAction: m.check,
+  confirmPlanOrderAction: m.confirm,
   retryPlanOrderGrantAction: m.retry,
   cancelPlanOrderAction: m.cancel,
 }));
@@ -19,6 +21,7 @@ import { OrderButtons } from "./order-buttons";
 beforeEach(() => {
   vi.clearAllMocks();
   m.check.mockResolvedValue({ success: true });
+  m.confirm.mockResolvedValue({ success: true });
   m.retry.mockResolvedValue({ success: true });
   m.cancel.mockResolvedValue({ success: true });
 });
@@ -54,4 +57,31 @@ it("shows the error an action returns", async () => {
   render(<OrderButtons id="o1" open cancellable stuck={false} />);
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   expect(await screen.findByText("Too late.")).toBeTruthy();
+});
+
+it("offers confirm only for a paid-claimed order", () => {
+  const { rerender } = render(
+    <OrderButtons id="o1" open cancellable stuck={false} />,
+  );
+  expect(screen.queryByRole("button", { name: "Confirm payment" })).toBeNull();
+  rerender(<OrderButtons id="o1" open cancellable stuck={false} confirmable />);
+  expect(screen.getByRole("button", { name: "Confirm payment" })).toBeTruthy();
+});
+
+it("asks first, then confirms with the order id", async () => {
+  const user = userEvent.setup();
+  render(<OrderButtons id="o1" open cancellable stuck={false} confirmable />);
+  await user.click(screen.getByRole("button", { name: "Confirm payment" }));
+  expect(m.confirm).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Yes, I received it" }));
+  await waitFor(() => expect(m.confirm).toHaveBeenCalledWith({ id: "o1" }));
+});
+
+it("backs out of the confirm step", async () => {
+  const user = userEvent.setup();
+  render(<OrderButtons id="o1" open cancellable stuck={false} confirmable />);
+  await user.click(screen.getByRole("button", { name: "Confirm payment" }));
+  await user.click(screen.getByRole("button", { name: "Not yet" }));
+  expect(m.confirm).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Confirm payment" })).toBeTruthy();
 });

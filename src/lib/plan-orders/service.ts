@@ -7,6 +7,7 @@ import {
 } from "@/lib/entitlements/store";
 import { syncVendorEntitlements } from "@/lib/entitlements/push";
 import {
+  confirmCheckout,
   createCheckout,
   lookupCheckout,
   type PaykitLookup,
@@ -308,6 +309,22 @@ export async function reconcileOrder(
     return expired ? "expired" : "unchanged";
   }
   return "waiting";
+}
+
+/** Admin asserts the money arrived: confirm the payment in paykit, then grant
+ *  through the normal reconcile path. Only a vendor-claimed order qualifies, so
+ *  an expired or cancelled order is never confirmed. */
+export async function confirmAndGrantOrder(
+  id: string,
+  opts: ReconcileOptions,
+): Promise<ReconcileOutcome | "refused"> {
+  const order = await getOrder(id);
+  if (!order || order.status !== "paid_claimed" || !order.paykitTransactionId) {
+    return "refused";
+  }
+  const confirmed = await confirmCheckout(order.paykitTransactionId);
+  if (!confirmed) return "refused";
+  return reconcileOrder(id, opts);
 }
 
 /** Cancel an order nobody has paid. paykit is asked first: an order it shows

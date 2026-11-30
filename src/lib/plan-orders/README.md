@@ -32,7 +32,9 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   time and a grant that now overlaps is refused with a `problem`;
   pending orders older than 7 days expire but are still looked up, so a late
   payment grants; a paykit answer whose amount or order reference differs is
-  refused and stored in `problem`), `reconcileOpenOrders` (cron, return URL),
+  refused and stored in `problem`), `confirmAndGrantOrder` (admin: only a paid-claimed order with a paykit
+  transaction; confirms it in paykit, then reconciles to grant),
+  `reconcileOpenOrders` (cron, return URL),
   `cancelOrder` (asks paykit first and refuses a paid or claimed order),
   `isStuckGrant` (claim past the stale window),
   `orderAmountCents`. `startPlanOrder` refuses a subscription plan for a kit

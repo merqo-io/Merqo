@@ -4,6 +4,7 @@ const m = vi.hoisted(() => ({
   requireMerqoTeam: vi.fn(),
   recordAudit: vi.fn(),
   reconcileOrder: vi.fn(),
+  confirmAndGrantOrder: vi.fn(),
   cancelOrder: vi.fn(),
   getOrder: vi.fn(),
   isStuckGrant: vi.fn(),
@@ -13,6 +14,7 @@ vi.mock("@/lib/team", () => ({ requireMerqoTeam: m.requireMerqoTeam }));
 vi.mock("@/lib/admin", () => ({ recordAudit: m.recordAudit }));
 vi.mock("@/lib/plan-orders/service", () => ({
   reconcileOrder: m.reconcileOrder,
+  confirmAndGrantOrder: m.confirmAndGrantOrder,
   cancelOrder: m.cancelOrder,
   isStuckGrant: m.isStuckGrant,
 }));
@@ -22,6 +24,7 @@ vi.mock("next/cache", () => ({ revalidatePath: m.revalidatePath }));
 import {
   cancelPlanOrderAction,
   checkPlanOrderAction,
+  confirmPlanOrderAction,
   retryPlanOrderGrantAction,
 } from "./actions";
 
@@ -34,8 +37,43 @@ beforeEach(() => {
   m.requireMerqoTeam.mockResolvedValue({ user: { id: "admin-1" } });
   m.reconcileOrder.mockResolvedValue("granted");
   m.getOrder.mockResolvedValue({ status: "granted", grantRef: "sub-1" });
+  m.confirmAndGrantOrder.mockResolvedValue("granted");
   m.cancelOrder.mockResolvedValue(true);
   m.isStuckGrant.mockReturnValue(true);
+});
+
+describe("confirmPlanOrderAction", () => {
+  it("confirms, grants and audits", async () => {
+    expect(await confirmPlanOrderAction({ id: ID })).toEqual({ success: true });
+    expect(m.confirmAndGrantOrder).toHaveBeenCalledWith(ID, {
+      actor: { by: "admin", adminId: "admin-1" },
+    });
+    expect(m.recordAudit).toHaveBeenCalledWith(
+      "admin-1",
+      "confirm_plan_order",
+      ID,
+      { outcome: "granted", status: "granted", grant_ref: "sub-1" },
+    );
+  });
+
+  it("does nothing with the flag off", async () => {
+    vi.stubEnv("PLAN_ORDERS_ENABLED", "false");
+    expect((await confirmPlanOrderAction({ id: ID })).success).toBe(false);
+    expect(m.confirmAndGrantOrder).not.toHaveBeenCalled();
+    expect(m.recordAudit).not.toHaveBeenCalled();
+  });
+
+  it("reports a refused order without auditing", async () => {
+    m.confirmAndGrantOrder.mockResolvedValue("refused");
+    expect((await confirmPlanOrderAction({ id: ID })).success).toBe(false);
+    expect(m.recordAudit).not.toHaveBeenCalled();
+  });
+
+  it("returns a generic error when the service throws", async () => {
+    m.confirmAndGrantOrder.mockRejectedValue(new Error("boom"));
+    expect((await confirmPlanOrderAction({ id: ID })).success).toBe(false);
+    expect(console.error).toHaveBeenCalled();
+  });
 });
 
 describe("checkPlanOrderAction", () => {
