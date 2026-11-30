@@ -61,7 +61,10 @@ section; one or more kits gets the savings + per-kit overview.
   `ConfirmDialog`, which shows a failed request inside the dialog. These controls intentionally retain their own inline feedback rather than the destructive admin confirmation contract.
 - `plan-orders-section.tsx` / `pay-by-paynow-button.tsx` — `PlanOrdersSection`
   (server) lists the plans a vendor can pay for with their catalog amounts and
-  the vendor's open orders; `PayByPayNowButton` calls `startPlanOrderAction` and
+  the vendor's open orders and what their granted orders still give them
+  ("Event Pass active until <date>", monthly plan renewal; ended passes drop
+  out and a running Event Pass shows "Running" instead of a buy button, dates in
+  Singapore time, see `plan-orders-section.dom.test.tsx`); `PayByPayNowButton` calls `startPlanOrderAction` and
   goes to the pay page. Renders nothing unless `PLAN_ORDERS_ENABLED=true`.
   `pay-by-paynow-button.dom.test.tsx` covers its redirect, error and fallback states.
 - `vendor-metric-list.tsx` — `VendorMetricList({ result, now })`: renders a

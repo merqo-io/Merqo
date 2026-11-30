@@ -343,6 +343,56 @@ export async function eventPassExists(passId: string): Promise<boolean> {
   return data !== null;
 }
 
+/** What a granted order currently gives the vendor. */
+export interface ActiveHolding {
+  grantRef: string;
+  kind: "event_pass" | "subscription";
+  endsAt: string;
+}
+
+/** The still-running passes and subscriptions behind a vendor's granted
+ *  orders. Scoped by `vendor_id` as well as by id because this reads through
+ *  the service role, which bypasses RLS. A grant ref is an event pass id or a
+ *  subscription id, so both tables are asked and only one ever answers. */
+export async function listActiveHoldings(
+  vendorId: string,
+  grantRefs: string[],
+): Promise<ActiveHolding[]> {
+  if (grantRefs.length === 0) return [];
+  const supabase = await createServiceClient();
+  const [passes, subs] = await Promise.all([
+    supabase
+      .from("event_passes")
+      .select("id, ends_at")
+      .eq("vendor_id", vendorId)
+      .eq("status", "active")
+      .gt("ends_at", new Date().toISOString())
+      .in("id", grantRefs),
+    supabase
+      .from("subscriptions")
+      .select("id, current_period_end")
+      .eq("vendor_id", vendorId)
+      .eq("status", "active")
+      .in("id", grantRefs),
+  ]);
+  if (passes.error) throw new Error(`event pass read: ${passes.error.message}`);
+  if (subs.error) throw new Error(`subscription read: ${subs.error.message}`);
+  return [
+    ...((passes.data ?? []) as { id: string; ends_at: string }[]).map((r) => ({
+      grantRef: r.id,
+      kind: "event_pass" as const,
+      endsAt: r.ends_at,
+    })),
+    ...((subs.data ?? []) as { id: string; current_period_end: string }[]).map(
+      (r) => ({
+        grantRef: r.id,
+        kind: "subscription" as const,
+        endsAt: r.current_period_end,
+      }),
+    ),
+  ];
+}
+
 export async function vendorEmail(vendorId: string): Promise<string | null> {
   const supabase = await createServiceClient();
   const { data, error } = await supabase.auth.admin.getUserById(vendorId);
