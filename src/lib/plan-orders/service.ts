@@ -114,6 +114,45 @@ async function overlapsActiveSubscription(
     });
 }
 
+/** Cancel the vendor's unpaid orders for this plan at another interval; false
+ *  when one is paid or awaiting confirmation. Two paid orders for one plan
+ *  would grant onto the same subscription row and the second would reset the
+ *  period, losing the first payment. */
+async function clearSiblingOrders(
+  vendorId: string,
+  planSlug: string,
+  interval: OrderInterval,
+): Promise<boolean> {
+  const siblings = (await listOpenOrders(vendorId)).filter(
+    (o) =>
+      o.planSlug === planSlug &&
+      o.interval !== interval &&
+      ["pending", "paid_claimed", "confirmed"].includes(o.status),
+  );
+  if (siblings.some((o) => o.status !== "pending")) return false;
+  for (const sibling of siblings) {
+    if (!(await cancelOrder(sibling.id))) return false;
+  }
+  return true;
+}
+
+/** Why a subscription order cannot start, or null when it can. */
+async function startBlocker(
+  vendorId: string,
+  plan: Plan,
+  catalog: Plan[],
+  interval: OrderInterval,
+): Promise<string | null> {
+  if (plan.kind === "event_pass") return null;
+  if (await overlapsActiveSubscription(vendorId, plan, catalog)) {
+    return "You already have an active plan for that kit. Contact us to change it.";
+  }
+  if (!(await clearSiblingOrders(vendorId, plan.slug, interval))) {
+    return "You already have a payment in progress for that plan. Wait for it to finish first.";
+  }
+  return null;
+}
+
 export type StartResult =
   { ok: true; url: string } | { ok: false; error: string };
 
@@ -138,16 +177,8 @@ export async function startPlanOrder(input: {
   if (!plan || amount === null) {
     return { ok: false, error: "That plan is not available to order." };
   }
-  if (
-    plan.kind !== "event_pass" &&
-    (await overlapsActiveSubscription(input.vendorId, plan, catalog))
-  ) {
-    return {
-      ok: false,
-      error:
-        "You already have an active plan for that kit. Contact us to change it.",
-    };
-  }
+  const blocked = await startBlocker(input.vendorId, plan, catalog, interval);
+  if (blocked) return { ok: false, error: blocked };
   let order = await findPendingOrder(input.vendorId, plan.slug, interval);
   if (!order) {
     order =
@@ -237,7 +268,7 @@ async function grantOrder(order: PlanOrder): Promise<string | null> {
     // the note and decides what to do about the renewal price.
     await setProblem(
       order.id,
-      "founder offer ended before this order was granted; granted as non-founder at the amount paid",
+      "founder price was charged but the founder offer ended before the grant, so the plan was granted as non-founder at the amount paid; renew at the catalog price",
     );
     return grantSubscription({ ...base, founder: false });
   }

@@ -132,6 +132,8 @@ beforeEach(() => {
   m.reserveGrantRef.mockResolvedValue("pass-ref");
   m.eventPassExists.mockResolvedValue(false);
   m.setProblem.mockResolvedValue(undefined);
+  m.listOpenOrders.mockResolvedValue([]);
+  m.lookupCheckout.mockResolvedValue(null);
   m.loadFounderOffer.mockResolvedValue({ open: false, spotsLeft: 0 });
   m.loadVendorSubscriptions.mockResolvedValue([]);
   m.markGranted.mockResolvedValue(undefined);
@@ -848,6 +850,39 @@ describe("startPlanOrder interval and founder", () => {
     );
   });
 
+  it("cancels the other interval's pending order before ordering", async () => {
+    m.listOpenOrders.mockResolvedValue([
+      order({ id: "old", planSlug: "qkit", interval: "month" }),
+    ]);
+    await startPlanOrder({ ...input, interval: "year" });
+    expect(m.transition).toHaveBeenCalledWith(
+      "old",
+      ["pending", "paid_claimed"],
+      { status: "cancelled" },
+    );
+    expect(m.insertOrder).toHaveBeenCalled();
+  });
+
+  it("refuses when the other interval is already paid or claimed", async () => {
+    m.listOpenOrders.mockResolvedValue([
+      order({ id: "old", planSlug: "qkit", status: "paid_claimed" }),
+    ]);
+    const res = await startPlanOrder({ ...input, interval: "year" });
+    expect(res.ok).toBe(false);
+    expect(m.transition).not.toHaveBeenCalled();
+    expect(m.insertOrder).not.toHaveBeenCalled();
+  });
+
+  it("refuses when paykit shows the other order as paid", async () => {
+    m.listOpenOrders.mockResolvedValue([
+      order({ id: "old", planSlug: "qkit" }),
+    ]);
+    m.lookupCheckout.mockResolvedValue(remote("confirmed"));
+    const res = await startPlanOrder({ ...input, interval: "year" });
+    expect(res.ok).toBe(false);
+    expect(m.insertOrder).not.toHaveBeenCalled();
+  });
+
   it("defaults to monthly", async () => {
     await startPlanOrder(input);
     expect(m.insertOrder).toHaveBeenCalledWith(
@@ -928,7 +963,7 @@ describe("granting an interval and founder order", () => {
     );
     expect(m.setProblem).toHaveBeenCalledWith(
       "order-1",
-      expect.stringContaining("founder offer ended"),
+      expect.stringContaining("renew at the catalog price"),
     );
     expect(m.markGranted).toHaveBeenCalledWith("order-1", "sub-2");
   });
