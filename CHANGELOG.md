@@ -8,7 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- The Record payment and Change plan buttons use the shared `AsyncSubmitButton`. Login and reset-password map auth errors with the shared `authErrorMessage` and `authErrorKind`, and `isAlreadyRegistered` is removed. The other inline pending buttons stay local because `AsyncSubmitButton` has no `disabled`, `onClick`, size or variant props.
+- The Record payment button uses the shared `AsyncSubmitButton`. Login and reset-password map auth errors with the shared `authErrorMessage` and `authErrorKind`, and `isAlreadyRegistered` is removed. The other inline pending buttons stay local because `AsyncSubmitButton` has no `disabled`, `onClick`, size or variant props.
 - The plan-orders and admin plan-orders READMEs now describe the Confirm payment flow, including the `not_confirmable`, `already_confirmed`, `paykit_not_found` and `mismatch` outcomes and the `onConfirmed` callback.
 - The Event Pass is stored and served only as a flat `price_cents` and `days`: `/api/plans` `event_pass` is now exactly `{price_cents, days}`, and migration `0051` drops `plans.per_cup_cents` and `plans.cap_cents` and renames `plans.min_cents` to `price_cents`. Apply `0051` right after this deploy; loopkit and stockkit must be on merqo-ui 0.64 or later first.
 

@@ -3,13 +3,12 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { NEUTRAL_EMAIL_EXISTS } from "@/lib/auth-error-copy";
+import { mapAuthError } from "@/lib/auth-error-copy";
 import { signInWithPasswordAction } from "@/app/actions/auth";
 import { Wordmark } from "@/components/brand/wordmark";
 import {
   AuthShell,
   authErrorKind,
-  authErrorMessage,
   LoginForm,
   PasswordRequirementsHint,
   type LoginCredentials,
@@ -33,10 +32,7 @@ const FALLBACKS: Record<LoginErrorContext, string> = {
 };
 
 function mapErrorObject(error: unknown, context: LoginErrorContext): string {
-  return authErrorMessage(error, context, {
-    overrides: { email_exists: NEUTRAL_EMAIL_EXISTS },
-    fallback: FALLBACKS[context],
-  });
+  return mapAuthError(error, context, FALLBACKS[context]);
 }
 
 function mapError(raw: string, context: LoginErrorContext): string {

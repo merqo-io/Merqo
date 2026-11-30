@@ -105,7 +105,6 @@ describe("ChangePlanForm", () => {
     });
     const busy = await screen.findByRole("button", { name: "Saving…" });
     expect(busy).toBeDisabled();
-    expect(busy).toHaveAttribute("aria-busy", "true");
     finish({ success: false, error: "no" });
     await screen.findByRole("button", { name: "Change plan" });
   });

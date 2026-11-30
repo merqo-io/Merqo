@@ -1,5 +1,5 @@
 "use client";
-import { AsyncSubmitButton, formatMoney, sgDayKey } from "@merqo/ui";
+import { formatMoney, sgDayKey } from "@merqo/ui";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useAsyncAction } from "@/hooks/use-async-action";
@@ -196,9 +196,9 @@ export function ChangePlanForm({
           </SelectContent>
         </Select>
       </div>
-      <AsyncSubmitButton pending={pending} pendingChildren="Saving…">
-        Change plan
-      </AsyncSubmitButton>
+      <Button type="submit" size="sm" disabled={pending}>
+        {pending ? "Saving…" : "Change plan"}
+      </Button>
       {chosen && (
         <p className="basis-full text-xs text-muted-foreground">
           {chosen.hint}

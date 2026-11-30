@@ -2,10 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { NEUTRAL_EMAIL_EXISTS } from "@/lib/auth-error-copy";
+import { mapAuthError } from "@/lib/auth-error-copy";
 import {
   AuthShell,
-  authErrorMessage,
   PasswordRequirementsHint,
   ResetPasswordForm,
 } from "@merqo/ui";
@@ -14,10 +13,7 @@ import { Wordmark } from "@/components/brand/wordmark";
 const UPDATE_FAILED = "Could not update your password. Try again.";
 
 function updateErrorCopy(error: unknown): string {
-  return authErrorMessage(error, "update", {
-    overrides: { email_exists: NEUTRAL_EMAIL_EXISTS },
-    fallback: UPDATE_FAILED,
-  });
+  return mapAuthError(error, "update", UPDATE_FAILED);
 }
 
 // Reached from the password-reset email → /auth/callback establishes a recovery
