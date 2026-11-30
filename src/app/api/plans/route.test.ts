@@ -22,7 +22,13 @@ const CATALOG = {
       kits: ["qkit"],
     },
   ],
-  event_pass: { per_cup_cents: 15, min_cents: 1400, cap_cents: 2800, days: 2 },
+  event_pass: {
+    price_cents: 1400,
+    days: 3,
+    per_cup_cents: 0,
+    min_cents: 1400,
+    cap_cents: 1400,
+  },
 };
 
 function req(auth?: string) {

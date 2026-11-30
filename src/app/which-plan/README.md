@@ -3,8 +3,8 @@
 ## Purpose
 
 The public `/which-plan` page: suggests a plan for each kind of vendor, reachable
-signed out. It states no prices and frames plans as conditional on paid plans
-being introduced, since Merqo is free during the pilot.
+signed out. It states the approved prices and charging date
+(charging starts 1 January 2027).
 
 ## Contents
 

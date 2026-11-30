@@ -10,7 +10,9 @@ price.
 ## Contents
 
 - `route.ts`: returns `{plans:[{slug,kind,name,monthly_cents,annual_cents,kits[]}],
-event_pass:{per_cup_cents,min_cents,cap_cents,days}}`. Active rows only,
+event_pass:{price_cents,days,per_cup_cents,min_cents,cap_cents}}`. The
+  per_cup_cents, min_cents and cap_cents fields are legacy, kept for kits on
+  merqo-ui older than 0.64. Active rows only,
   cheapest first, event pass terms split out of `plans`. Guarded by
   `guardBearerRoute`, so a missing or wrong bearer gets 401. Dynamic, and every
   response is `Cache-Control: private, no-store`; a failure returns a generic 500.

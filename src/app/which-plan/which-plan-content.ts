@@ -1,9 +1,9 @@
 export const WHICH_PLAN_TITLE = "Which plan fits you";
 
 export const WHICH_PLAN_INTRO =
-  "Merqo is free during the pilot. If paid plans are introduced, this is the plan we would suggest for each kind of vendor.";
+  "Charging starts 1 January 2027. Free stays free: the whole order flow, including order-ready alerts. This is the plan we suggest for each kind of vendor.";
 
-export const PLAN_NAMES = ["Free", "Starter", "Pro", "Event Pass"] as const;
+export const PLAN_NAMES = ["Free", "Pro", "Event Pass"] as const;
 
 export type PlanName = (typeof PLAN_NAMES)[number];
 
@@ -37,7 +37,7 @@ export const PLAN_ROWS: readonly PlanRow[] = [
     id: "home-based",
     vendor: "Home-based seller",
     plan: "Free",
-    why: "Start on Free, then move to Starter as your orders grow.",
+    why: "Start on Free, then move to Pro when you outgrow 1 booth or 6 items.",
   },
   {
     id: "organiser",
@@ -48,18 +48,29 @@ export const PLAN_ROWS: readonly PlanRow[] = [
 ];
 
 export const PLAN_COVERS: readonly { plan: PlanName; covers: string }[] = [
-  { plan: "Free", covers: "The essentials to take orders and run your queue." },
-  { plan: "Starter", covers: "More room for orders as a home business grows." },
-  { plan: "Pro", covers: "The full set of features for regular trading." },
-  { plan: "Event Pass", covers: "Full features for a single event." },
+  {
+    plan: "Free",
+    covers:
+      "S$0. The whole order flow, including order-ready alerts. 1 booth, 6 items, 3 option groups per item. Stats cover today and yesterday.",
+  },
+  {
+    plan: "Pro",
+    covers:
+      "S$19.90 a month or S$199 a year, covering qkit, printkit and paykit. Unlimited items, extra booths, opening hours, auto stock limits, daily cup caps, labels, the TV queue screen and 7, 30 or 90 day stats.",
+  },
+  {
+    plan: "Event Pass",
+    covers:
+      "S$14 flat per event, up to 3 consecutive days, bought before the event. It gives you Pro for that window.",
+  },
 ];
 
 export const ORGANISER_CONTACT_HREF = "mailto:team@merqo.io";
 
-export const PAID_TERMS_HEADING = "If paid plans are introduced";
+export const PAID_TERMS_HEADING = "When charging starts";
 
 export const PAID_TERMS: readonly string[] = [
-  "Founder offer: the first 20 vendors get numbered founder spots. It closes when 20 are taken, or 60 days after paid plans open. Founders are on Pro and skip the trial.",
+  "Founder offer: the first 20 vendors, or 60 days after charging opens, whichever comes first. Founders get Pro at a founder price that is locked for life while they stay subscribed.",
   "Trial: one 30-day Pro trial per business. It starts at your first order, not from sign-up. We may refuse a trial if the same email, PayNow number or UEN has already had one.",
   "Pause: you can pause for up to 3 months in any 12 months. Your data and your price are kept while paused.",
   "Missed payment: 7 days' grace after your billing date, then your account moves to Free. Your data is kept.",

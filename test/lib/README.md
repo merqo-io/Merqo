@@ -48,3 +48,5 @@ Boundary suites cover admin pagination, team authentication, session/server clie
 `kits.test.ts` asserts five kits, including printkit; kit fixtures carry the `outcome` field.
 
 The plan-action boundary suite no longer uses `starter` as an upgrade target, since that plan is retired.
+
+`kits.test.ts` asserts `PRICING_LINE` is the charging-date line.

@@ -86,11 +86,13 @@ describe("loadPublicPlanCatalog", () => {
       expect(slugs).not.toContain(off);
     }
     expect(slugs).not.toContain("event_pass");
+    expect(slugs).not.toContain("starter");
     expect(out.event_pass).toEqual({
+      price_cents: 1400,
+      days: 3,
       per_cup_cents: 0,
       min_cents: 1400,
       cap_cents: 1400,
-      days: 3,
     });
   });
 
