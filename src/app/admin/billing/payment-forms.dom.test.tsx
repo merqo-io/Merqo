@@ -85,6 +85,27 @@ describe("RevenueCapForm", () => {
 });
 
 describe("PaymentForm", () => {
+  it("shows a busy Recording label while the payment is saving", async () => {
+    const user = userEvent.setup();
+    let finish: (v: { success: true }) => void = () => {};
+    mocks.record.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    render(<PaymentForm fixedEmail="v@t.sg" today="2026-03-01" />);
+    await user.type(screen.getByLabelText("Amount (S$)"), "5");
+    await user.pointer({
+      keys: "[TouchA]",
+      target: screen.getByRole("button", { name: "Record payment" }),
+    });
+    const busy = await screen.findByRole("button", { name: "Recording…" });
+    expect(busy).toBeDisabled();
+    expect(busy).toHaveAttribute("aria-busy", "true");
+    finish({ success: true });
+    await screen.findByRole("button", { name: "Record payment" });
+  });
+
   it("records a payment and clears the amount", async () => {
     const user = userEvent.setup();
     render(<PaymentForm today="2026-03-01" />);
