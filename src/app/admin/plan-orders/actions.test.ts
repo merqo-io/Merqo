@@ -4,6 +4,7 @@ const m = vi.hoisted(() => ({
   requireMerqoTeam: vi.fn(),
   recordAudit: vi.fn(),
   reconcileOrder: vi.fn(),
+  confirmAndGrantOrder: vi.fn(),
   cancelOrder: vi.fn(),
   getOrder: vi.fn(),
   isStuckGrant: vi.fn(),
@@ -13,6 +14,7 @@ vi.mock("@/lib/team", () => ({ requireMerqoTeam: m.requireMerqoTeam }));
 vi.mock("@/lib/admin", () => ({ recordAudit: m.recordAudit }));
 vi.mock("@/lib/plan-orders/service", () => ({
   reconcileOrder: m.reconcileOrder,
+  confirmAndGrantOrder: m.confirmAndGrantOrder,
   cancelOrder: m.cancelOrder,
   isStuckGrant: m.isStuckGrant,
 }));
@@ -22,6 +24,7 @@ vi.mock("next/cache", () => ({ revalidatePath: m.revalidatePath }));
 import {
   cancelPlanOrderAction,
   checkPlanOrderAction,
+  confirmPlanOrderAction,
   retryPlanOrderGrantAction,
 } from "./actions";
 
@@ -34,8 +37,93 @@ beforeEach(() => {
   m.requireMerqoTeam.mockResolvedValue({ user: { id: "admin-1" } });
   m.reconcileOrder.mockResolvedValue("granted");
   m.getOrder.mockResolvedValue({ status: "granted", grantRef: "sub-1" });
+  m.confirmAndGrantOrder.mockResolvedValue("granted");
   m.cancelOrder.mockResolvedValue(true);
   m.isStuckGrant.mockReturnValue(true);
+});
+
+describe("confirmPlanOrderAction", () => {
+  it("confirms, grants and audits", async () => {
+    expect(await confirmPlanOrderAction({ id: ID })).toEqual({ success: true });
+    expect(m.confirmAndGrantOrder).toHaveBeenCalledWith(ID, {
+      actor: { by: "admin", adminId: "admin-1" },
+      onConfirmed: expect.any(Function),
+    });
+    expect(m.recordAudit).toHaveBeenCalledWith(
+      "admin-1",
+      "confirm_plan_order",
+      ID,
+      { outcome: "granted", status: "granted", grant_ref: "sub-1" },
+    );
+  });
+
+  it("does nothing with the flag off", async () => {
+    vi.stubEnv("PLAN_ORDERS_ENABLED", "false");
+    expect((await confirmPlanOrderAction({ id: ID })).success).toBe(false);
+    expect(m.confirmAndGrantOrder).not.toHaveBeenCalled();
+    expect(m.recordAudit).not.toHaveBeenCalled();
+  });
+
+  it("rejects a non-team caller before doing anything", async () => {
+    m.requireMerqoTeam.mockRejectedValue(new Error("redirect"));
+    await expect(confirmPlanOrderAction({ id: ID })).rejects.toThrow();
+    expect(m.confirmAndGrantOrder).not.toHaveBeenCalled();
+    expect(m.recordAudit).not.toHaveBeenCalled();
+  });
+
+  it("explains a refused order without auditing", async () => {
+    m.confirmAndGrantOrder.mockResolvedValue("not_confirmable");
+    const res = await confirmPlanOrderAction({ id: ID });
+    expect(res).toMatchObject({ success: false });
+    expect(m.recordAudit).not.toHaveBeenCalled();
+  });
+
+  it("points a stuck confirmed order to Check payment", async () => {
+    m.confirmAndGrantOrder.mockResolvedValue("already_confirmed");
+    const res = await confirmPlanOrderAction({ id: ID });
+    expect(res).toMatchObject({
+      success: false,
+      error: expect.stringContaining("Check payment"),
+    });
+  });
+
+  it("audits a dangling paykit transaction", async () => {
+    m.confirmAndGrantOrder.mockResolvedValue("paykit_not_found");
+    expect((await confirmPlanOrderAction({ id: ID })).success).toBe(false);
+    expect(m.recordAudit).toHaveBeenCalledWith(
+      "admin-1",
+      "confirm_plan_order",
+      ID,
+      { outcome: "paykit_not_found" },
+    );
+  });
+
+  it("audits the confirmation even when the grant step then throws", async () => {
+    m.confirmAndGrantOrder.mockImplementation(
+      async (_id: string, opts: { onConfirmed: () => Promise<void> }) => {
+        await opts.onConfirmed();
+        throw new Error("reconcile failed");
+      },
+    );
+    const res = await confirmPlanOrderAction({ id: ID });
+    expect(res.success).toBe(false);
+    expect(m.recordAudit).toHaveBeenCalledWith(
+      "admin-1",
+      "confirm_plan_order",
+      ID,
+      { outcome: "confirmed_in_paykit" },
+    );
+    expect(console.error).toHaveBeenCalled();
+  });
+
+  it("returns a generic error when the service throws", async () => {
+    m.confirmAndGrantOrder.mockRejectedValue(new Error("boom"));
+    expect(await confirmPlanOrderAction({ id: ID })).toEqual({
+      success: false,
+      error: "Could not check that. Try again.",
+    });
+    expect(console.error).toHaveBeenCalled();
+  });
 });
 
 describe("checkPlanOrderAction", () => {

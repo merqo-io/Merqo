@@ -11,10 +11,12 @@ Team-only list of vendor PayNow plan orders. Gated by the admin layout's
   vendor email, plan, amount, status, grant reference and who granted it.
   Shows orders that are paid but whose grant did not finish (confirmed, claim
   set, no grant reference) and orders paykit disagreed on (`problem`).
-- `order-buttons.tsx`: "Check payment", "Retry grant" (stuck orders) and
+- `order-buttons.tsx`: "Check payment", "Confirm payment" (paid-claimed orders,
+  behind an "I received it" step), "Retry grant" (stuck orders) and
   Cancel for open orders.
 - `actions.ts`: `checkPlanOrderAction` (reconcile with paykit, grants once
-  confirmed), `retryPlanOrderGrantAction` (only once the claim is past the 10 minute stale window)
+  confirmed), `confirmPlanOrderAction` (confirms the claimed payment in paykit,
+  then grants; the only way a vendor PayNow order completes), `retryPlanOrderGrantAction` (only once the claim is past the 10 minute stale window)
   and `cancelPlanOrderAction` (unpaid orders only; refused when paykit shows
   the order paid or claimed). All are audited.
 - `actions.test.ts`: flag-off refusal and the audited paths.

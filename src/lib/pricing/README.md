@@ -27,3 +27,5 @@ billing will build on. Nothing here charges anyone.
 `planLabel` maps the stored `qkit` tier to the label Pro itself, since the shared `tierLabel` would capitalise other slugs such as `all_access` wrongly.
 
 `public-catalog.ts` emits the Event Pass as `{price_cents, days}` read from the catalog, plus the legacy `per_cup_cents`, `min_cents` and `cap_cents` that kits on merqo-ui older than 0.64 still read.
+
+`public-catalog.ts` also adds an optional `founders` object `{cap, spots_left, closes_at, open}` from `loadFounderOffer`; it is omitted when that lookup fails so plans still load.
