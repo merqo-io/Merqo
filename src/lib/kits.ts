@@ -21,8 +21,7 @@ export const KIT_STATUS_EXPLAINER: Record<KitStatus, string> = {
 };
 
 /** The only pricing statement on the hub's public pages. */
-export const PRICING_LINE =
-  "Free during the pilot. If we start charging, you'll get at least 30 days' notice first.";
+export const PRICING_LINE = "Charging starts 1 January 2027. Free stays free.";
 
 export type Kit = {
   slug: string;

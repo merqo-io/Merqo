@@ -60,3 +60,5 @@ Profile form sections import `FORM_LABEL_CLASS` and `FORM_ERROR_CLASS` from `@me
 Since `@merqo/ui` 0.54.1 the Telegram disconnect asks for confirmation in a dialog before calling the action; `vendor-telegram-connect.test.tsx` taps through it by touch.
 
 The page shows "Renewal due in N days" during a subscription's grace week and "Plan paused until <date>" while a pause runs, from `vendorStatusLine`. It names no price.
+
+The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. `loading.tsx` uses `Skeleton`.

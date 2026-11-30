@@ -4,18 +4,22 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
-  ALREADY_REGISTERED,
+  isAlreadyRegistered,
   authErrorCopy,
   errorReasons,
 } from "@/lib/auth-error-copy";
 import { signInWithPasswordAction } from "@/app/actions/auth";
-import { Button, Input, Label } from "@merqo/ui/primitives";
 import { Wordmark } from "@/components/brand/wordmark";
-import { AuthShell, GoogleMark, PasswordRequirementsHint } from "@merqo/ui";
+import {
+  AuthShell,
+  LoginForm,
+  PasswordRequirementsHint,
+  type LoginCredentials,
+  type LoginErrorContext,
+  type LoginMode,
+} from "@merqo/ui";
 
 const LINK_ERROR = "That link is invalid or has expired. Request a new one.";
-
-type Mode = "signin" | "signup";
 
 // Written for users by signInWithPasswordAction itself, so safe to show as is.
 const OWN_MESSAGES: ReadonlySet<string> = new Set([
@@ -23,189 +27,90 @@ const OWN_MESSAGES: ReadonlySet<string> = new Set([
   "Too many sign-in attempts. Try again in a few minutes.",
 ]);
 
+const FALLBACKS: Record<LoginErrorContext, string> = {
+  signin: "Could not sign in. Try again.",
+  signup: "Could not create your account. Try again.",
+  oauth: "Could not sign in with Google. Try again.",
+  reset: "Could not send a reset link. Try again.",
+};
+
+type ProviderError = { message?: string; code?: string };
+
+function mapError(raw: string, context: LoginErrorContext): string {
+  if (OWN_MESSAGES.has(raw)) return raw;
+  return authErrorCopy(raw, FALLBACKS[context]);
+}
+
+function mapErrorObject(error: unknown, context: LoginErrorContext): string {
+  const e = (error ?? {}) as ProviderError;
+  return authErrorCopy(
+    e.message,
+    FALLBACKS[context],
+    e.code,
+    errorReasons(e as Parameters<typeof errorReasons>[0]),
+  );
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const linkExpired = useSearchParams().get("error") === "link";
-  const [mode, setMode] = useState<Mode>("signin");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(
-    linkExpired ? LINK_ERROR : null,
-  );
-  const [busy, setBusy] = useState(false);
-  // Set once we've emailed the user and are waiting on their click:
-  // "signup" = confirm the new account, "reset" = choose a new password.
-  const [sent, setSent] = useState<{
-    email: string;
-    kind: "signup" | "reset";
-  } | null>(null);
-
+  const [mode, setMode] = useState<LoginMode>("signin");
   const isSignin = mode === "signin";
-  let submitLabel = isSignin ? "Sign in" : "Create account";
-  if (busy) submitLabel = "Please wait…";
 
   async function signInWithGoogle() {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
-          queryParams: { hl: "en" },
-        },
-      });
-      // On success the browser navigates to Google; only an early error lands here.
-      if (error) {
-        setError(
-          authErrorCopy(
-            error.message,
-            "Could not sign in with Google. Try again.",
-          ),
-        );
-        setBusy(false);
-      }
-    } catch {
-      setError("Could not sign in. Try again.");
-      setBusy(false);
-    }
+    const supabase = createClient();
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback`,
+        queryParams: { hl: "en" },
+      },
+    });
+    // On success the browser navigates to Google; only an early error lands here.
+    if (error) return { error };
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const supabase = createClient();
-
-      if (mode === "signup") {
-        // Land the confirmation-email link back on merqo — the project's Site URL
-        // points at another kit (shared Supabase), so without this the confirm
-        // link would bounce the vendor to the wrong app.
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
-          },
-        });
-        if (error) {
-          // Same screen as a fresh signup so the page never reveals whether
-          // the email already has an account.
-          if (ALREADY_REGISTERED.test(error.message)) {
-            setSent({ email, kind: "signup" });
-            return;
-          }
-          setError(
-            authErrorCopy(
-              error.message,
-              "Could not create your account. Try again.",
-              error.code,
-              errorReasons(error),
-            ),
-          );
-          return;
-        }
-        // Email confirmation on → no session yet. Show a "check your email" state
-        // instead of bouncing to a dashboard the user can't reach.
-        if (!data.session) {
-          setSent({ email, kind: "signup" });
-          return;
-        }
-        router.push("/post-login");
-        router.refresh();
-        return;
-      }
-
-      const result = await signInWithPasswordAction({ email, password });
-      if (result.error) {
-        setError(
-          OWN_MESSAGES.has(result.error)
-            ? result.error
-            : authErrorCopy(result.error, "Could not sign in. Try again."),
-        );
-        return;
-      }
-      router.push("/post-login");
-      router.refresh();
-    } catch {
-      setError("Could not sign in. Try again.");
-    } finally {
-      setBusy(false);
+  async function signUp({ email, password }: LoginCredentials) {
+    const supabase = createClient();
+    // Land the confirmation-email link back on merqo: the project's Site URL
+    // points at another kit (shared Supabase), so without this the confirm
+    // link would bounce the vendor to the wrong app.
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+    });
+    if (error) {
+      // Same screen as a fresh signup so the page never reveals whether
+      // the email already has an account.
+      if (isAlreadyRegistered(error)) return { confirmEmail: email };
+      return { error };
     }
+    // Email confirmation on means no session yet, so show "check your email"
+    // instead of bouncing to a dashboard the user can't reach.
+    if (!data.session) return { confirmEmail: email };
+    router.push("/post-login");
+    router.refresh();
   }
 
-  // Email a password-reset link. The link lands on /auth/callback, which
-  // establishes a recovery session and forwards to /reset-password.
-  async function sendReset() {
-    if (!email) {
-      setError("Enter your email first.");
-      return;
-    }
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
-      });
-      if (error) {
-        setError(
-          authErrorCopy(
-            error.message,
-            "Could not send a reset link. Try again.",
-          ),
-        );
-        return;
-      }
-      setSent({ email, kind: "reset" });
-    } catch {
-      setError("Could not send a reset link. Try again.");
-    } finally {
-      setBusy(false);
-    }
+  async function signIn({ email, password }: LoginCredentials) {
+    const result = await signInWithPasswordAction({ email, password });
+    if (result.error) return result.error;
+    router.push("/post-login");
+    router.refresh();
   }
 
-  if (sent) {
-    const isReset = sent.kind === "reset";
-    return (
-      <AuthShell
-        align="center"
-        wordmark={<Wordmark className="text-2xl" />}
-        title="Check your email"
-        subtitle={
-          isReset ? (
-            <>
-              We sent a password reset link to{" "}
-              <span className="font-medium text-foreground">{sent.email}</span>.
-              Open it to choose a new password.
-            </>
-          ) : (
-            <>
-              We sent a confirmation link to{" "}
-              <span className="font-medium text-foreground">{sent.email}</span>.
-              Click it to activate your account, then sign in.
-            </>
-          )
-        }
-      >
-        <Button
-          type="button"
-          variant="outline"
-          className="h-11 w-full rounded-xl"
-          onClick={() => {
-            setSent(null);
-            setMode("signin");
-          }}
-        >
-          Back to sign in
-        </Button>
-      </AuthShell>
-    );
+  // The link lands on /auth/callback, which establishes a recovery session and
+  // forwards to /reset-password.
+  async function sendReset(email: string) {
+    const supabase = createClient();
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+    });
+    if (error) return { error };
+    return {
+      notice: `We sent a password reset link to ${email}. Open it to choose a new password.`,
+    };
   }
 
   return (
@@ -218,107 +123,27 @@ export default function LoginPage() {
           ? "Sign in to your Merqo dashboard."
           : "Set up a Merqo account in seconds."
       }
-      footer={
-        <p className="text-sm">
-          {isSignin ? "New to Merqo? " : "Already have an account? "}
-          <button
-            type="button"
-            className="inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline"
-            onClick={() => {
-              setMode(isSignin ? "signup" : "signin");
-              setError(null);
-            }}
-          >
-            {isSignin ? "Create an account" : "Sign in"}
-          </button>
-        </p>
-      }
     >
-      <Button
-        type="button"
-        variant="outline"
-        onClick={signInWithGoogle}
-        disabled={busy}
-        className="h-12 w-full gap-2.5 rounded-xl text-[0.95rem] font-medium"
-      >
-        <GoogleMark />
-        Continue with Google
-      </Button>
-
-      <div className="my-6 flex items-center gap-3">
-        <span className="h-px flex-1 bg-border" />
-        <span className="text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          or with email
-        </span>
-        <span className="h-px flex-1 bg-border" />
-      </div>
-
-      <form onSubmit={submit} className="space-y-5">
-        <div className="space-y-2">
-          <Label
-            htmlFor="email"
-            className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-          >
-            Email
-          </Label>
-          <Input
-            id="email"
-            type="email"
-            required
-            autoComplete="email"
-            placeholder="you@business.sg"
-            className="h-11 rounded-xl"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </div>
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-1">
-              <Label
-                htmlFor="password"
-                className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-              >
-                Password
-              </Label>
-              {!isSignin && <PasswordRequirementsHint />}
-            </div>
-            {isSignin && (
-              <button
-                type="button"
-                onClick={sendReset}
-                disabled={busy}
-                className="text-xs font-semibold text-primary underline-offset-4 hover:underline disabled:opacity-50"
-              >
-                Forgot password?
-              </button>
-            )}
-          </div>
-          <Input
-            id="password"
-            type="password"
-            required
-            autoComplete={isSignin ? "current-password" : "new-password"}
-            placeholder="••••••••"
-            className="h-11 rounded-xl"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </div>
-        {error && (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            {error}
-          </p>
-        )}
-        <Button
-          type="submit"
-          size="lg"
-          className="h-12 w-full rounded-xl text-base font-semibold"
-          disabled={busy}
-        >
-          {submitLabel}
-        </Button>
-      </form>
+      <LoginForm
+        onPasswordSignIn={signIn}
+        onPasswordSignUp={signUp}
+        onGoogleSignIn={signInWithGoogle}
+        onForgotPassword={sendReset}
+        onModeChange={setMode}
+        mapError={mapError}
+        mapErrorObject={mapErrorObject}
+        connectErrorMessage={FALLBACKS.signin}
+        initialError={linkExpired ? LINK_ERROR : undefined}
+        emailPlaceholder="you@business.sg"
+        passwordPlaceholder="••••••••"
+        modeTogglePrompt={{
+          signin: "New to Merqo?",
+          signup: "Already have an account?",
+        }}
+        passwordLabelSlot={(m) =>
+          m === "signup" ? <PasswordRequirementsHint /> : null
+        }
+      />
     </AuthShell>
   );
 }

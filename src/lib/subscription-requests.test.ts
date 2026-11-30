@@ -69,7 +69,6 @@ beforeEach(() => vi.clearAllMocks());
 describe("upgradePlanForKit", () => {
   const catalog = [
     plan("free", "free", ["qkit"]),
-    plan("starter", "starter", ["qkit"], { monthlyCents: 1200 }),
     plan("qkit", "kit", ["qkit", "printkit"], { monthlyCents: 1600 }),
     plan("paykit", "kit", ["paykit"], { monthlyCents: 800, active: false }),
     plan("all_access", "bundle", ["qkit", "paykit"], { monthlyCents: 3600 }),
@@ -77,7 +76,7 @@ describe("upgradePlanForKit", () => {
   ];
 
   it("picks the cheapest sellable plan that includes the kit", () => {
-    expect(upgradePlanForKit(catalog, "qkit")?.slug).toBe("starter");
+    expect(upgradePlanForKit(catalog, "qkit")?.slug).toBe("qkit");
     expect(upgradePlanForKit(catalog, "printkit")?.slug).toBe("qkit");
   });
 

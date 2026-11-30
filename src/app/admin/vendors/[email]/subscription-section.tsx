@@ -1,7 +1,6 @@
-import { formatMoney } from "@merqo/ui";
-import { Badge } from "@/components/ui/badge";
+import { formatMoney, sgDayKey } from "@merqo/ui";
+import { Badge } from "@merqo/ui/primitives";
 import { planLabel } from "@/lib/pricing/format";
-import { sgDay } from "@/lib/sg-date";
 import {
   statusLabel,
   subscriptionPeriodLine,
@@ -35,7 +34,7 @@ import {
   type SellablePlan,
 } from "./subscription-controls";
 
-const day = sgDay;
+const day = sgDayKey;
 
 function founderLabel(
   until: string | null,
@@ -54,7 +53,7 @@ function founderLabel(
 
 const SYNC_BADGES = {
   ok: { variant: "success", label: "In sync" },
-  failed: { variant: "destructive", label: "Failed" },
+  failed: { variant: "soft-destructive", label: "Failed" },
   skipped: { variant: "muted", label: "Not configured" },
 } as const;
 
@@ -83,9 +82,9 @@ function PassUsageLine({
   ) {
     return (
       <p className="basis-full text-xs text-muted-foreground">
-        Settled {pass.settledAt ? day(pass.settledAt) : ""}: {pass.settledCups}{" "}
-        cups, top-up {formatMoney(pass.settledCents)} (
-        {formatMoney(pass.prepaidCents)} prepaid)
+        Settled {pass.settledAt ? day(pass.settledAt) : ""}: top-up{" "}
+        {formatMoney(pass.settledCents)} ({formatMoney(pass.prepaidCents)}{" "}
+        prepaid)
       </p>
     );
   }
@@ -117,8 +116,8 @@ function PassUsageLine({
       </p>
     );
   }
-  const total = eventPassChargeCents(usage.cups, terms);
-  const topUp = eventPassTopUpCents(usage.cups, terms, pass.prepaidCents);
+  const total = eventPassChargeCents(terms);
+  const topUp = eventPassTopUpCents(terms, pass.prepaidCents);
   return (
     <div className="flex basis-full flex-wrap items-center justify-between gap-2">
       <p className="text-xs text-muted-foreground">

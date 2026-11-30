@@ -1,4 +1,5 @@
 import { requireMerqoTeam } from "@/lib/team";
+import { PageHeader } from "@merqo/ui";
 import { listTeamMembers } from "@/lib/admin";
 import { AddTeamForm } from "./add-team-form";
 import { RemoveMember } from "./remove-member";
@@ -13,17 +14,9 @@ export default async function TeamPage() {
 
   return (
     <main className="mx-auto max-w-7xl space-y-8 px-5 py-8">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          Admin
-        </p>
-        <h1 className="font-display text-3xl font-semibold leading-none sm:text-4xl">
-          Team
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Merqo team members can see the overview, vendors, and this page.
-        </p>
-      </div>
+      <PageHeader eyebrow="Admin" title="Team">
+        Merqo team members can see the overview, vendors, and this page.
+      </PageHeader>
 
       <section>
         <h2 className="font-display text-lg font-bold">Add a member</h2>

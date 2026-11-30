@@ -32,19 +32,19 @@ function submit(password = "secure-password", confirm = password) {
 }
 it("validates the shared password boundary before calling auth", () => {
   submit("short");
-  expect(screen.getByRole("alert")).toHaveTextContent(/at least 8/);
+  expect(screen.getByText("Use at least 8 characters.")).toBeInTheDocument();
   expect(mocks.updateUser).not.toHaveBeenCalled();
 });
 it("rejects mismatched confirmation", () => {
   submit("secure-password", "other-password");
-  expect(screen.getByRole("alert")).toHaveTextContent(/do not match/);
+  expect(screen.getByText("Passwords do not match.")).toBeInTheDocument();
   expect(mocks.updateUser).not.toHaveBeenCalled();
 });
 it("recovers controls after an auth transport rejection", async () => {
   mocks.updateUser.mockRejectedValueOnce(new Error("offline"));
   submit();
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    /Please try again/,
+    "Could not update your password. Try again.",
   );
   expect(screen.getByRole("button", { name: "Update password" })).toBeEnabled();
   expect(mocks.push).not.toHaveBeenCalled();
@@ -96,7 +96,14 @@ it("recovers if client creation throws", async () => {
   });
   submit();
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    /Please try again/,
+    "Could not update your password. Try again.",
   );
   expect(screen.getByRole("button", { name: "Update password" })).toBeEnabled();
+});
+it("shows the pending label while the password saves", async () => {
+  mocks.updateUser.mockReturnValue(new Promise(() => {}));
+  submit();
+  expect(
+    await screen.findByRole("button", { name: "Updating…" }),
+  ).toBeDisabled();
 });

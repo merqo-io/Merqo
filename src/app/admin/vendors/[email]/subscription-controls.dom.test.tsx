@@ -178,10 +178,10 @@ it("mints a pass from the chosen start date", async () => {
       email="v@x.com"
       today="2026-11-02"
       minCents={1400}
-      durationDays={2}
+      durationDays={3}
     />,
   );
-  expect(screen.getByText(/Runs 2 days/)).toHaveTextContent("S$14.00");
+  expect(screen.getByText(/Runs 3 days/)).toHaveTextContent("S$14.00");
   await user.click(screen.getByRole("button", { name: "Mint event pass" }));
   await waitFor(() => expect(toast.success).toHaveBeenCalled());
   expect(actions.mintEventPassAction).toHaveBeenCalledWith({
@@ -201,7 +201,7 @@ it("shows the error when minting fails", async () => {
       email="v@x.com"
       today="2026-11-02"
       minCents={1400}
-      durationDays={2}
+      durationDays={3}
     />,
   );
   await user.click(screen.getByRole("button", { name: "Mint event pass" }));

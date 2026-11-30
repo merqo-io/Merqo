@@ -18,10 +18,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "demo:record": "node scripts/demo/record.mjs",
+    "demo:compose": "node scripts/demo/compose.mjs",
     "prepare": "husky"
   },
   "dependencies": {
-    "@merqo/ui": "github:merqo-io/merqo-ui#eaec999a51442ccab9ef0ad2f9fa89a7bf6dffaa",
+    "@merqo/ui": "github:merqo-io/merqo-ui#1de01b1384a3b10ae142f11622fb0a4a4a47ced8",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "2.110.0",
     "class-variance-authority": "^0.7.1",

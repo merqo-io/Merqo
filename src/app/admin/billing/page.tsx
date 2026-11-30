@@ -1,6 +1,14 @@
-import { formatMoney } from "@merqo/ui";
+import Link from "next/link";
+import {
+  centsToDollarString,
+  formatMoney,
+  PageHeader,
+  sgDayKey,
+} from "@merqo/ui";
+import { annualCents } from "@/lib/pricing/calc";
+import { loadPlanCatalog } from "@/lib/pricing/catalog";
+import { planOrdersEnabled } from "@/lib/plan-orders/flag";
 import { requireMerqoTeam } from "@/lib/team";
-import { sgDay } from "@/lib/sg-date";
 import {
   getBillingOpensAt,
   getRevenueConfig,
@@ -25,7 +33,6 @@ export const revalidate = 0;
 
 export const metadata = { title: "Billing" };
 
-const FOUNDER_PRICE_CENTS = 19900;
 const RECENT_PAYMENTS = 25;
 
 const CAP_STATUS_LABELS = {
@@ -47,12 +54,16 @@ export default async function BillingPage() {
   const now = Date.now();
   const revenueConfig = await getRevenueConfig();
   const from = windowStart(revenueConfig.windowStart, now);
-  const [opensAt, founders, total, payments] = await Promise.all([
+  const [opensAt, founders, total, payments, catalog] = await Promise.all([
     getBillingOpensAt(),
     countFounders(),
     revenueTotalSince(from),
     listRecentPayments(RECENT_PAYMENTS),
+    loadPlanCatalog(),
   ]);
+  const founderMonthly =
+    catalog.find((p) => p.kind === "kit" && p.slug === "qkit")
+      ?.founderMonthlyCents ?? null;
   const cap = capSummary(total, revenueConfig.capCents);
   const close = founderCloseDate(opensAt);
   const closedByDate = founderClosedByDate(opensAt, now);
@@ -61,17 +72,22 @@ export default async function BillingPage() {
 
   return (
     <main className="mx-auto max-w-7xl space-y-8 px-5 py-8">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          Admin
-        </p>
-        <h1 className="font-display text-3xl font-semibold leading-none sm:text-4xl">
-          Billing
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          When billing opens, and where the founder offer stands.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Admin"
+        title="Billing"
+        action={
+          planOrdersEnabled() ? (
+            <Link
+              href="/admin/plan-orders"
+              className="inline-flex min-h-11 items-center text-sm font-medium hover:underline"
+            >
+              Plan orders
+            </Link>
+          ) : undefined
+        }
+      >
+        When billing opens, and where the founder offer stands.
+      </PageHeader>
 
       <section className="rounded-xl border bg-card p-5 shadow-sm">
         <h2 className="font-display text-lg font-bold">Billing open date</h2>
@@ -80,7 +96,7 @@ export default async function BillingPage() {
           once {FOUNDER_CAP} founders have joined, whichever comes first. Leave
           it empty until billing is ready.
         </p>
-        <BillingOpenForm current={opensAt ? sgDay(opensAt) : null} />
+        <BillingOpenForm current={opensAt ? sgDayKey(opensAt) : null} />
       </section>
 
       <section className="rounded-xl border bg-card p-5 shadow-sm">
@@ -99,13 +115,15 @@ export default async function BillingPage() {
           <div>
             <dt className="text-muted-foreground">Closes by date</dt>
             <dd className="font-medium">
-              {close ? sgDay(close) : "No open date set"}
+              {close ? sgDayKey(close) : "No open date set"}
             </dd>
           </div>
           <div>
             <dt className="text-muted-foreground">Founder price</dt>
             <dd className="font-medium">
-              {formatMoney(FOUNDER_PRICE_CENTS)} prepaid for 12 months
+              {founderMonthly === null
+                ? "Not set in the catalog"
+                : `${formatMoney(annualCents(founderMonthly))}/yr or ${formatMoney(founderMonthly)}/mo`}
             </dd>
           </div>
         </dl>
@@ -149,7 +167,7 @@ export default async function BillingPage() {
           capDollars={
             revenueConfig.capCents === null
               ? ""
-              : (revenueConfig.capCents / 100).toFixed(2)
+              : centsToDollarString(revenueConfig.capCents)
           }
           windowStart={revenueConfig.windowStart}
           defaultWindowStart={windowStart(null, now)}
@@ -158,7 +176,7 @@ export default async function BillingPage() {
 
       <section className="rounded-xl border bg-card p-5 shadow-sm">
         <h2 className="font-display text-lg font-bold">Record a payment</h2>
-        <PaymentForm today={sgDay(now)} />
+        <PaymentForm today={sgDayKey(now)} />
       </section>
 
       <section>

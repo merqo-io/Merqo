@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { requireMerqoTeam } from "@/lib/team";
-import { EmptyState } from "@merqo/ui";
+import { EmptyState, PageHeader } from "@merqo/ui";
 import {
   listPendingRequests,
   vendorEmailsById,
 } from "@/lib/subscription-requests";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@merqo/ui/primitives";
 import { Button } from "@merqo/ui/primitives";
 import { DeclineButton } from "./decline-button";
 
@@ -26,18 +26,10 @@ export default async function RequestsPage() {
 
   return (
     <main className="mx-auto max-w-7xl space-y-8 px-5 py-8">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          Admin
-        </p>
-        <h1 className="font-display text-3xl font-semibold leading-none sm:text-4xl">
-          Requests
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Plan changes vendors asked for from their dashboard. Resolve one by
-          making the change on the vendor page.
-        </p>
-      </div>
+      <PageHeader eyebrow="Admin" title="Requests">
+        Plan changes vendors asked for from their dashboard. Resolve one by
+        making the change on the vendor page.
+      </PageHeader>
 
       {requests.length === 0 ? (
         <EmptyState

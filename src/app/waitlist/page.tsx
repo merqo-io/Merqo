@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PageHeader } from "@merqo/ui";
 import { getLandingNavUser } from "@/lib/landing-nav-user";
 import { Nav } from "@/components/landing/nav";
 import { Footer } from "@/components/landing/footer";
@@ -36,13 +37,10 @@ export default async function WaitlistPage({
     <>
       <Nav user={await getLandingNavUser(user)} />
       <main className="mx-auto w-full max-w-md flex-1 px-6 py-16">
-        <h1 className="font-display text-3xl font-bold tracking-tight">
-          Join the waitlist
-        </h1>
-        <p className="mt-3 text-sm text-muted-foreground">
+        <PageHeader title="Join the waitlist" className="mb-0">
           These kits are built but not yet tried with vendors. Pick the one you
           want and leave your email.
-        </p>
+        </PageHeader>
         <section
           aria-labelledby="founding-offer"
           className="mt-8 rounded-lg border bg-muted/50 p-4"
@@ -54,11 +52,10 @@ export default async function WaitlistPage({
             Founding merchant offer
           </h2>
           <p className="mt-2 text-sm">
-            Merqo is free during the pilot. If we introduce paid plans, the
-            first 20 founding merchants get every kit we release during their
-            first year, setup done for them, and a price that does not go up
-            while they stay subscribed. Nothing to pay today: we&apos;ll confirm
-            any price with you before you&apos;re charged.
+            Charging starts 1 January 2027. Free stays free. The first 20
+            founding merchants, or those who join within 60 days after charging
+            opens if that comes first, get Pro at a founder price that is locked
+            for life while they stay subscribed. Nothing to pay today.
           </p>
           {spotsLeft !== null && (
             <p className="mt-2 text-sm font-medium">

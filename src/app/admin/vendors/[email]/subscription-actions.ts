@@ -1,5 +1,6 @@
 "use server";
 import { z } from "zod";
+import { startOfSgDay } from "@merqo/ui";
 import { revalidatePath } from "next/cache";
 import { requireMerqoTeam } from "@/lib/team";
 import { recordAudit } from "@/lib/admin";
@@ -18,7 +19,6 @@ import {
   settleEventPass,
 } from "@/lib/entitlements/store";
 import { annualCents, eventPassTopUpCents } from "@/lib/pricing/calc";
-import { getEventPassUsage } from "@/lib/event-pass-usage-client";
 import { syncVendorEntitlements } from "@/lib/entitlements/push";
 import { closeRequest, getPendingRequest } from "@/lib/subscription-requests";
 
@@ -64,7 +64,7 @@ const settlePassSchema = z.object({ email: emailSchema, passId: uuidSchema });
 const repushSchema = z.object({ email: emailSchema });
 
 function isSellable(plan: Plan): boolean {
-  return plan.active && ["kit", "starter", "bundle"].includes(plan.kind);
+  return plan.active && ["kit", "bundle"].includes(plan.kind);
 }
 
 function defaultPriceCents(
@@ -95,11 +95,6 @@ async function effectivePlan(
 
 function utcDay(day: string): Date {
   return new Date(`${day}T00:00:00.000Z`);
-}
-
-// Event passes are for Singapore events, so a pass starts at local midnight.
-function sgDay(day: string): Date {
-  return new Date(`${day}T00:00:00+08:00`);
 }
 
 /** Mark the request this change answers as resolved, if it is still open. */
@@ -275,7 +270,7 @@ export async function mintEventPassAction(
           "That vendor has no Merqo account yet. Ask them to sign in once.",
       };
     }
-    const startsAt = sgDay(data.startsAt);
+    const startsAt = startOfSgDay(data.startsAt);
     const prepaidCents = data.prepaidCents ?? terms.minCents;
     const passId = await mintEventPass({
       vendorId,
@@ -350,19 +345,10 @@ export async function settleEventPassAction(
     if (Date.parse(pass.endsAt) > Date.now()) {
       return { success: false, error: "That event pass hasn't ended yet." };
     }
-    const usage = await getEventPassUsage({
-      vendorId,
-      startsAt: pass.startsAt,
-      endsAt: pass.endsAt,
-    });
-    if (!usage.ok) {
-      return { success: false, error: "Usage is unavailable. Try again." };
-    }
-    const cents = eventPassTopUpCents(usage.cups, terms, pass.prepaidCents);
+    const cents = eventPassTopUpCents(terms, pass.prepaidCents);
     const settled = await settleEventPass({
       vendorId,
       passId: pass.id,
-      cups: usage.cups,
       cents,
       settledBy: user.id,
     });
@@ -371,7 +357,6 @@ export async function settleEventPassAction(
     }
     await recordAudit(user.id, "settle_event_pass", pass.id, {
       email: data.email,
-      cups: usage.cups,
       settled_cents: cents,
     });
     revalidatePath(`/admin/vendors/${encodeURIComponent(data.email)}`);

@@ -1,11 +1,11 @@
-import { formatMoney } from "@merqo/ui";
+import { EmptyState, formatMoney } from "@merqo/ui";
 import { ProductHealthBadge } from "./product-health-badge";
 import { DollarSign, Users } from "lucide-react";
 import type { MetricsResult } from "@/lib/metrics-client";
 import { classifyHealth } from "@/lib/health";
 import { computeTrend } from "@/lib/format";
 import { TrendIndicator } from "@/components/dashboard/trend-indicator";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@merqo/ui/primitives";
 
 const UNREACHABLE_LABEL: Record<
   Extract<MetricsResult, { ok: false }>["reason"],
@@ -28,15 +28,16 @@ export function ProductTile({
   if (!result.ok) {
     const label = UNREACHABLE_LABEL[result.reason];
     return (
-      // secondary treatment — a listing tile, not the vendor's own active kit
-      <div className="rounded-xl border border-dashed bg-secondary/30 p-5">
+      <div className="rounded-xl border border-dashed p-5">
         <div className="flex items-center justify-between gap-3">
           <h3 className="font-display text-lg font-bold">{name}</h3>
-          <Badge variant="destructive">{label}</Badge>
+          <Badge variant="soft-destructive">{label}</Badge>
         </div>
-        <p className="mt-2 text-sm text-muted-foreground">
-          No live metrics right now.
-        </p>
+        <EmptyState
+          size="compact"
+          title="Metrics unavailable"
+          description="No live metrics right now."
+        />
       </div>
     );
   }

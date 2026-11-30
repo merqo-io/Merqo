@@ -4,7 +4,7 @@ import type { KitTile } from "@/lib/vendor";
 import type { KitSavings } from "@/lib/savings";
 import type { VendorMetricsResult } from "@/lib/vendor-metrics-client";
 import { tierLabel } from "@merqo/ui";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@merqo/ui/primitives";
 import { Button } from "@merqo/ui/primitives";
 import { UpgradeButton } from "./upgrade-button";
 import { DowngradeButton } from "./downgrade-button";
@@ -24,7 +24,7 @@ export function VendorKitCard({
   const paid = Boolean(tile.plan) && tile.plan !== "free";
   return (
     // primary treatment — this is the vendor's own live, active kit, not a pitch
-    <div className="rounded-xl border bg-card p-5 shadow-[0_0_0_1px_rgba(0,0,0,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
+    <div className="rounded-xl border bg-card p-5 ring-1 ring-foreground/5 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
       <div className="flex items-center justify-between gap-3">
         <h3 className="font-display text-lg font-bold">{tile.name}</h3>
         <div className="flex items-center gap-1.5">

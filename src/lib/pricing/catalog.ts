@@ -4,7 +4,7 @@ import type { EventPassTerms } from "./calc";
 
 const PlanRowSchema = z.object({
   slug: z.string(),
-  kind: z.enum(["free", "kit", "starter", "bundle", "event_pass"]),
+  kind: z.enum(["free", "kit", "bundle", "event_pass"]),
   monthly_cents: z.number().int().nonnegative(),
   included_kits: z.array(z.string()),
   active: z.boolean(),
@@ -12,6 +12,7 @@ const PlanRowSchema = z.object({
   min_cents: z.number().int().nullable(),
   cap_cents: z.number().int().nullable(),
   duration_days: z.number().int().nullable(),
+  founder_monthly_cents: z.number().int().positive().nullish(),
 });
 
 export interface Plan {
@@ -20,6 +21,8 @@ export interface Plan {
   monthlyCents: number;
   includedKits: string[];
   active: boolean;
+  /** Founders' locked monthly price; null on plans with no founder offer. */
+  founderMonthlyCents?: number | null;
   /** Present only on event_pass plans. */
   eventPass: (EventPassTerms & { durationDays: number }) | null;
 }
@@ -34,6 +37,7 @@ export function parsePlanRows(rows: unknown): Plan[] {
       monthlyCents: r.monthly_cents,
       includedKits: r.included_kits,
       active: r.active,
+      founderMonthlyCents: r.founder_monthly_cents ?? null,
       eventPass:
         r.kind === "event_pass" &&
         r.per_cup_cents !== null &&
@@ -56,7 +60,7 @@ export async function loadPlanCatalog(): Promise<Plan[]> {
   const { data, error } = await supabase
     .from("plans")
     .select(
-      "slug, kind, monthly_cents, included_kits, active, per_cup_cents, min_cents, cap_cents, duration_days",
+      "slug, kind, monthly_cents, included_kits, active, per_cup_cents, min_cents, cap_cents, duration_days, founder_monthly_cents",
     )
     .order("monthly_cents", { ascending: true })
     .order("slug", { ascending: true });

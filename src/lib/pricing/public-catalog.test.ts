@@ -26,10 +26,10 @@ function row(slug: string, kind: string, monthly: number, kits: string[]) {
 
 const EVENT = {
   ...row("event_pass", "event_pass", 0, ["qkit"]),
-  per_cup_cents: 15,
+  per_cup_cents: 0,
   min_cents: 1400,
-  cap_cents: 2800,
-  duration_days: 2,
+  cap_cents: 1400,
+  duration_days: 3,
 };
 
 // Deliberately unordered, with an inactive row, to prove the loader sorts and filters.
@@ -40,7 +40,6 @@ const ROWS = [
   row("qkit", "kit", 1990, ["qkit", "printkit", "paykit"]),
   row("free", "free", 0, ["qkit"]),
   { ...row("loopkit", "kit", 1000, ["loopkit"]), active: false },
-  row("starter", "starter", 1490, ["qkit", "paykit"]),
   { ...row("stockkit", "kit", 1500, ["stockkit"]), active: false },
 ];
 
@@ -67,10 +66,9 @@ describe("loadPublicPlanCatalog", () => {
     const out = await loadPublicPlanCatalog();
     expect(out.plans.map((p) => [p.slug, p.monthly_cents])).toEqual([
       ["free", 0],
-      ["starter", 1490],
       ["qkit", 1990],
     ]);
-    expect(out.plans[2]).toEqual({
+    expect(out.plans[1]).toEqual({
       slug: "qkit",
       kind: "kit",
       name: "Pro",
@@ -88,11 +86,13 @@ describe("loadPublicPlanCatalog", () => {
       expect(slugs).not.toContain(off);
     }
     expect(slugs).not.toContain("event_pass");
+    expect(slugs).not.toContain("starter");
     expect(out.event_pass).toEqual({
-      per_cup_cents: 15,
+      price_cents: 1400,
+      days: 3,
+      per_cup_cents: 0,
       min_cents: 1400,
-      cap_cents: 2800,
-      days: 2,
+      cap_cents: 1400,
     });
   });
 

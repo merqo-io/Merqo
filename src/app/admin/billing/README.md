@@ -9,7 +9,8 @@ layout's `requireMerqoTeam()`. Later billing settings belong here.
 
 - `page.tsx`: `BillingPage` (`revalidate = 0`). Shows the offer state (open, or
   closed by date or by 20 founders), spots left, the close date (billing open
-  date plus 60 days) and the founder price. The price appears in admin only.
+  date plus 60 days) and the founder price read from the plan catalog (S$149/yr or S$14.90/mo; admin only).
+- `page.tsx` also links to `/admin/plan-orders` while `PLAN_ORDERS_ENABLED=true`.
 - `billing-form.tsx`: `BillingOpenForm`, a date input to set or clear the billing
   open date.
 - `actions.ts`: `setBillingOpensAtAction`, Zod-validated, reads the date as a
@@ -35,3 +36,7 @@ layout's `requireMerqoTeam()`. Later billing settings belong here.
 [admin](../README.md)
 
 Money shows through `formatMoney` and relative times through `Timestamp`, both from `@merqo/ui`; there are no local copies of either.
+
+The billing page shows dates with `sgDayKey` and the cap field value with `centsToDollarString`, both from `@merqo/ui`.
+
+The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`.

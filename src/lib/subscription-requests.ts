@@ -52,7 +52,7 @@ export function upgradePlanForKit(
     .filter(
       (p) =>
         p.active &&
-        (p.kind === "kit" || p.kind === "starter" || p.kind === "bundle") &&
+        (p.kind === "kit" || p.kind === "bundle") &&
         p.includedKits.includes(kitSlug),
     )
     .sort((a, b) => a.monthlyCents - b.monthlyCents);

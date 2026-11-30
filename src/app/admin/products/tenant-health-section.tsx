@@ -4,14 +4,14 @@ import { RelativeTime } from "@/components/relative-time";
 import type { RegistryRow } from "@/lib/products";
 import { listVendorGrants } from "@/lib/admin";
 import { getTenantHealth, type TenantHealthRow } from "@/lib/tenant-health";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@merqo/ui/primitives";
 import { VENDOR_ACTIVITY_STATUS_CONFIG } from "../vendors/[email]/vendor-activity-status-config";
 
 const WORST_BADGE: Record<
   TenantHealthRow["worst"],
-  { label: string; variant: "destructive" | "muted" | "success" }
+  { label: string; variant: "soft-destructive" | "muted" | "success" }
 > = {
-  attention: { label: "Needs attention", variant: "destructive" },
+  attention: { label: "Needs attention", variant: "soft-destructive" },
   unknown: { label: "No data", variant: "muted" },
   ok: { label: "OK", variant: "success" },
 };
@@ -37,7 +37,7 @@ function KitCell({ kit }: { kit: TenantHealthRow["perKit"][number] }) {
         />
       )}
       {kit.incidentCount > 0 && (
-        <Badge variant="destructive" className="border-0 px-1.5 py-0">
+        <Badge variant="soft-destructive" className="border-0 px-1.5 py-0">
           {kit.incidentCount} incident{kit.incidentCount === 1 ? "" : "s"}
         </Badge>
       )}

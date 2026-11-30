@@ -59,6 +59,11 @@ section; one or more kits gets the savings + per-kit overview.
   Merqo admin Requests queue, and the team resolves it. Inline (no toast)
   success/error feedback; `DowngradeButton` confirms through `@merqo/ui`'s
   `ConfirmDialog`, which shows a failed request inside the dialog. These controls intentionally retain their own inline feedback rather than the destructive admin confirmation contract.
+- `plan-orders-section.tsx` / `pay-by-paynow-button.tsx` — `PlanOrdersSection`
+  (server) lists the plans a vendor can pay for with their catalog amounts and
+  the vendor's open orders; `PayByPayNowButton` calls `startPlanOrderAction` and
+  goes to the pay page. Renders nothing unless `PLAN_ORDERS_ENABLED=true`.
+  `pay-by-paynow-button.dom.test.tsx` covers its redirect, error and fallback states.
 - `vendor-metric-list.tsx` — `VendorMetricList({ result, now })`: renders a
   kit's headline metric (in the "Harbour Control" theme's amber `text-gold-text` "value
   moment" accent, as of 2026-08-19) plus up to three supporting figures,
@@ -97,3 +102,7 @@ The vendor kit card labels a plan with the shared `tierLabel` from `@merqo/ui`.
 `layout.tsx` loads the vendor profile and passes `accountLabel(user, profile.stall_name)` to the header, so the menu shows the stall name (falling back to display name, then the email local part).
 
 Money shows through `formatMoney` and relative times through `RelativeTime` (`@/components/relative-time`, a client wrapper over `Timestamp` from `@merqo/ui`, which breaks when rendered from a server component); there are no local copies of either.
+
+The kit card outline is a `ring-1 ring-foreground/5` token ring, and its badges are the shared `Badge` (`gold` for piloting, `success` for active).
+
+The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. `loading.tsx` uses `Skeleton` and the shared `ListSkeleton`.

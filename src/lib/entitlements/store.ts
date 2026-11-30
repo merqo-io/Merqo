@@ -427,6 +427,8 @@ export async function endPause(pauseId: string, today: string): Promise<void> {
 }
 
 export async function mintEventPass(input: {
+  /** Fixed up front by a caller that must find the pass again after a crash. */
+  id?: string;
   vendorId: string;
   startsAt: Date;
   endsAt: Date;
@@ -437,6 +439,7 @@ export async function mintEventPass(input: {
   const { data, error } = await supabase
     .from("event_passes")
     .insert({
+      ...(input.id ? { id: input.id } : {}),
       vendor_id: input.vendorId,
       starts_at: input.startsAt.toISOString(),
       ends_at: input.endsAt.toISOString(),
@@ -455,7 +458,6 @@ export async function mintEventPass(input: {
 export async function settleEventPass(input: {
   vendorId: string;
   passId: string;
-  cups: number;
   cents: number;
   settledBy: string;
 }): Promise<boolean> {
@@ -465,7 +467,8 @@ export async function settleEventPass(input: {
     .from("event_passes")
     .update({
       status: "settled",
-      settled_cups: input.cups,
+      // Required non-null by the settled CHECK; a flat pass has no cup count.
+      settled_cups: 0,
       settled_cents: input.cents,
       settled_at: now,
       settled_by: input.settledBy,

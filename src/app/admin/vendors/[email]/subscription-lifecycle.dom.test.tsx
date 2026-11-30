@@ -24,7 +24,7 @@ const END = Date.parse("2026-12-01T00:00:00Z");
 
 const sub = (extra: Partial<SubscriptionRow> = {}): SubscriptionRow => ({
   id: "s1",
-  planSlug: "starter",
+  planSlug: "loopkit",
   interval: "month",
   status: "active",
   currentPeriodStart: "2026-11-01T00:00:00Z",
@@ -41,7 +41,7 @@ const sub = (extra: Partial<SubscriptionRow> = {}): SubscriptionRow => ({
 });
 
 const plans = [
-  { slug: "starter", label: "Starter", monthlyCents: 1490 },
+  { slug: "loopkit", label: "Loopkit", monthlyCents: 1490 },
   { slug: "qkit", label: "Pro", monthlyCents: 1990 },
 ] as unknown as Parameters<typeof SubscriptionLifecycle>[0]["plans"];
 
@@ -115,7 +115,7 @@ describe("SubscriptionLifecycle", () => {
       <SubscriptionLifecycle
         {...props}
         sub={sub({
-          scheduledPlanSlug: "starter",
+          scheduledPlanSlug: "loopkit",
           pauses: [
             {
               id: "p1",
@@ -133,7 +133,7 @@ describe("SubscriptionLifecycle", () => {
         })}
       />,
     );
-    expect(screen.getByText(/Changes to Starter on/)).toBeInTheDocument();
+    expect(screen.getByText(/Changes to Loopkit on/)).toBeInTheDocument();
     expect(
       screen.getByText(/Pause 2026-11-12 to 2026-11-20/),
     ).toBeInTheDocument();

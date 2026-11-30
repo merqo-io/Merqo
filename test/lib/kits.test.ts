@@ -64,9 +64,9 @@ describe("kit family config", () => {
     ]);
   });
 
-  it("states one pricing line with the 30 days' notice condition", () => {
+  it("states one pricing line with the charging date", () => {
     expect(PRICING_LINE).toBe(
-      "Free during the pilot. If we start charging, you'll get at least 30 days' notice first.",
+      "Charging starts 1 January 2027. Free stays free.",
     );
     for (const k of KITS) {
       expect(k.features.join(" ")).not.toMatch(/free|pro tier/i);

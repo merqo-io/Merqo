@@ -13,13 +13,25 @@ RLS default-deny; team-membership via `merqo.is_merqo_team()`. `products` +
 `vendor_links` are read/written via the **service-role client** (server-only) so
 the `metrics_secret` never reaches a browser.
 
+**2027 pricing (0050):** charging starts 2027-01-01. `plans` carries Free S$0,
+Pro (slug `qkit`) 1990 a month (annual is 10 x monthly, derived in code) and the
+flat Event Pass. `plans.founder_monthly_cents` (qkit only, 1490; annual 14900 via
+x10) is the Founders price; the offer is capped at 20 vendors and closes 60 days
+after `billing_config.billing_opens_at` (set it to 2027-01-01 on `/admin/billing`,
+close 2027-03-02). The Event Pass row is flat: `min_cents = cap_cents = 1400`,
+`per_cup_cents = 0`, `duration_days = 3`, enforced by `plans_event_pass_flat`.
+`starter` is retired: its subscriptions, scheduled plans and orders moved to
+`qkit` (a duplicate active or pending row is cancelled instead), the plan row is
+deleted and the `kind` CHECK no longer allows it. Merqo never emits a `starter`
+entitlement tier.
+
 **Event pass settle (0043):** `event_passes` gained nullable `settled_cups`,
 `settled_cents`, `settled_at` and `settled_by` (FK to `auth.users`, indexed) and a
 `settled` status. A CHECK keeps the four settle fields all set when status is
 `settled` and all null otherwise. Merqo charges nobody: after a pass ends the team
 collects the top-up offline, then "Mark settled" re-reads the pass window's cups
 from qkit (`GET /api/merqo/event-pass-usage`, bearer `metrics_secret`) and stores
-cups and the top-up (`eventPassChargeCents` minus `prepaid_cents`, floored at 0).
+cups and the top-up (`eventPassTopUpCents`: the flat pass price minus `prepaid_cents`, floored at 0).
 RLS and grants are unchanged.
 
 **Free trial (0046):** `trials` holds one row per vendor (`vendor_id` unique, nullable, `on delete set null`

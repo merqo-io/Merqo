@@ -6,6 +6,8 @@ Profile regressions verify independent simultaneous saves, rejected-save feedbac
 
 `admin-overview-health.test.tsx` renders the overview and products pages with only the registry, grants, support and metrics dependencies mocked, and stubs the products page's tenant-health section.
 
+`dashboard-app-page.test.tsx` stubs the dashboard's plan-orders section so the page test needs no plan-order data.
+
 `slug-boundary.test.ts` proves malformed kit slugs never reach the vendor context.
 
 `waitlist-action.test.ts` covers the public `/waitlist` Server Action: slug validation against the in-build kits and the email schema.
@@ -27,3 +29,7 @@ Both login test files mock `useSearchParams` because the login page reads `?erro
 Money shows through `formatMoney` and relative times through `Timestamp`, both from `@merqo/ui`; there are no local copies of either.
 
 The kit-journey, hero and faq/waitlist page tests cover printkit and the outcome-first kit labels.
+
+`plan-orders-pages.test.tsx` covers the admin plan-orders page and the dashboard `PlanOrdersSection` (flag off, empty, listed and failed reads).
+
+The login tests expect the Google-specific and sign-up fallback errors from the shared `LoginForm`; the reset-password dom tests expect its field-level validation and the "Updating…" pending label; `product-tile.test.tsx` checks the unreachable tile keeps its name as an h3 with the status outside the heading.

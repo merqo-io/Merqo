@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import Link from "next/link";
-import { BackButton, EmptyState } from "@merqo/ui";
+import { BackButton, EmptyState, PageHeader, sgDayKey } from "@merqo/ui";
 import { notFound } from "next/navigation";
 import { requireMerqoTeam } from "@/lib/team";
 import { getVendorGrant, listProducts, recordAudit } from "@/lib/admin";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@merqo/ui/primitives";
 import { GrantForm } from "../grant-form";
 import { RevokeButton } from "../revoke-button";
 import { listLiveProducts } from "@/lib/products";
@@ -19,7 +19,6 @@ import {
   loadVendorEventPasses,
   loadVendorSubscriptions,
 } from "@/lib/entitlements/store";
-import { sgDay } from "@/lib/sg-date";
 import { getPendingRequest } from "@/lib/subscription-requests";
 import { VendorActivityCard } from "./vendor-activity-card";
 import { getEventPassUsage } from "@/lib/event-pass-usage-client";
@@ -91,9 +90,7 @@ async function loadBilling(vendorId: string, requestId: string | undefined) {
     founderCount,
     founderNumber,
     plans: catalog.filter(
-      (p) =>
-        p.active &&
-        (p.kind === "kit" || p.kind === "starter" || p.kind === "bundle"),
+      (p) => p.active && (p.kind === "kit" || p.kind === "bundle"),
     ),
     eventTerms: pass?.eventPass ?? null,
     request: request
@@ -148,22 +145,19 @@ export default async function VendorDetailPage({
 
   return (
     <main className="mx-auto max-w-7xl space-y-8 px-5 py-8">
-      <div>
-        <BackButton
-          href="/admin/vendors"
-          label="All vendors"
-          LinkComponent={Link}
-        />
-        <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          Admin
-        </p>
-        <h1 className="break-all font-display text-3xl font-semibold leading-none sm:text-4xl">
-          {grant.email}
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Kits, subscriptions and activity for this vendor.
-        </p>
-      </div>
+      <PageHeader
+        back={
+          <BackButton
+            href="/admin/vendors"
+            label="All vendors"
+            LinkComponent={Link}
+          />
+        }
+        eyebrow="Admin"
+        title={<span className="break-all">{grant.email}</span>}
+      >
+        Kits, subscriptions and activity for this vendor.
+      </PageHeader>
 
       <section>
         <h2 className="font-display text-lg font-bold">Kits</h2>
@@ -200,7 +194,7 @@ export default async function VendorDetailPage({
         <SubscriptionSection
           email={grant.email}
           {...billing}
-          today={sgDay(now)}
+          today={sgDayKey(now)}
           nowMs={now}
         />
       ) : (
@@ -217,7 +211,7 @@ export default async function VendorDetailPage({
       {billing && (
         <section className="rounded-xl border bg-card p-5 shadow-sm">
           <h2 className="font-display text-lg font-bold">Payments</h2>
-          <PaymentForm fixedEmail={grant.email} today={sgDay(now)} />
+          <PaymentForm fixedEmail={grant.email} today={sgDayKey(now)} />
           <PaymentList
             payments={payments}
             email={grant.email}

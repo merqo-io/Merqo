@@ -103,10 +103,15 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
 - `billing/` — sub-route (`page.tsx`, `billing-form.tsx`, `actions.ts`, tests):
   `BillingPage` (`revalidate = 0`) shows the founder offer: state (open, or closed
   by date or by 20 founders), spots left, the close date (billing open date plus
-  60 days) and the founder price (S$199, admin only). `BillingOpenForm` sets or
+  60 days) and the founder price (from the plan catalog: S$149/yr or S$14.90/mo, admin only). `BillingOpenForm` sets or
   clears the billing open date through `setBillingOpensAtAction` (Zod-validated,
   a Singapore calendar day, service-role write to `merqo.billing_config`,
   audited as `set_billing_opens_at`). Later billing settings belong on this page.
+- `plan-orders/` — sub-route behind `PLAN_ORDERS_ENABLED` (404 when off; a link
+  appears on `billing/` only when on): lists recent PayNow plan orders with a
+  "Check payment" button (reconciles with paykit and grants once confirmed) and
+  Cancel for unpaid ones. Both actions are team-gated and audited
+  (`check_plan_order`, `cancel_plan_order`). See `plan-orders/README.md`.
 - `activity/` — sub-route (`page.tsx` + `page.test.tsx`): `AdminActivityPage`
   server-fetches the most recent 100 `merqo.admin_audit` rows via
   `listAdminAuditEntries()` (`@/lib/admin`) and maps each row to an
@@ -155,3 +160,9 @@ Server Actions here return the shared `ActionResult` from `@merqo/ui/kit-api`.
 The admin header passes the signed-in email as `accountLabel`; the stall-name label applies to the vendor dashboard only.
 
 Money shows through `formatMoney` and relative times through `Timestamp`, both from `@merqo/ui`; there are no local copies of either.
+
+Admin badges use the shared `Badge`; the red status treatment is the `soft-destructive` variant.
+
+The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. `loading.tsx` is built from `Skeleton`, `StatTileSkeleton` and `ListSkeleton`, with the pulsing blocks hidden from assistive tech under the one `role="status"` region. The "no product is reporting" notice on the overview and the unreachable product tile are the shared `EmptyState`.
+
+`product-tile.tsx`: an unreachable product keeps its name as an `h3` with the status badge beside it (outside the heading), and the compact `EmptyState` below says no live metrics.

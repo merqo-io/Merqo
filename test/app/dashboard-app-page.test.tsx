@@ -15,6 +15,9 @@ vi.mock("@/lib/vendor", async () => {
     await vi.importActual<typeof import("@/lib/vendor")>("@/lib/vendor");
   return { ...actual, requireVendorSession: requireVendorSessionMock };
 });
+vi.mock("@/app/dashboard/(app)/plan-orders-section", () => ({
+  PlanOrdersSection: () => null,
+}));
 vi.mock("@/lib/vendor-sync", () => ({ syncVendorKits: syncVendorKitsMock }));
 vi.mock("@/lib/products", () => ({ listLiveProducts: listLiveProductsMock }));
 vi.mock("@/components/dashboard/activate-kits-button", () => ({

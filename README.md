@@ -16,6 +16,7 @@ This app is the public brand landing plus a role-gated operator console:
 - `/admin/products` — per-kit health from the metrics API
 - `/admin/feedback` — vendor NPS + comments per kit
 - `/admin/activity` — the admin-audit trail (every real mutating admin action)
+- `/admin/plan-orders` — PayNow plan orders paid through paykit, with Check payment, Retry grant and Cancel; the whole feature is off unless `PLAN_ORDERS_ENABLED=true` (env: `PLAN_ORDERS_ENABLED`, `PLAN_ORDERS_RETURN_ORIGIN`, `PAYKIT_URL`, `PAYKIT_KIT_SECRET`, `PAYKIT_OWNER_VENDOR_ID`)
 - `/about` — public "Why Merqo" page: the qkit origin story and a
   founder/business-name line matching `/legal/terms`'s phrasing
 - `/faq` — public FAQ page on the shared `FaqPage` from `@merqo/ui`
@@ -55,7 +56,7 @@ badge actually looks like — see
 (workspace root, cross-kit spec). The landing footer matches qkit's exactly
 (single-row wordmark/tagline/credit-line/sign-in link, no CTA band above it).
 
-`@merqo/ui` is pinned at v0.61.1 (`eaec999`). `Providers` mounts `AppLinkProvider` with `next/link` once in the root layout, so client exports navigate client-side without a `LinkComponent` prop (a Server Component cannot pass `next/link` to a client component). The landing nav uses its shared `LandingAccountNav`; every public page builds its user with `getLandingNavUser` (`src/lib/landing-nav-user.ts`), so a signed-in nav shows the same stall name as the dashboard. It passes Kits, About and FAQ as `LandingNav`'s `links` so they collapse into a burger below 640px. Login, reset-password, MFA, no-access and `/auth/confirm` use the shared `AuthShell`, the password hint is `PasswordRequirementsHint`, and the admin vendor search is `SearchField`. The root error, not-found and global-error pages and the form label and error classes come from the shared package. Button, input, label, select, switch and tooltip come from `@merqo/ui/primitives`; only the badge stays local, for its `gold` variant. The admin console passes `collapseBelow="xl"` to `DashboardNav` so its eight links collapse into the burger menu below 1280px instead of overflowing. Money and relative times come from `@merqo/ui` (`formatMoney` as `S$12.50`, relative times as `Timestamp`, which shows the exact time on tap), so the local `money`, `timeAgo` and `formatSgd` helpers are gone. Empty lists across the admin console (activity, feedback, products, requests, vendors, vendor detail and the overview) render the shared `EmptyState` from `@merqo/ui`. Server pages show relative times through `RelativeTime` (`src/components/relative-time.tsx`), never `Timestamp` from `@merqo/ui` directly, which throws when rendered on the server.
+`@merqo/ui` is pinned at v0.64.0 (`1de01b1`). `Providers` mounts `AppLinkProvider` with `next/link` once in the root layout, so client exports navigate client-side without a `LinkComponent` prop (a Server Component cannot pass `next/link` to a client component). The landing nav uses its shared `LandingAccountNav`; every public page builds its user with `getLandingNavUser` (`src/lib/landing-nav-user.ts`), so a signed-in nav shows the same stall name as the dashboard. It passes Kits, About and FAQ as `LandingNav`'s `links` so they collapse into a burger below 640px. Login, reset-password, MFA, no-access and `/auth/confirm` use the shared `AuthShell`, the password hint is `PasswordRequirementsHint`, and the admin vendor search is `SearchField`. The root error, not-found and global-error pages and the form label and error classes come from the shared package. Button, input, label, select, switch and tooltip come from `@merqo/ui/primitives`; only the badge stays local, for its `gold` variant. The admin console passes `collapseBelow="xl"` to `DashboardNav` so its eight links collapse into the burger menu below 1280px instead of overflowing. Money and relative times come from `@merqo/ui` (`formatMoney` as `S$12.50`, relative times as `Timestamp`, which shows the exact time on tap), so the local `money`, `timeAgo` and `formatSgd` helpers are gone. Empty lists across the admin console (activity, feedback, products, requests, vendors, vendor detail and the overview) render the shared `EmptyState` from `@merqo/ui`, as do the overview's all-down notice and an unreachable product tile. Page title blocks (admin pages, dashboard, profile, waitlist, which-plan) are the shared `PageHeader`. The login form and the reset-password form are the shared `LoginForm` and `ResetPasswordForm` inside the local `AuthShell`. Route `loading.tsx` files use `Skeleton`, `StatTileSkeleton` and `ListSkeleton`. The kit switcher announces through `LiveRegion`, and the submit buttons that need only a pending state (add team member, mint event pass, waitlist) are `AsyncSubmitButton`; buttons that need a variant, size, extra disabled condition or click handler stay on `Button`, since `AsyncSubmitButton` takes none of those. Server pages show relative times through `RelativeTime` (`src/components/relative-time.tsx`), never `Timestamp` from `@merqo/ui` directly, which throws when rendered on the server.
 
 Merqo uses `@merqo/ui`, the shared component package for the kit family (see
 qkit/loopkit/paykit/stockkit for the same dependency). `/about`'s own story
@@ -131,6 +132,13 @@ pnpm check:legal-versions  # compare actual legal versions at each product's loc
 pnpm dlx knip@6.44.2 --no-progress  # unused files, exports and dependencies (config: knip.json); last run in docs/meta/2026-10-24-fresh-eyes-sweep.md
 ```
 
+## Demo videos
+
+`pnpm demo:record -- --scene one-account` then `pnpm demo:compose -- --scene
+one-account` produce a vertical 9:16 captioned clip from a local build.
+Prerequisites, environment variables, scenes and guardrails are in
+[scripts/demo/README.md](scripts/demo/README.md).
+
 ## Dependencies
 
 `pnpm-workspace.yaml`'s `overrides` block pins transitive deps (postcss,
@@ -170,7 +178,7 @@ src/lib/entitlements/     — derive what a vendor may use per kit from subscrip
 src/lib/schemas.ts          — Zod schemas for the profile page's forms
 src/lib/merqo-vendor-profile.ts — typed wrapper over the shared vendor_profile RPCs
 src/lib/supabase/           — browser / server (schema=merqo) / service-role clients
-supabase/migrations/        — SQL schema (merqo.* tables) + RLS + grants; 0037 adds pg_cron retention purges; 0046 adds the trials tables; 0047 adds subscription pauses and scheduled plan changes; 0048 adds the payments ledger and revenue cap settings
+supabase/migrations/        — SQL schema (merqo.* tables) + RLS + grants; 0037 adds pg_cron retention purges; 0046 adds the trials tables; 0047 adds subscription pauses and scheduled plan changes; 0048 adds the payments ledger and revenue cap settings; 0050 sets 2027 pricing (founder price column, flat Event Pass) and retires Starter
 supabase/seed/staging-registry.sql: one-time staging registry wiring (docs/STAGING.md)
 scripts/staging-migrate.sh: applies migrations to the staging project with psql
 scripts/check-legal-version-skew.mjs — asserts merqo + all 5 kit repos pin
@@ -282,7 +290,7 @@ The AI harness follows templateCentral 7.2.2: hook commands are anchored on the 
 
 Public and kit-facing entry points are rate limited by a Postgres-backed counter (src/lib/rate-limit.ts, a thin wrapper over `@merqo/ui/kit-api`); see src/lib/README.md for the limits.
 
-Shared pieces come from `@merqo/ui`, and `merqoNoLocalCopies()` in `eslint.config.mjs` fails lint when a local copy of one returns. Kept on purpose through its `allow` list: the Supabase client, server and middleware wrappers and `rate-limit.ts` (they bind merqo's env, schema and counter store), the `dashboard-nav` and `dashboard-tour` wrappers, the `use-async-action` adapter and `components/ui/badge` (gold and soft destructive variants).
+Shared pieces come from `@merqo/ui`, and `merqoNoLocalCopies()` in `eslint.config.mjs` fails lint when a local copy of one returns. Kept on purpose through its `allow` list: the Supabase client, server and middleware wrappers and `rate-limit.ts` (they bind merqo's env, schema and counter store), the `dashboard-nav` and `dashboard-tour` wrappers, the `use-async-action` adapter. Badge, money, SGT day keys and auth error copy come from the shared package.
 
 Kit bearer routes now cap free-form string lengths (see `src/lib/kit-route-limits.ts`); `legal-accept` truncates an oversized `user_agent` to 512 instead of rejecting it.
 
@@ -292,7 +300,7 @@ Sign-in and profile error copy is plain and action-specific; `src/lib/auth-error
 
 ## Touch targets and loading states
 
-`src/app/globals.css` raises buttons (except link-style) and inputs to a 44px minimum height, and icon buttons to 44px wide, under `@media (pointer: coarse)` only; desktop sizes are unchanged. Route `loading.tsx` skeletons are `role="status"` regions with an `sr-only` label and no pulse under reduced motion.
+`src/app/globals.css` raises buttons (except link-style) and inputs to a 44px minimum height, and icon buttons to 44px wide, under `@media (pointer: coarse)` only; desktop sizes are unchanged. Route `loading.tsx` skeletons are `role="status"` regions with an `sr-only` label and no pulse under reduced motion (the shared `Skeleton` stops pulsing itself).
 
 Admin pages use a shared header pattern and per-route titles (see `src/app/admin/README.md`).
 

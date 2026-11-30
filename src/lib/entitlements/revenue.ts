@@ -1,4 +1,6 @@
-import { sgDay } from "@/lib/sg-date";
+import { dollarsToCents as sharedDollarsToCents, sgDayKey } from "@merqo/ui";
+
+const STRICT_DOLLARS = /^\d+(?:\.\d{1,2})?$/;
 
 export const NEAR_CAP_PERCENT = 80;
 export const MAX_AMOUNT_CENTS = 2_147_483_647;
@@ -32,14 +34,14 @@ export function capSummary(
 
 /** Whole or two-decimal dollars as integer cents, or null when it is not money. */
 export function dollarsToCents(input: string): number | null {
-  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(input.trim());
-  if (!match) return null;
-  const cents =
-    Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
-  return Number.isSafeInteger(cents) ? cents : null;
+  // The shared parser also takes ".5" and thousands separators; payment forms
+  // only accept whole or two-decimal dollars.
+  const trimmed = input.trim();
+  if (!STRICT_DOLLARS.test(trimmed)) return null;
+  return sharedDollarsToCents(trimmed);
 }
 
 /** The stored window start, or 1 January of the current Singapore year. */
 export function windowStart(stored: string | null, nowMs: number): string {
-  return stored ?? `${sgDay(nowMs).slice(0, 4)}-01-01`;
+  return stored ?? `${sgDayKey(nowMs).slice(0, 4)}-01-01`;
 }

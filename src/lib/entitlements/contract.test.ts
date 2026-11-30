@@ -7,7 +7,7 @@ import {
 const base = {
   email: "v@x.com",
   kit: "qkit",
-  tier: "starter",
+  tier: "free",
   founder: false,
   stats_window: "24h",
   event_pass: null,
@@ -16,8 +16,8 @@ const base = {
 };
 
 describe("entitlementPayloadSchema", () => {
-  it("accepts qkit's three tiers and a pass window", () => {
-    for (const tier of ["free", "starter", "qkit"]) {
+  it("accepts qkit's two tiers and a pass window", () => {
+    for (const tier of ["free", "qkit"]) {
       expect(
         entitlementPayloadSchema.safeParse({ ...base, tier }).success,
       ).toBe(true);
@@ -34,6 +34,15 @@ describe("entitlementPayloadSchema", () => {
     ).toBe(true);
   });
 
+  it("refuses the retired starter tier on every kit", () => {
+    for (const kit of ["qkit", "loopkit"]) {
+      expect(
+        entitlementPayloadSchema.safeParse({ ...base, kit, tier: "starter" })
+          .success,
+      ).toBe(false);
+    }
+  });
+
   it("accepts free or paid on every other kit and refuses qkit-only tiers there", () => {
     for (const tier of ["free", "paid"]) {
       expect(
@@ -41,7 +50,7 @@ describe("entitlementPayloadSchema", () => {
           .success,
       ).toBe(true);
     }
-    for (const tier of ["starter", "qkit"]) {
+    for (const tier of ["qkit"]) {
       expect(
         entitlementPayloadSchema.safeParse({ ...base, kit: "loopkit", tier })
           .success,
