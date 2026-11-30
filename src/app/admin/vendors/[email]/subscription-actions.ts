@@ -18,13 +18,12 @@ import {
   mintEventPass,
   settleEventPass,
 } from "@/lib/entitlements/store";
+import { FOUNDER_PLANS } from "@/lib/entitlements/founder";
 import { annualCents, eventPassTopUpCents } from "@/lib/pricing/calc";
 import { syncVendorEntitlements } from "@/lib/entitlements/push";
 import { closeRequest, getPendingRequest } from "@/lib/subscription-requests";
 
 const DAY_MS = 86_400_000;
-// Mirrors merqo.enforce_founder_cap: founders must hold a Pro plan.
-const FOUNDER_PLANS = ["qkit", "all_access"];
 
 const GENERIC_ERROR = "Could not save that. Try again.";
 

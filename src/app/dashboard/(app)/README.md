@@ -60,9 +60,9 @@ section; one or more kits gets the savings + per-kit overview.
   success/error feedback; `DowngradeButton` confirms through `@merqo/ui`'s
   `ConfirmDialog`, which shows a failed request inside the dialog. These controls intentionally retain their own inline feedback rather than the destructive admin confirmation contract.
 - `plan-orders-section.tsx` / `pay-by-paynow-button.tsx` — `PlanOrdersSection`
-  (server) lists the plans a vendor can pay for with their catalog amounts and
+  (server) lists the plans a vendor can pay for by catalog name ("Pro", "Event Pass") with "Pay monthly" and "Pay yearly" buttons (founder prices and a spots-left line while the vendor is founder-eligible) or the per-event amount, and
   the vendor's open orders and what their granted orders still give them
-  ("Event Pass active until <date>", monthly plan renewal; ended passes drop
+  ("Event Pass active until <date>", "Pro, yearly, renews <date>"; ended passes drop
   out and a running Event Pass shows "Running" instead of a buy button, dates in
   Singapore time, see `plan-orders-section.dom.test.tsx`); `PayByPayNowButton` calls `startPlanOrderAction` and
   goes to the pay page. Renders nothing unless `PLAN_ORDERS_ENABLED=true`.

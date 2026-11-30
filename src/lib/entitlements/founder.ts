@@ -1,3 +1,7 @@
+/** Plans a founder subscription may be on. Mirrors merqo.enforce_founder_cap,
+ *  which rejects founders on any other plan. */
+export const FOUNDER_PLANS: readonly string[] = ["qkit", "all_access"];
+
 export const FOUNDER_OFFER_DAYS = 60;
 
 const DAY_MS = 86_400_000;

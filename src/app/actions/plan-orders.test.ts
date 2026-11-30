@@ -41,8 +41,31 @@ describe("startPlanOrderAction", () => {
     expect(m.startPlanOrder).toHaveBeenCalledWith({
       vendorId: "vendor-1",
       planSlug: "tier-a",
+      interval: "month",
       returnUrl: "https://merqo.test/api/plan-orders/return",
     });
+  });
+
+  it("passes a yearly interval through", async () => {
+    await startPlanOrderAction("tier-a", "year");
+    expect(m.startPlanOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ interval: "year" }),
+    );
+  });
+
+  it("rejects an unknown interval", async () => {
+    expect((await startPlanOrderAction("tier-a", "week")).success).toBe(false);
+    expect(m.startPlanOrder).not.toHaveBeenCalled();
+  });
+
+  it("offers the service no way to set the amount or founder flag", async () => {
+    await startPlanOrderAction("tier-a", "year");
+    expect(Object.keys(m.startPlanOrder.mock.calls[0][0]).sort()).toEqual([
+      "interval",
+      "planSlug",
+      "returnUrl",
+      "vendorId",
+    ]);
   });
 
   it("returns a generic error when the order fails", async () => {

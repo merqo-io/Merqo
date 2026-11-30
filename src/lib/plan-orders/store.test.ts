@@ -97,7 +97,13 @@ describe("insertOrder", () => {
     });
     m.createServiceClient.mockResolvedValue(client);
     expect(
-      await insertOrder({ vendorId: "v1", planSlug: "tier-a", amountCents: 1 }),
+      await insertOrder({
+        vendorId: "v1",
+        planSlug: "tier-a",
+        amountCents: 1,
+        interval: "month",
+        founder: false,
+      }),
     ).toBeNull();
   });
 });
@@ -232,12 +238,19 @@ describe("store reads and writes", () => {
     ["getOrder", () => getOrder("o1"), "plan order read: boom"],
     [
       "findPendingOrder",
-      () => findPendingOrder("v1", "tier-a"),
+      () => findPendingOrder("v1", "tier-a", "month"),
       "plan order read: boom",
     ],
     [
       "insertOrder",
-      () => insertOrder({ vendorId: "v1", planSlug: "p", amountCents: 1 }),
+      () =>
+        insertOrder({
+          vendorId: "v1",
+          planSlug: "p",
+          amountCents: 1,
+          interval: "month",
+          founder: false,
+        }),
       "plan order insert: boom",
     ],
     [
@@ -290,10 +303,17 @@ describe("store reads and writes", () => {
     const one = builder({ data: ROW, error: null });
     m.createServiceClient.mockResolvedValue(one.client);
     expect((await getOrder("o1"))?.planSlug).toBe("tier-a");
-    expect((await findPendingOrder("v1", "tier-a"))?.id).toBe("o1");
+    expect((await findPendingOrder("v1", "tier-a", "month"))?.id).toBe("o1");
     expect(
-      (await insertOrder({ vendorId: "v1", planSlug: "p", amountCents: 1 }))
-        ?.id,
+      (
+        await insertOrder({
+          vendorId: "v1",
+          planSlug: "p",
+          amountCents: 1,
+          interval: "month",
+          founder: false,
+        })
+      )?.id,
     ).toBe("o1");
   });
 
@@ -301,7 +321,7 @@ describe("store reads and writes", () => {
     const { client } = builder({ data: null, error: null });
     m.createServiceClient.mockResolvedValue(client);
     expect(await getOrder("o1")).toBeNull();
-    expect(await findPendingOrder("v1", "tier-a")).toBeNull();
+    expect(await findPendingOrder("v1", "tier-a", "month")).toBeNull();
   });
 
   it("writes checkout, problem and grant marks, and reports transitions", async () => {

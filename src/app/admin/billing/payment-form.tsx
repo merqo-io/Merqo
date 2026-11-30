@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { useAsyncAction } from "@/hooks/use-async-action";
-import { Button, Input, Label } from "@merqo/ui/primitives";
+import { AsyncSubmitButton } from "@merqo/ui";
+import { Input, Label } from "@merqo/ui/primitives";
 import { recordPaymentAction } from "./payment-actions";
 
 const METHODS = [
@@ -117,9 +118,9 @@ export function PaymentForm({
         />
       </div>
       <div className="sm:col-span-3">
-        <Button type="submit" disabled={pending}>
+        <AsyncSubmitButton pending={pending} pendingChildren="Recording…">
           Record payment
-        </Button>
+        </AsyncSubmitButton>
       </div>
     </form>
   );

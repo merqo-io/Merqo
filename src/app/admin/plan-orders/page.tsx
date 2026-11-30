@@ -44,7 +44,13 @@ export default async function PlanOrdersPage() {
               <div className="min-w-0">
                 <p className="font-medium">
                   {emails.get(o.vendorId) ?? o.vendorId} · {o.planSlug} ·{" "}
+                  {o.interval === "year" ? "yearly" : "monthly"} ·{" "}
                   {formatMoney(o.amountCents)}
+                  {o.founder ? (
+                    <span className="ml-2 rounded-full border px-2 py-0.5 text-xs font-normal">
+                      Founder
+                    </span>
+                  ) : null}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {o.status.replace("_", " ")} · created{" "}
@@ -59,7 +65,7 @@ export default async function PlanOrdersPage() {
                 ) : null}
                 {o.problem ? (
                   <p className="text-xs text-destructive">
-                    Not granted: {o.problem}
+                    Needs attention: {o.problem}
                   </p>
                 ) : null}
               </div>

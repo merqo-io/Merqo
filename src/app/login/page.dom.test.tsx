@@ -9,10 +9,14 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(search.value),
 }));
 const resetPasswordForEmail = vi.hoisted(() => vi.fn());
+const signUp = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/supabase/client", () => ({
-  createClient: () => ({ auth: { resetPasswordForEmail } }),
+  createClient: () => ({ auth: { resetPasswordForEmail, signUp } }),
 }));
-vi.mock("@/app/actions/auth", () => ({ signInWithPasswordAction: vi.fn() }));
+vi.mock("@/app/actions/auth", () => ({
+  signInWithPasswordAction: vi.fn(),
+}));
+import { signInWithPasswordAction } from "@/app/actions/auth";
 import { LoginClient } from "./login-client";
 
 const LoginPage = () => <LoginClient signupEnabled />;
@@ -98,4 +102,79 @@ it("keeps the placeholders the e2e sign-in depends on", () => {
   expect(screen.getByPlaceholderText("you@business.sg")).toBeInTheDocument();
   expect(screen.getByPlaceholderText("••••••••")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+});
+
+it("treats a duplicate signup like a fresh one by code alone", async () => {
+  signUp.mockResolvedValue({
+    data: { session: null },
+    error: { code: "user_already_exists" },
+  });
+  const user = userEvent.setup();
+  render(<LoginPage />);
+  await tap(user, screen.getByRole("button", { name: "Create an account" }));
+  await user.type(screen.getByLabelText("Email"), "a@business.sg");
+  await user.type(screen.getByPlaceholderText("••••••••"), "secure-password");
+  await tap(user, screen.getByRole("button", { name: "Create account" }));
+  expect(await screen.findByText(/a@business\.sg/)).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+async function submitSignIn(user: ReturnType<typeof userEvent.setup>) {
+  render(<LoginPage />);
+  await user.type(screen.getByLabelText("Email"), "a@business.sg");
+  await user.type(screen.getByPlaceholderText("••••••••"), "wrong-password");
+  await tap(user, screen.getByRole("button", { name: "Sign in" }));
+}
+
+it("shows the wrong-password copy without the provider text", async () => {
+  vi.mocked(signInWithPasswordAction).mockResolvedValue({
+    error: "Invalid login credentials",
+  });
+  await submitSignIn(userEvent.setup());
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Email or password is wrong. Try again or reset your password.",
+  );
+});
+
+it("shows the rate-limit copy for a 429 from the provider", async () => {
+  signUp.mockResolvedValue({
+    data: { session: null },
+    error: { status: 429, code: "over_request_rate_limit", message: "rate" },
+  });
+  const user = userEvent.setup();
+  render(<LoginPage />);
+  await tap(user, screen.getByRole("button", { name: "Create an account" }));
+  await user.type(screen.getByLabelText("Email"), "a@business.sg");
+  await user.type(screen.getByPlaceholderText("••••••••"), "secure-password");
+  await tap(user, screen.getByRole("button", { name: "Create account" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Too many attempts. Wait a minute and try again.",
+  );
+});
+
+it("shows the network copy when sign-in cannot reach the server", async () => {
+  vi.mocked(signInWithPasswordAction).mockResolvedValue({
+    error: "Failed to fetch",
+  });
+  await submitSignIn(userEvent.setup());
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Check your connection and try again.",
+  );
+});
+
+it("logs only the code for an unmapped error and shows the fallback", async () => {
+  const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.mocked(signInWithPasswordAction).mockResolvedValue({
+    error: "secret@business.sg exploded",
+  });
+  await submitSignIn(userEvent.setup());
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not sign in. Try again.",
+  );
+  expect(screen.queryByText(/exploded/)).toBeNull();
+  expect(spy).toHaveBeenCalledWith("auth error (unmapped)", {
+    code: "unknown",
+  });
+  expect(JSON.stringify(spy.mock.calls)).not.toContain("secret@");
+  spy.mockRestore();
 });

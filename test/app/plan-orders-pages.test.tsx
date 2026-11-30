@@ -23,6 +23,7 @@ vi.mock("@/lib/plan-orders/store", () => ({
 vi.mock("@/lib/plan-orders/service", () => ({
   isStuckGrant: m.isStuck,
   orderAmountCents: (p: { cents: number | null }) => p.cents,
+  founderEligible: async () => false,
 }));
 vi.mock("@/app/admin/plan-orders/order-buttons", () => ({
   OrderButtons: (p: { id: string; stuck: boolean }) => (
@@ -44,6 +45,8 @@ function order(over: Record<string, unknown> = {}) {
     vendorId: "v1",
     planSlug: "tier_a",
     amountCents: 1500,
+    interval: "month",
+    founder: false,
     status: "pending",
     createdAt: "2026-11-01T00:00:00Z",
     grantRef: null,
@@ -91,22 +94,22 @@ it("lists orders with the vendor, actor, problem and stuck notice", async () => 
   expect(html).toContain("grant sub-1");
   expect(html).toContain("granted by cron");
   expect(html).toContain("Paid, but the grant did not finish.");
-  expect(html).toContain("Not granted: Amount differs");
+  expect(html).toContain("Needs attention: Amount differs");
   expect(html).toContain("buttons o1 stuck=true");
 });
 
 it("renders nothing on the dashboard while the flag is off", async () => {
   vi.stubEnv("PLAN_ORDERS_ENABLED", "false");
-  expect(await PlanOrdersSection()).toBeNull();
+  expect(await PlanOrdersSection({ vendorId: "v1" })).toBeNull();
 });
 
 it("renders nothing when the read fails or no plan can be ordered", async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   m.listOwn.mockRejectedValue(new Error("down"));
-  expect(await PlanOrdersSection()).toBeNull();
+  expect(await PlanOrdersSection({ vendorId: "v1" })).toBeNull();
   m.listOwn.mockResolvedValue([]);
   m.catalog.mockResolvedValue([{ slug: "free", cents: null }]);
-  expect(await PlanOrdersSection()).toBeNull();
+  expect(await PlanOrdersSection({ vendorId: "v1" })).toBeNull();
 });
 
 it("lists payable plans and the status of open orders only", async () => {
@@ -114,8 +117,21 @@ it("lists payable plans and the status of open orders only", async () => {
     order({ status: "paid_claimed" }),
     order({ id: "o2", status: "granted" }),
   ]);
-  const html = renderToStaticMarkup(await PlanOrdersSection());
+  const html = renderToStaticMarkup(
+    await PlanOrdersSection({ vendorId: "v1" }),
+  );
   expect(html).toContain("pay tier_a");
   expect(html).toContain("Payment reported, waiting for confirmation");
   expect(html).not.toContain("Active");
+});
+
+it("shows the interval and a Founder badge per order", async () => {
+  m.listRecent.mockResolvedValue([
+    order({ interval: "year", founder: true, amountCents: 14900 }),
+    order({ id: "o2" }),
+  ]);
+  const html = renderToStaticMarkup(await PlanOrdersPage());
+  expect(html).toContain("yearly");
+  expect(html).toContain("monthly");
+  expect(html.match(/Founder/g)).toHaveLength(1);
 });

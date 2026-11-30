@@ -23,7 +23,7 @@
       "path": ".claude/hooks/verify.sh"
     },
     ".claude/hooks/block-no-verify.sh": {
-      "origin_hash": "14277d16d1268aa7aacbb834a217e2bb59864fb937eec7edf13aac3208f43269",
+      "origin_hash": "d21c256c24b3f79125b49c821713dd3f3d2cf9e0d4f8fa57e8d61bbb87e909ef",
       "path": ".claude/hooks/block-no-verify.sh"
     },
     ".claude/hooks/protect-files.sh": {

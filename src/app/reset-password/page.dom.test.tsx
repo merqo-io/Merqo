@@ -51,12 +51,31 @@ it("recovers controls after an auth transport rejection", async () => {
 });
 it("shows friendly copy for other returned errors without redirecting", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
-  mocks.updateUser.mockResolvedValue({ error: { message: "Session expired" } });
+  mocks.updateUser.mockResolvedValue({
+    error: { message: "Session for x@y.sg expired", code: "session_expired" },
+  });
   submit();
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Could not update your password. Try again.",
   );
+  expect(screen.queryByText(/x@y\.sg/)).toBeNull();
+  expect(console.error).toHaveBeenCalledWith("auth error (unmapped)", {
+    code: "session_expired",
+  });
+  expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(
+    "x@y.sg",
+  );
   expect(mocks.push).not.toHaveBeenCalled();
+});
+
+it("shows the rate-limit copy for a 429", async () => {
+  mocks.updateUser.mockResolvedValue({
+    error: { status: 429, code: "over_request_rate_limit", message: "rate" },
+  });
+  submit();
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Too many attempts. Wait a minute and try again.",
+  );
 });
 it("shows a specific message for a weak password", async () => {
   mocks.updateUser.mockResolvedValue({
@@ -71,6 +90,15 @@ it("shows a specific message for a weak password", async () => {
     "Password is too short. Use at least 8 characters.",
   );
   expect(mocks.push).not.toHaveBeenCalled();
+});
+it("keeps the neutral copy when the provider reports an existing account", async () => {
+  mocks.updateUser.mockResolvedValue({
+    error: { message: "User already registered", code: "email_exists" },
+  });
+  submit();
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Check your email to continue.",
+  );
 });
 it("shows the password requirements when the hint is tapped", async () => {
   const user = userEvent.setup();

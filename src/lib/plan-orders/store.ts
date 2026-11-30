@@ -15,6 +15,8 @@ export interface PlanOrder {
   vendorId: string;
   planSlug: string;
   amountCents: number;
+  interval: "month" | "year";
+  founder: boolean;
   status: PlanOrderStatus;
   paykitTransactionId: string | null;
   payUrl: string | null;
@@ -38,13 +40,15 @@ export interface GrantActor {
 const LATE_PAYMENT_DAYS = 30;
 
 const COLUMNS =
-  "id, vendor_id, plan_slug, amount_cents, status, paykit_transaction_id, pay_url, grant_ref, created_at, confirmed_at, granted_at, granted_by, granted_by_admin_id, problem";
+  "id, vendor_id, plan_slug, amount_cents, interval, founder, status, paykit_transaction_id, pay_url, grant_ref, created_at, confirmed_at, granted_at, granted_by, granted_by_admin_id, problem";
 
 interface Row {
   id: string;
   vendor_id: string;
   plan_slug: string;
   amount_cents: number;
+  interval: "month" | "year";
+  founder: boolean;
   status: PlanOrderStatus;
   paykit_transaction_id: string | null;
   pay_url: string | null;
@@ -63,6 +67,8 @@ function toOrder(r: Row): PlanOrder {
     vendorId: r.vendor_id,
     planSlug: r.plan_slug,
     amountCents: r.amount_cents,
+    interval: r.interval,
+    founder: r.founder,
     status: r.status,
     paykitTransactionId: r.paykit_transaction_id,
     payUrl: r.pay_url,
@@ -136,6 +142,7 @@ export async function getOrder(id: string): Promise<PlanOrder | null> {
 export async function findPendingOrder(
   vendorId: string,
   planSlug: string,
+  interval: "month" | "year",
 ): Promise<PlanOrder | null> {
   const supabase = await createServiceClient();
   const { data, error } = await supabase
@@ -143,6 +150,7 @@ export async function findPendingOrder(
     .select(COLUMNS)
     .eq("vendor_id", vendorId)
     .eq("plan_slug", planSlug)
+    .eq("interval", interval)
     .eq("status", "pending")
     .maybeSingle();
   if (error) throw new Error(`plan order read: ${error.message}`);
@@ -155,6 +163,8 @@ export async function insertOrder(input: {
   vendorId: string;
   planSlug: string;
   amountCents: number;
+  interval: "month" | "year";
+  founder: boolean;
 }): Promise<PlanOrder | null> {
   const supabase = await createServiceClient();
   const { data, error } = await supabase
@@ -163,6 +173,8 @@ export async function insertOrder(input: {
       vendor_id: input.vendorId,
       plan_slug: input.planSlug,
       amount_cents: input.amountCents,
+      interval: input.interval,
+      founder: input.founder,
     })
     .select(COLUMNS)
     .single();
