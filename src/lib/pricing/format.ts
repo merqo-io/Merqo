@@ -1,6 +1,5 @@
 const PLAN_LABELS: Record<string, string> = {
   free: "Free",
-  starter: "Starter",
   qkit: "Pro",
   loopkit: "Loopkit",
   stockkit: "Stockkit",

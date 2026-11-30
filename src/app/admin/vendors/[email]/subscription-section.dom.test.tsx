@@ -15,10 +15,10 @@ import type { SubscriptionRow } from "@/lib/entitlements/store";
 import { SubscriptionSection } from "./subscription-section";
 
 const terms = {
-  perCupCents: 15,
+  perCupCents: 0,
   minCents: 1400,
-  capCents: 2800,
-  durationDays: 2,
+  capCents: 1400,
+  durationDays: 3,
 };
 const NOW = Date.parse("2026-12-10T00:00:00Z");
 
@@ -66,7 +66,7 @@ describe("event pass settle view", () => {
     renderWith([pass()], { "pass-1": { ok: true, cups: 150 } });
     expect(
       screen.getByText(
-        "150 cups, total S$22.50, S$14.00 prepaid, top-up due S$8.50",
+        "150 cups, total S$14.00, S$14.00 prepaid, top-up due S$0.00",
       ),
     ).toBeInTheDocument();
     expect(
@@ -74,10 +74,10 @@ describe("event pass settle view", () => {
     ).toBeEnabled();
   });
 
-  it("caps the total at the pass cap", () => {
+  it("keeps the flat price however many cups were sold", () => {
     renderWith([pass()], { "pass-1": { ok: true, cups: 5000 } });
     expect(
-      screen.getByText(/total S\$28.00, S\$14.00 prepaid, top-up due S\$14.00/),
+      screen.getByText(/total S\$14.00, S\$14.00 prepaid, top-up due S\$0.00/),
     ).toBeInTheDocument();
   });
 
@@ -115,7 +115,7 @@ describe("event pass settle view", () => {
     );
     expect(screen.getByText("Settled")).toBeInTheDocument();
     expect(
-      screen.getByText(/120 cups, top-up S\$4.00 \(S\$14.00 prepaid\)/),
+      screen.getByText(/top-up S\$4.00 \(S\$14.00 prepaid\)/),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /settled/ }),

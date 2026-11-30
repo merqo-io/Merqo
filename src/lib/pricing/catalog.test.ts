@@ -13,9 +13,10 @@ import { loadPlanCatalog, parsePlanRows } from "./catalog";
 const QKIT = {
   slug: "qkit",
   kind: "kit",
-  monthly_cents: 1600,
-  included_kits: ["qkit", "printkit"],
+  monthly_cents: 1990,
+  included_kits: ["qkit", "printkit", "paykit"],
   active: true,
+  founder_monthly_cents: 1490,
   per_cup_cents: null,
   min_cents: null,
   cap_cents: null,
@@ -26,10 +27,11 @@ const EVENT = {
   slug: "event_pass",
   kind: "event_pass",
   monthly_cents: 0,
-  per_cup_cents: 15,
+  per_cup_cents: 0,
   min_cents: 1400,
-  cap_cents: 2800,
-  duration_days: 2,
+  cap_cents: 1400,
+  duration_days: 3,
+  founder_monthly_cents: null,
 };
 
 describe("parsePlanRows", () => {
@@ -38,9 +40,10 @@ describe("parsePlanRows", () => {
       {
         slug: "qkit",
         kind: "kit",
-        monthlyCents: 1600,
-        includedKits: ["qkit", "printkit"],
+        monthlyCents: 1990,
+        includedKits: ["qkit", "printkit", "paykit"],
         active: true,
+        founderMonthlyCents: 1490,
         eventPass: null,
       },
     ]);
@@ -48,11 +51,18 @@ describe("parsePlanRows", () => {
 
   it("maps event pass terms", () => {
     expect(parsePlanRows([EVENT])[0].eventPass).toEqual({
-      perCupCents: 15,
+      perCupCents: 0,
       minCents: 1400,
-      capCents: 2800,
-      durationDays: 2,
+      capCents: 1400,
+      durationDays: 3,
     });
+  });
+
+  it("reads the founder price from the catalog row, null when absent", () => {
+    expect(parsePlanRows([QKIT])[0].founderMonthlyCents).toBe(1490);
+    const legacy: Record<string, unknown> = { ...QKIT };
+    delete legacy.founder_monthly_cents;
+    expect(parsePlanRows([legacy])[0].founderMonthlyCents).toBeNull();
   });
 
   it("rejects a malformed row", () => {

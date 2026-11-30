@@ -9,6 +9,10 @@ const mocks = vi.hoisted(() => ({
   getRevenueConfig: vi.fn(),
   revenueTotalSince: vi.fn(),
   listRecentPayments: vi.fn(),
+  loadPlanCatalog: vi.fn(),
+}));
+vi.mock("@/lib/pricing/catalog", () => ({
+  loadPlanCatalog: mocks.loadPlanCatalog,
 }));
 vi.mock("@/lib/team", () => ({ requireMerqoTeam: mocks.requireMerqoTeam }));
 vi.mock("@/lib/entitlements/billing-config", () => ({
@@ -47,6 +51,9 @@ beforeEach(() => {
   });
   mocks.revenueTotalSince.mockResolvedValue(0);
   mocks.listRecentPayments.mockResolvedValue([]);
+  mocks.loadPlanCatalog.mockResolvedValue([
+    { slug: "qkit", kind: "kit", founderMonthlyCents: 1490 },
+  ]);
 });
 
 describe("BillingPage revenue", () => {
@@ -90,9 +97,7 @@ describe("BillingPage", () => {
     expect(screen.getByText("Open")).toBeInTheDocument();
     expect(screen.getByText("15 of 20")).toBeInTheDocument();
     expect(screen.getByText("No open date set")).toBeInTheDocument();
-    expect(
-      screen.getByText("S$199.00 prepaid for 12 months"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("S$149.00/yr or S$14.90/mo")).toBeInTheDocument();
   });
 
   it("shows the derived close date", async () => {

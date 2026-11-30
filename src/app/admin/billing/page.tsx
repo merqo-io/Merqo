@@ -5,6 +5,8 @@ import {
   PageHeader,
   sgDayKey,
 } from "@merqo/ui";
+import { annualCents } from "@/lib/pricing/calc";
+import { loadPlanCatalog } from "@/lib/pricing/catalog";
 import { planOrdersEnabled } from "@/lib/plan-orders/flag";
 import { requireMerqoTeam } from "@/lib/team";
 import {
@@ -31,7 +33,6 @@ export const revalidate = 0;
 
 export const metadata = { title: "Billing" };
 
-const FOUNDER_PRICE_CENTS = 19900;
 const RECENT_PAYMENTS = 25;
 
 const CAP_STATUS_LABELS = {
@@ -53,12 +54,16 @@ export default async function BillingPage() {
   const now = Date.now();
   const revenueConfig = await getRevenueConfig();
   const from = windowStart(revenueConfig.windowStart, now);
-  const [opensAt, founders, total, payments] = await Promise.all([
+  const [opensAt, founders, total, payments, catalog] = await Promise.all([
     getBillingOpensAt(),
     countFounders(),
     revenueTotalSince(from),
     listRecentPayments(RECENT_PAYMENTS),
+    loadPlanCatalog(),
   ]);
+  const founderMonthly =
+    catalog.find((p) => p.kind === "kit" && p.slug === "qkit")
+      ?.founderMonthlyCents ?? null;
   const cap = capSummary(total, revenueConfig.capCents);
   const close = founderCloseDate(opensAt);
   const closedByDate = founderClosedByDate(opensAt, now);
@@ -116,7 +121,9 @@ export default async function BillingPage() {
           <div>
             <dt className="text-muted-foreground">Founder price</dt>
             <dd className="font-medium">
-              {formatMoney(FOUNDER_PRICE_CENTS)} prepaid for 12 months
+              {founderMonthly === null
+                ? "Not set in the catalog"
+                : `${formatMoney(annualCents(founderMonthly))}/yr or ${formatMoney(founderMonthly)}/mo`}
             </dd>
           </div>
         </dl>

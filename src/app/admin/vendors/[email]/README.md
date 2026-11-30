@@ -59,7 +59,7 @@ own admin console separately.
   subscription."), and a full founder cap shows "All 20 founder slots are taken." and a closed offer "The founder offer has closed." `subscription-actions.test.ts` covers them.
 - Event pass settle: for an active pass that has ended, `subscription-section.tsx`
   shows the cups read live from qkit (`getEventPassUsage`, loaded in `page.tsx`),
-  total charge, prepaid and top-up due, with a `SettleEventPassButton`. Usage
+  the flat price, prepaid and top-up due, with a `SettleEventPassButton`. Usage
   unavailable shows that and disables the button; a pass still running shows
   cups so far; a settled pass shows its recorded figures.
   `settleEventPassAction` re-reads cups server-side, stores the figures, marks

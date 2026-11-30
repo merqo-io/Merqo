@@ -34,7 +34,6 @@ const DAY_MS = 86_400_000;
 export const ORDER_TTL_DAYS = 7;
 /** A claim with no recorded grant this old is taken to be a dead run. */
 export const STALE_CLAIM_MS = 10 * 60_000;
-const QKIT = "qkit";
 
 /** True when a claim was taken long enough ago to be a dead run, so another
  *  run (or an admin retry) may take it over. */
@@ -52,16 +51,14 @@ export function orderAmountCents(plan: Plan): number | null {
   if (!plan.active) return null;
   let cents = 0;
   if (plan.kind === "event_pass") cents = plan.eventPass?.minCents ?? 0;
-  else if (["kit", "starter", "bundle"].includes(plan.kind)) {
+  else if (["kit", "bundle"].includes(plan.kind)) {
     cents = plan.monthlyCents;
   }
   return cents > 0 ? cents : null;
 }
 
-function planKits(plan: { kind: string; includedKits: string[] }): string[] {
-  return plan.kind === "starter"
-    ? [...new Set([QKIT, ...plan.includedKits])]
-    : plan.includedKits;
+function planKits(plan: { includedKits: string[] }): string[] {
+  return plan.includedKits;
 }
 
 /** True when the vendor already holds an active subscription that covers a

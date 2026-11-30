@@ -103,7 +103,7 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
 - `billing/` — sub-route (`page.tsx`, `billing-form.tsx`, `actions.ts`, tests):
   `BillingPage` (`revalidate = 0`) shows the founder offer: state (open, or closed
   by date or by 20 founders), spots left, the close date (billing open date plus
-  60 days) and the founder price (S$199, admin only). `BillingOpenForm` sets or
+  60 days) and the founder price (from the plan catalog: S$149/yr or S$14.90/mo, admin only). `BillingOpenForm` sets or
   clears the billing open date through `setBillingOpensAtAction` (Zod-validated,
   a Singapore calendar day, service-role write to `merqo.billing_config`,
   audited as `set_billing_opens_at`). Later billing settings belong on this page.

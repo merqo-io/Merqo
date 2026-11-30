@@ -82,9 +82,9 @@ function PassUsageLine({
   ) {
     return (
       <p className="basis-full text-xs text-muted-foreground">
-        Settled {pass.settledAt ? day(pass.settledAt) : ""}: {pass.settledCups}{" "}
-        cups, top-up {formatMoney(pass.settledCents)} (
-        {formatMoney(pass.prepaidCents)} prepaid)
+        Settled {pass.settledAt ? day(pass.settledAt) : ""}: top-up{" "}
+        {formatMoney(pass.settledCents)} ({formatMoney(pass.prepaidCents)}{" "}
+        prepaid)
       </p>
     );
   }
@@ -116,8 +116,8 @@ function PassUsageLine({
       </p>
     );
   }
-  const total = eventPassChargeCents(usage.cups, terms);
-  const topUp = eventPassTopUpCents(usage.cups, terms, pass.prepaidCents);
+  const total = eventPassChargeCents(terms);
+  const topUp = eventPassTopUpCents(terms, pass.prepaidCents);
   return (
     <div className="flex basis-full flex-wrap items-center justify-between gap-2">
       <p className="text-xs text-muted-foreground">

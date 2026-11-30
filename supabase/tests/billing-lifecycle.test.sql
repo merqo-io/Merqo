@@ -10,9 +10,9 @@ insert into merqo.merqo_team (user_id) values ('47000000-0000-0000-0000-00000000
 insert into merqo.subscriptions
   (id, vendor_id, plan_slug, interval, current_period_start, current_period_end, renewal_anchor, locked_price_cents, included_kits)
 values
-  ('47aaaaaa-0000-0000-0000-000000000001', '47000000-0000-0000-0000-000000000001', 'starter', 'month',
+  ('47aaaaaa-0000-0000-0000-000000000001', '47000000-0000-0000-0000-000000000001', 'loopkit', 'month',
    date '2030-01-01', date '2030-02-01', date '2030-01-01', 1490, '{qkit,paykit}'),
-  ('47aaaaaa-0000-0000-0000-000000000002', '47000000-0000-0000-0000-000000000002', 'starter', 'month',
+  ('47aaaaaa-0000-0000-0000-000000000002', '47000000-0000-0000-0000-000000000002', 'loopkit', 'month',
    date '2030-01-01', date '2030-02-01', date '2030-01-01', 1490, '{qkit,paykit}');
 
 select has_table('merqo', 'subscription_pauses', 'subscription_pauses exists');
@@ -75,7 +75,7 @@ update merqo.subscriptions set status = 'canceled' where id = '47aaaaaa-0000-000
 insert into merqo.subscriptions
   (id, vendor_id, plan_slug, interval, current_period_start, current_period_end, renewal_anchor, locked_price_cents, included_kits)
 values
-  ('47aaaaaa-0000-0000-0000-000000000004', '47000000-0000-0000-0000-000000000002', 'starter', 'month',
+  ('47aaaaaa-0000-0000-0000-000000000004', '47000000-0000-0000-0000-000000000002', 'loopkit', 'month',
    date '2030-01-01', date '2030-02-01', date '2030-01-01', 1490, '{qkit,paykit}');
 select throws_ok($$ select merqo.pause_subscription('47aaaaaa-0000-0000-0000-000000000004', current_date + 300, current_date + 320, 'swapped') $$,
   '23514', 'pause cap of 92 days in 365 reached', 'the cap follows the vendor across a plan change');
@@ -126,9 +126,9 @@ insert into merqo.vendor_links (email, product_slug, status) values
 insert into merqo.subscriptions
   (id, vendor_id, plan_slug, interval, current_period_start, current_period_end, renewal_anchor, locked_price_cents, included_kits, founder, founder_until)
 values
-  ('47aaaaaa-0000-0000-0000-000000000008', '47000000-0000-0000-0000-000000000004', 'starter', 'month',
+  ('47aaaaaa-0000-0000-0000-000000000008', '47000000-0000-0000-0000-000000000004', 'loopkit', 'month',
    now() - interval '33 days', now() - interval '3 days', date '2030-01-01', 1490, '{qkit,paykit}', false, null),
-  ('47aaaaaa-0000-0000-0000-000000000005', '47000000-0000-0000-0000-000000000005', 'starter', 'month',
+  ('47aaaaaa-0000-0000-0000-000000000005', '47000000-0000-0000-0000-000000000005', 'loopkit', 'month',
    now() - interval '60 days', now() - interval '30 days', date '2030-01-01', 1490, '{qkit,paykit}', false, null),
   ('47aaaaaa-0000-0000-0000-000000000006', '47000000-0000-0000-0000-000000000006', 'qkit', 'month',
    date '2030-01-01', date '2030-02-01', date '2030-01-01', 4900, '{qkit}', true, timestamptz '2031-01-01');
