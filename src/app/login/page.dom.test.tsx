@@ -13,7 +13,9 @@ vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({ auth: { resetPasswordForEmail } }),
 }));
 vi.mock("@/app/actions/auth", () => ({ signInWithPasswordAction: vi.fn() }));
-import LoginPage from "./page";
+import { LoginClient } from "./login-client";
+
+const LoginPage = () => <LoginClient signupEnabled />;
 
 beforeEach(() => {
   search.value = "";
@@ -74,6 +76,21 @@ it("confirms a reset link with an inline notice", async () => {
   await user.type(screen.getByLabelText("Email"), "a@business.sg");
   await tap(user, screen.getByRole("button", { name: "Forgot password?" }));
   expect(await screen.findByRole("status")).toHaveTextContent("a@business.sg");
+});
+
+it("offers no sign-up when signups are hidden, even with ?mode=signup", () => {
+  search.value = "mode=signup";
+  render(<LoginClient signupEnabled={false} />);
+  expect(
+    screen.queryByRole("button", { name: "Create an account" }),
+  ).toBeNull();
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Welcome back" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Forgot password?" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
 });
 
 it("keeps the placeholders the e2e sign-in depends on", () => {

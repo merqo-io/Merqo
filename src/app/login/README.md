@@ -8,7 +8,8 @@ Merqo kit.
 
 ## Contents
 
-- `page.tsx` — `LoginPage`: `AuthShell`-wrapped form with
+- `page.tsx` — server wrapper that reads `signupEnabled()` and renders `LoginClient`.
+- `login-client.tsx` — `LoginClient`: `AuthShell`-wrapped form with
   Google OAuth (`signInWithOAuth`, forced `hl=en`), email/password
   sign-in/sign-up via controlled fields and Supabase Auth,
   a "check your email" state for signup confirmation, and forgot-password
@@ -42,3 +43,5 @@ The page reads ?error=link after mount and shows the expired-link message; page.
 Duplicate signups are detected with `isAlreadyRegistered` (message or error code) from `lib/auth-error-copy.ts`, so the page never reveals an existing account.
 
 The form (Google button, email and password fields, sign-in/sign-up toggle, forgot-password link and the check-your-email panel) is the shared `LoginForm`; the page keeps only the `AuthShell`, the Supabase calls and the `authErrorCopy` mapping, so field styling and error markup now come from `@merqo/ui`.
+
+Sign-up is hidden when `VERCEL_ENV=preview` (staging and previews, where Supabase signups are off): `page.tsx` passes `signupEnabled` from `lib/signup-enabled.ts`, and `LoginClient` then omits the sign-up handler, so the "Create an account" toggle is gone and the form stays in sign-in mode. Production and unset (local dev) show it. The URL cannot switch modes.
