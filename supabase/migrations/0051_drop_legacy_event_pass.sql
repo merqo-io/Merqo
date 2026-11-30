@@ -20,6 +20,16 @@ begin
   end if;
 end $$;
 
+do $$
+begin
+  if exists (
+    select 1 from pg_constraint
+    where conrelid = 'merqo.plans'::regclass and conname = 'plans_min_cents_check'
+  ) then
+    alter table merqo.plans rename constraint plans_min_cents_check to plans_price_cents_check;
+  end if;
+end $$;
+
 alter table merqo.plans drop constraint if exists plans_event_pass_terms;
 alter table merqo.plans add constraint plans_event_pass_terms check (
   (kind = 'event_pass' and price_cents is not null and duration_days is not null)
