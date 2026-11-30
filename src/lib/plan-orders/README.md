@@ -36,7 +36,7 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   `cancelOrder` (asks paykit first and refuses a paid or claimed order),
   `isStuckGrant` (claim past the stale window),
   `orderAmountCents`. `startPlanOrder` refuses a subscription plan for a kit
-  the vendor already has an active plan for; event passes are always allowed.
+  the vendor already has an active plan for; event passes are always allowed and are charged the catalog `priceCents`.
 - Tests: `service.test.ts`, `store.test.ts` (including the error branch of every query).
 
 Every grant records its actor on the order row (`granted_by` of `cron`,
