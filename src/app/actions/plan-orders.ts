@@ -12,6 +12,8 @@ const GENERIC_ERROR = "Could not start the payment. Try again in a moment.";
 
 const slugSchema = z.string().trim().min(1).max(64);
 
+const intervalSchema = z.enum(["month", "year"]).default("month");
+
 const originSchema = z.string().url();
 
 /** The return page on the configured site origin; never derived from request
@@ -25,10 +27,13 @@ function returnUrl(): string | null {
 /** Start a PayNow order for the signed-in vendor and return the pay page. */
 export async function startPlanOrderAction(
   planSlug: string,
+  interval?: string,
 ): Promise<PlanOrderActionResult> {
   if (!planOrdersEnabled()) return { success: false, error: GENERIC_ERROR };
   const slug = slugSchema.safeParse(planSlug);
   if (!slug.success) return { success: false, error: GENERIC_ERROR };
+  const parsedInterval = intervalSchema.safeParse(interval);
+  if (!parsedInterval.success) return { success: false, error: GENERIC_ERROR };
   const returnTo = returnUrl();
   if (!returnTo) {
     console.error("PLAN_ORDERS_RETURN_ORIGIN is not set to a valid URL");
@@ -40,6 +45,7 @@ export async function startPlanOrderAction(
     const result = await startPlanOrder({
       vendorId: user.id,
       planSlug: slug.data,
+      interval: parsedInterval.data,
       returnUrl: returnTo,
     });
     return result.ok

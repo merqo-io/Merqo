@@ -28,7 +28,7 @@ it("sends the vendor to the pay page", async () => {
   await vi.waitFor(() =>
     expect(assign).toHaveBeenCalledWith("https://pay.test/x"),
   );
-  expect(start).toHaveBeenCalledWith("tier-a");
+  expect(start).toHaveBeenCalledWith("tier-a", undefined);
 });
 
 it("shows the error the action returns", async () => {
@@ -46,4 +46,15 @@ it("shows a fallback when the action throws", async () => {
       "Could not start the payment. Try again in a moment.",
     ),
   ).toBeTruthy();
+});
+
+it("sends the chosen interval and shows its label", async () => {
+  start.mockResolvedValue({ success: true, url: "https://pay.test/y" });
+  render(
+    <PayByPayNowButton planSlug="tier-a" interval="year" label="Pay yearly" />,
+  );
+  await userEvent
+    .setup()
+    .click(screen.getByRole("button", { name: "Pay yearly" }));
+  await vi.waitFor(() => expect(start).toHaveBeenCalledWith("tier-a", "year"));
 });

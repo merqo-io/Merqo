@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { loadPlanCatalog, type Plan } from "@/lib/pricing/catalog";
+import { annualCents } from "@/lib/pricing/calc";
+import { FOUNDER_PLANS } from "@/lib/entitlements/founder";
+import { loadFounderOffer } from "@/lib/entitlements/founder-offer";
 import {
+  FounderCapError,
+  FounderClosedError,
   grantSubscription,
   loadVendorSubscriptions,
   mintEventPass,
@@ -46,16 +51,44 @@ export function isStuckGrant(order: PlanOrder, now = new Date()): boolean {
   );
 }
 
+export type OrderInterval = "month" | "year";
+
 /** What the plan costs for one order, straight from the catalog; null when
- *  the plan cannot be bought this way. */
-export function orderAmountCents(plan: Plan): number | null {
+ *  the plan cannot be bought this way. Event passes are one-off, so interval
+ *  and founder do not apply to them. A founder price needs the plan to carry
+ *  one; without it the order is not offered at a founder price. */
+export function orderAmountCents(
+  plan: Plan,
+  interval: OrderInterval = "month",
+  founder = false,
+): number | null {
   if (!plan.active) return null;
   let cents = 0;
   if (plan.kind === "event_pass") cents = plan.eventPass?.priceCents ?? 0;
   else if (["kit", "bundle"].includes(plan.kind)) {
-    cents = plan.monthlyCents;
+    const monthly = founder ? plan.founderMonthlyCents : plan.monthlyCents;
+    if (!monthly) return null;
+    cents = interval === "year" ? annualCents(monthly) : monthly;
   }
   return cents > 0 ? cents : null;
+}
+
+/** True when an order for this plan may be priced and granted as a founder
+ *  one: the plan can carry the flag, the offer has a spot, and the vendor is
+ *  not already a founder. */
+export async function founderEligible(
+  vendorId: string,
+  plan: Plan,
+  now = Date.now(),
+): Promise<boolean> {
+  if (!FOUNDER_PLANS.includes(plan.slug) || !plan.founderMonthlyCents) {
+    return false;
+  }
+  const [offer, subs] = await Promise.all([
+    loadFounderOffer(now),
+    loadVendorSubscriptions(vendorId),
+  ]);
+  return offer.open && !subs.some((sub) => sub.founder);
 }
 
 function planKits(plan: { includedKits: string[] }): string[] {
@@ -90,11 +123,18 @@ export type StartResult =
 export async function startPlanOrder(input: {
   vendorId: string;
   planSlug: string;
+  interval?: OrderInterval;
   returnUrl: string;
 }): Promise<StartResult> {
   const catalog = await loadPlanCatalog();
   const plan = catalog.find((p) => p.slug === input.planSlug);
-  const amount = plan ? orderAmountCents(plan) : null;
+  const isPass = plan?.kind === "event_pass";
+  const interval: OrderInterval = isPass
+    ? "month"
+    : (input.interval ?? "month");
+  const founder =
+    plan && !isPass ? await founderEligible(input.vendorId, plan) : false;
+  const amount = plan ? orderAmountCents(plan, interval, founder) : null;
   if (!plan || amount === null) {
     return { ok: false, error: "That plan is not available to order." };
   }
@@ -108,14 +148,16 @@ export async function startPlanOrder(input: {
         "You already have an active plan for that kit. Contact us to change it.",
     };
   }
-  let order = await findPendingOrder(input.vendorId, plan.slug);
+  let order = await findPendingOrder(input.vendorId, plan.slug, interval);
   if (!order) {
     order =
       (await insertOrder({
         vendorId: input.vendorId,
         planSlug: plan.slug,
         amountCents: amount,
-      })) ?? (await findPendingOrder(input.vendorId, plan.slug));
+        interval,
+        founder,
+      })) ?? (await findPendingOrder(input.vendorId, plan.slug, interval));
   }
   if (!order) return { ok: false, error: "Could not start that order." };
 
@@ -172,15 +214,33 @@ async function grantOrder(order: PlanOrder): Promise<string | null> {
     return null;
   }
   const now = new Date();
-  return grantSubscription({
+  const base = {
     vendorId: order.vendorId,
     plan,
-    interval: "month",
+    interval: order.interval,
     priceCents: order.amountCents,
     periodStart: now,
     renewalAnchor: now,
-    founder: false,
-  });
+  };
+  try {
+    return await grantSubscription({ ...base, founder: order.founder });
+  } catch (err) {
+    if (
+      !order.founder ||
+      !(err instanceof FounderCapError || err instanceof FounderClosedError)
+    ) {
+      throw err;
+    }
+    // The offer filled or closed between order and confirm. The vendor paid
+    // the founder amount for this period, so they get the period without the
+    // locked-for-life flag rather than a failed or repriced grant; admin sees
+    // the note and decides what to do about the renewal price.
+    await setProblem(
+      order.id,
+      "founder offer ended before this order was granted; granted as non-founder at the amount paid",
+    );
+    return grantSubscription({ ...base, founder: false });
+  }
 }
 
 async function release(order: PlanOrder, claimedAt: string): Promise<void> {
