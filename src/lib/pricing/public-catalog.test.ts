@@ -8,6 +8,11 @@ vi.mock("@supabase/ssr", () => ({
   createServerClient: createServerClientMock,
 }));
 
+const { offerMock } = vi.hoisted(() => ({ offerMock: vi.fn() }));
+vi.mock("@/lib/entitlements/founder-offer", () => ({
+  loadFounderOffer: offerMock,
+}));
+
 import { loadPublicPlanCatalog } from "./public-catalog";
 
 function row(slug: string, kind: string, monthly: number, kits: string[]) {
@@ -54,6 +59,61 @@ beforeEach(() => {
   fromMock.mockReset();
   createServerClientMock.mockReset();
   createServerClientMock.mockReturnValue({ from: fromMock });
+  offerMock.mockReset();
+  offerMock.mockRejectedValue(new Error("not under test"));
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+describe("loadPublicPlanCatalog founders", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("exposes only the four public offer fields", async () => {
+    mockQuery({ data: ROWS, error: null });
+    offerMock.mockResolvedValue({
+      cap: 20,
+      spotsLeft: 7,
+      closesAt: new Date("2027-03-02T00:00:00Z"),
+      closedByDate: false,
+      open: true,
+      opensAt: "2027-01-01T00:00:00Z",
+    });
+    const out = await loadPublicPlanCatalog();
+    expect(out.founders).toEqual({
+      cap: 20,
+      spots_left: 7,
+      closes_at: "2027-03-02T00:00:00.000Z",
+      open: true,
+    });
+  });
+
+  it("reports a closed offer with a null date before an open date is set", async () => {
+    mockQuery({ data: ROWS, error: null });
+    offerMock.mockResolvedValue({
+      cap: 20,
+      spotsLeft: 0,
+      closesAt: null,
+      closedByDate: false,
+      open: false,
+      opensAt: null,
+    });
+    const out = await loadPublicPlanCatalog();
+    expect(out.founders).toEqual({
+      cap: 20,
+      spots_left: 0,
+      closes_at: null,
+      open: false,
+    });
+  });
+
+  it("omits founders but still returns plans when the lookup fails", async () => {
+    mockQuery({ data: ROWS, error: null });
+    offerMock.mockRejectedValue(new Error("db"));
+    const out = await loadPublicPlanCatalog();
+    expect(out).not.toHaveProperty("founders");
+    expect(out.plans.length).toBeGreaterThan(0);
+  });
 });
 
 describe("loadPublicPlanCatalog", () => {
