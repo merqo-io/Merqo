@@ -34,7 +34,7 @@ In sign-up mode a weak password shows the specific failed rule (from the server'
 
 Password sign-in runs through the signInWithPasswordAction server action so attempts are counted per IP (10 per 15 minutes, fail open).
 
-The page shows plain "Could not ... Try again." errors through the shared `authErrorMessage` from `@merqo/ui` instead of raw Supabase messages, with neutral copy for an existing account.
+The page shows plain "Could not ... Try again." errors through the shared `authErrorMessage` from `@merqo/ui` instead of raw Supabase messages, with neutral copy for an existing account. Both go through `mapAuthError` in `src/lib/auth-error-copy.ts`, which logs only the tag and error code for an unmapped error. `page.dom.test.tsx` covers wrong password, rate limit, network and the unmapped fallback.
 
 Buttons, inputs, labels, selects, switches and tooltips used here, and cn, are imported from `@merqo/ui/primitives`; there are no local copies.
 
