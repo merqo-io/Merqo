@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Repinned `@merqo/ui` to 0.65.1 (35444a3), which also takes in 0.65.0. Vendors see the signed-in landing header with Dashboard sitting 4px from About at sm and up, the same gap as FAQ to About. `fetchPlanCatalog` now reads only the flat Event Pass shape `{price_cents, days}`, which `/api/plans` already serves; no merqo code changed.
 - The Record payment button uses the shared `AsyncSubmitButton`. Login and reset-password map auth errors with the shared `authErrorMessage` and `authErrorKind`, and `isAlreadyRegistered` is removed. The other inline pending buttons stay local because `AsyncSubmitButton` has no `disabled`, `onClick`, size or variant props.
 - The plan-orders and admin plan-orders READMEs now describe the Confirm payment flow, including the `not_confirmable`, `already_confirmed`, `paykit_not_found` and `mismatch` outcomes and the `onConfirmed` callback.
 - The Event Pass is stored and served only as a flat `price_cents` and `days`: `/api/plans` `event_pass` is now exactly `{price_cents, days}`, and migration `0051` drops `plans.per_cup_cents` and `plans.cap_cents` and renames `plans.min_cents` to `price_cents`. Apply `0051` right after this deploy; loopkit and stockkit must be on merqo-ui 0.64 or later first.
