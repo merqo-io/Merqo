@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PaykitError, createCheckout, lookupCheckout } from "./client";
+import {
+  PaykitError,
+  confirmCheckout,
+  createCheckout,
+  lookupCheckout,
+} from "./client";
 
 const TX = "11111111-1111-4111-8111-111111111111";
 const fetchMock = vi.fn();
@@ -64,6 +69,36 @@ describe("createCheckout", () => {
     vi.stubEnv("PAYKIT_KIT_SECRET", "");
     await expect(lookupCheckout("o")).rejects.toThrow("not configured");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("confirmCheckout", () => {
+  it("posts to the confirm path with the kit bearer", async () => {
+    fetchMock.mockResolvedValue(
+      json({
+        transaction_id: TX,
+        status: "confirmed",
+        amount_cents: 1500,
+        order_ref: "o",
+        confirmed_at: "2026-11-29T01:00:00Z",
+      }),
+    );
+    const res = await confirmCheckout(TX);
+    expect(res?.status).toBe("confirmed");
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`https://paykit.test/api/v1/checkout/${TX}/confirm`);
+    expect(init.method).toBe("POST");
+    expect(init.headers.Authorization).toBe("Bearer kit-secret");
+  });
+
+  it("returns null on 404", async () => {
+    fetchMock.mockResolvedValue(json({ error: "Not found" }, 404));
+    expect(await confirmCheckout(TX)).toBeNull();
+  });
+
+  it("throws on other failures", async () => {
+    fetchMock.mockResolvedValue(json({}, 500));
+    await expect(confirmCheckout(TX)).rejects.toBeInstanceOf(PaykitError);
   });
 });
 

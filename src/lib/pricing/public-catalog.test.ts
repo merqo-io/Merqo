@@ -8,6 +8,11 @@ vi.mock("@supabase/ssr", () => ({
   createServerClient: createServerClientMock,
 }));
 
+const { offerMock } = vi.hoisted(() => ({ offerMock: vi.fn() }));
+vi.mock("@/lib/entitlements/founder-offer", () => ({
+  loadFounderOffer: offerMock,
+}));
+
 import { loadPublicPlanCatalog } from "./public-catalog";
 
 function row(slug: string, kind: string, monthly: number, kits: string[]) {
@@ -17,18 +22,14 @@ function row(slug: string, kind: string, monthly: number, kits: string[]) {
     monthly_cents: monthly,
     included_kits: kits,
     active: true,
-    per_cup_cents: null,
-    min_cents: null,
-    cap_cents: null,
+    price_cents: null,
     duration_days: null,
   };
 }
 
 const EVENT = {
   ...row("event_pass", "event_pass", 0, ["qkit"]),
-  per_cup_cents: 0,
-  min_cents: 1400,
-  cap_cents: 1400,
+  price_cents: 1400,
   duration_days: 3,
 };
 
@@ -58,6 +59,61 @@ beforeEach(() => {
   fromMock.mockReset();
   createServerClientMock.mockReset();
   createServerClientMock.mockReturnValue({ from: fromMock });
+  offerMock.mockReset();
+  offerMock.mockRejectedValue(new Error("not under test"));
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+describe("loadPublicPlanCatalog founders", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("exposes only the four public offer fields", async () => {
+    mockQuery({ data: ROWS, error: null });
+    offerMock.mockResolvedValue({
+      cap: 20,
+      spotsLeft: 7,
+      closesAt: new Date("2027-03-02T00:00:00Z"),
+      closedByDate: false,
+      open: true,
+      opensAt: "2027-01-01T00:00:00Z",
+    });
+    const out = await loadPublicPlanCatalog();
+    expect(out.founders).toEqual({
+      cap: 20,
+      spots_left: 7,
+      closes_at: "2027-03-02T00:00:00.000Z",
+      open: true,
+    });
+  });
+
+  it("reports a closed offer with a null date before an open date is set", async () => {
+    mockQuery({ data: ROWS, error: null });
+    offerMock.mockResolvedValue({
+      cap: 20,
+      spotsLeft: 0,
+      closesAt: null,
+      closedByDate: false,
+      open: false,
+      opensAt: null,
+    });
+    const out = await loadPublicPlanCatalog();
+    expect(out.founders).toEqual({
+      cap: 20,
+      spots_left: 0,
+      closes_at: null,
+      open: false,
+    });
+  });
+
+  it("omits founders but still returns plans when the lookup fails", async () => {
+    mockQuery({ data: ROWS, error: null });
+    offerMock.mockRejectedValue(new Error("db"));
+    const out = await loadPublicPlanCatalog();
+    expect(out).not.toHaveProperty("founders");
+    expect(out.plans.length).toBeGreaterThan(0);
+  });
 });
 
 describe("loadPublicPlanCatalog", () => {
@@ -90,9 +146,6 @@ describe("loadPublicPlanCatalog", () => {
     expect(out.event_pass).toEqual({
       price_cents: 1400,
       days: 3,
-      per_cup_cents: 0,
-      min_cents: 1400,
-      cap_cents: 1400,
     });
   });
 

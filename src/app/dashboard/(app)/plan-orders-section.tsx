@@ -2,7 +2,12 @@ import { formatMoney } from "@merqo/ui";
 import { loadPlanCatalog } from "@/lib/pricing/catalog";
 import { planOrdersEnabled } from "@/lib/plan-orders/flag";
 import { orderAmountCents } from "@/lib/plan-orders/service";
-import { listOwnOrders, type PlanOrder } from "@/lib/plan-orders/store";
+import {
+  listActiveHoldings,
+  listOwnOrders,
+  type ActiveHolding,
+  type PlanOrder,
+} from "@/lib/plan-orders/store";
 import { PayByPayNowButton } from "./pay-by-paynow-button";
 
 const STATUS_COPY: Record<PlanOrder["status"], string> = {
@@ -16,6 +21,22 @@ const STATUS_COPY: Record<PlanOrder["status"], string> = {
 
 function planLabel(slug: string): string {
   return slug.replace(/_/g, " ");
+}
+
+function sgDate(iso: string): string {
+  return new Intl.DateTimeFormat("en-SG", {
+    timeZone: "Asia/Singapore",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(iso));
+}
+
+function activeCopy(holding: ActiveHolding, planSlug: string): string {
+  if (holding.kind === "event_pass") {
+    return `Event Pass active until ${sgDate(holding.endsAt)}`;
+  }
+  return `${planLabel(planSlug)} plan active, renews ${sgDate(holding.endsAt)}`;
 }
 
 /** Plans the vendor can pay for by PayNow. Renders nothing while the flag is
@@ -42,6 +63,29 @@ export async function PlanOrdersSection() {
   const open = orders.filter((o) =>
     ["pending", "paid_claimed", "confirmed"].includes(o.status),
   );
+  // Orders are RLS-scoped to the vendor, so their own vendorId is the vendor.
+  const granted = orders.filter((o) => o.status === "granted" && o.grantRef);
+  let holdings: ActiveHolding[] = [];
+  if (granted.length > 0) {
+    try {
+      holdings = await listActiveHoldings(
+        granted[0].vendorId,
+        granted.map((o) => o.grantRef as string),
+      );
+    } catch (err) {
+      console.error("plan holdings read failed", err);
+    }
+  }
+  // A granted order whose pass has ended has no holding, so it drops out.
+  const active = granted.flatMap((o) => {
+    const holding = holdings.find((h) => h.grantRef === o.grantRef);
+    return holding ? [{ order: o, holding }] : [];
+  });
+  const runningPassSlugs = new Set(
+    active
+      .filter((a) => a.holding.kind === "event_pass")
+      .map((a) => a.order.planSlug),
+  );
 
   return (
     <section className="mt-10 border-t pt-8">
@@ -64,12 +108,19 @@ export async function PlanOrdersSection() {
                 {formatMoney(p.cents)}
               </span>
             </span>
-            <PayByPayNowButton planSlug={p.slug} />
+            {runningPassSlugs.has(p.slug) ? (
+              <span className="text-xs text-muted-foreground">Running</span>
+            ) : (
+              <PayByPayNowButton planSlug={p.slug} />
+            )}
           </li>
         ))}
       </ul>
-      {open.length > 0 && (
+      {(open.length > 0 || active.length > 0) && (
         <ul className="mt-4 space-y-1 text-xs text-muted-foreground">
+          {active.map(({ order, holding }) => (
+            <li key={order.id}>{activeCopy(holding, order.planSlug)}</li>
+          ))}
           {open.map((o) => (
             <li key={o.id}>
               <span className="capitalize">{planLabel(o.planSlug)}</span>:{" "}

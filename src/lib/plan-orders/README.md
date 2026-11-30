@@ -21,6 +21,9 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   `grant_ref` (first writer wins) before the pass is minted, and
   `eventPassExists` tells a retry whether that pass row exists. `listOpenOrders`
   keeps orders that expired in the last 30 days so a late payment is granted.
+  `listActiveHoldings` (service role, filtered by `vendor_id`) returns the
+  still-running event passes and active subscriptions behind a vendor's granted
+  orders' `grant_ref`s, for the vendor hub's "active until" copy.
 - `service.ts`: `startPlanOrder` (reuse or create the pending order, replay the
   paykit checkout keyed by the order id, return the pay URL), `reconcileOrder`
   (paykit status to order status; the run that wins `claimGrant` grants through
@@ -32,16 +35,39 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   time and a grant that now overlaps is refused with a `problem`;
   pending orders older than 7 days expire but are still looked up, so a late
   payment grants; a paykit answer whose amount or order reference differs is
-  refused and stored in `problem`), `reconcileOpenOrders` (cron, return URL),
+  refused and stored in `problem`), `confirmAndGrantOrder` (admin; see below),
+  `reconcileOpenOrders` (cron, return URL),
   `cancelOrder` (asks paykit first and refuses a paid or claimed order),
   `isStuckGrant` (claim past the stale window),
   `orderAmountCents`. `startPlanOrder` refuses a subscription plan for a kit
-  the vendor already has an active plan for; event passes are always allowed.
+  the vendor already has an active plan for; event passes are always allowed and are charged the catalog `priceCents`.
 - Tests: `service.test.ts`, `store.test.ts` (including the error branch of every query).
+
+`confirmAndGrantOrder(id, { actor, onConfirmed })` returns a
+`ReconcileOutcome` or one of three `ConfirmRefusal` codes. Only a
+`paid_claimed` order with a paykit transaction id qualifies. It looks the
+payment up in paykit first and records a mismatch before anything is
+confirmed, so a disagreeing order is never confirmed. It then confirms the
+payment in paykit and reconciles to grant. Outcomes:
+
+- `not_confirmable`: the order is missing, not `paid_claimed` (pending,
+  expired, cancelled), or has no paykit transaction id. Nothing changes.
+- `already_confirmed`: the order is already `confirmed`. Nothing changes; the
+  admin is pointed at Check payment or Retry grant.
+- `paykit_not_found`: paykit has no transaction to confirm. Nothing is granted.
+- `mismatch` (a `ReconcileOutcome`, not a `ConfirmRefusal`): paykit's amount or
+  order reference differs from the order. The order stores a `problem`, paykit
+  is not confirmed and nothing is granted.
+- Otherwise the reconcile outcome (`granted`, `claimed`, `waiting`,
+  `expired`, `unchanged`) after paykit confirmed.
+
+`onConfirmed` runs once, right after paykit confirms and before the grant, so
+the caller can audit the confirmation even if the grant then fails or throws.
+It does not run for any refusal or `mismatch`.
 
 Every grant records its actor on the order row (`granted_by` of `cron`,
 `return` or `admin`, plus `granted_by_admin_id`). `admin_audit` needs an auth
-user, so cron and return grants have no row there; admin Check, Retry grant
+user, so cron and return grants have no row there; admin Check, Confirm payment, Retry grant
 and Cancel are audited.
 
 Orders for the retired `starter` plan no longer exist: `0050` moves them to `qkit`, and `orderAmountCents` and `planKits` have no starter branch.

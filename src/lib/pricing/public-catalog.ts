@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { annualCents, eventPassChargeCents } from "./calc";
 import { parsePlanRows } from "./catalog";
 import { planLabel } from "./format";
+import { loadFounderOffer } from "@/lib/entitlements/founder-offer";
 
 interface PublicPlan {
   slug: string;
@@ -15,15 +16,20 @@ interface PublicPlan {
 interface PublicEventPass {
   price_cents: number;
   days: number;
-  /** Legacy shape, kept until every kit parses price_cents. */
-  per_cup_cents: number;
-  min_cents: number;
-  cap_cents: number;
+}
+
+interface PublicFounders {
+  cap: number;
+  spots_left: number;
+  closes_at: string | null;
+  open: boolean;
 }
 
 export interface PublicPlanCatalog {
   plans: PublicPlan[];
   event_pass: PublicEventPass;
+  /** Omitted when the offer status cannot be read, so plans still load. */
+  founders?: PublicFounders;
 }
 
 // Anon key and an empty cookie adapter: RLS already limits anon to active
@@ -40,6 +46,21 @@ function createAnonClient() {
   );
 }
 
+async function loadPublicFounders(): Promise<PublicFounders | null> {
+  try {
+    const offer = await loadFounderOffer(Date.now());
+    return {
+      cap: offer.cap,
+      spots_left: offer.spotsLeft,
+      closes_at: offer.closesAt ? offer.closesAt.toISOString() : null,
+      open: offer.open,
+    };
+  } catch (err) {
+    console.error("public plans: founder offer unavailable", err);
+    return null;
+  }
+}
+
 /**
  * Active catalog for unauthenticated consumers (kit plan pages). Selects only
  * catalog columns and filters inactive rows again in code so a policy change
@@ -50,7 +71,7 @@ export async function loadPublicPlanCatalog(): Promise<PublicPlanCatalog> {
   const { data, error } = await supabase
     .from("plans")
     .select(
-      "slug, kind, monthly_cents, included_kits, active, per_cup_cents, min_cents, cap_cents, duration_days",
+      "slug, kind, monthly_cents, included_kits, active, price_cents, duration_days",
     )
     .eq("active", true)
     .order("monthly_cents", { ascending: true })
@@ -73,14 +94,14 @@ export async function loadPublicPlanCatalog(): Promise<PublicPlanCatalog> {
       kits: p.includedKits,
     }));
 
+  const founders = await loadPublicFounders();
+
   return {
     plans,
+    ...(founders ? { founders } : {}),
     event_pass: {
       price_cents: eventPassChargeCents(terms),
       days: terms.durationDays,
-      per_cup_cents: terms.perCupCents,
-      min_cents: terms.minCents,
-      cap_cents: terms.capCents,
     },
   };
 }

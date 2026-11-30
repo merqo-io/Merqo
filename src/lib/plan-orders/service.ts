@@ -7,6 +7,7 @@ import {
 } from "@/lib/entitlements/store";
 import { syncVendorEntitlements } from "@/lib/entitlements/push";
 import {
+  confirmCheckout,
   createCheckout,
   lookupCheckout,
   type PaykitLookup,
@@ -50,7 +51,7 @@ export function isStuckGrant(order: PlanOrder, now = new Date()): boolean {
 export function orderAmountCents(plan: Plan): number | null {
   if (!plan.active) return null;
   let cents = 0;
-  if (plan.kind === "event_pass") cents = plan.eventPass?.minCents ?? 0;
+  if (plan.kind === "event_pass") cents = plan.eventPass?.priceCents ?? 0;
   else if (["kit", "bundle"].includes(plan.kind)) {
     cents = plan.monthlyCents;
   }
@@ -308,6 +309,33 @@ export async function reconcileOrder(
     return expired ? "expired" : "unchanged";
   }
   return "waiting";
+}
+
+export type ConfirmRefusal =
+  "not_confirmable" | "already_confirmed" | "paykit_not_found";
+
+/** Admin asserts the money arrived: confirm the payment in paykit, then grant
+ *  through the normal reconcile path. Only a vendor-claimed order qualifies, so
+ *  an expired or cancelled order is never confirmed. paykit's amount and
+ *  reference are checked first, so a disagreeing order is never confirmed.
+ *  `onConfirmed` runs as soon as paykit has confirmed, so the caller can audit
+ *  it even if the grant that follows fails. */
+export async function confirmAndGrantOrder(
+  id: string,
+  opts: ReconcileOptions & { onConfirmed?: () => Promise<void> },
+): Promise<ReconcileOutcome | ConfirmRefusal> {
+  const order = await getOrder(id);
+  if (!order) return "not_confirmable";
+  if (order.status === "confirmed") return "already_confirmed";
+  if (order.status !== "paid_claimed" || !order.paykitTransactionId) {
+    return "not_confirmable";
+  }
+  const remote = await lookupCheckout(order.id);
+  if (remote && (await recordMismatch(order, remote))) return "mismatch";
+  const confirmed = await confirmCheckout(order.paykitTransactionId);
+  if (!confirmed) return "paykit_not_found";
+  await opts.onConfirmed?.();
+  return reconcileOrder(id, opts);
 }
 
 /** Cancel an order nobody has paid. paykit is asked first: an order it shows

@@ -10,6 +10,7 @@ import {
   claimGrant,
   eventPassExists,
   findPendingOrder,
+  listActiveHoldings,
   getOrder,
   insertOrder,
   listOpenOrders,
@@ -41,6 +42,7 @@ function builder(result: { data: unknown; error: unknown }) {
     "or",
     "lte",
     "gte",
+    "gt",
     "order",
     "limit",
     "single",
@@ -360,5 +362,40 @@ describe("store reads and writes", () => {
       admin({ data: { user: null }, error: { message: "boom" } }),
     );
     await expect(vendorEmail("v1")).rejects.toThrow("vendor email: boom");
+  });
+});
+
+describe("listActiveHoldings", () => {
+  it("skips the read when there are no grant refs", async () => {
+    expect(await listActiveHoldings("v1", [])).toEqual([]);
+    expect(m.createServiceClient).not.toHaveBeenCalled();
+  });
+
+  it("scopes both reads to the vendor and maps passes and subscriptions", async () => {
+    const pass = builder({
+      data: [{ id: "p1", ends_at: "2026-12-05T00:00:00Z" }],
+      error: null,
+    });
+    const sub = builder({
+      data: [{ id: "s1", current_period_end: "2026-12-30T00:00:00Z" }],
+      error: null,
+    });
+    m.createServiceClient.mockResolvedValue({
+      from: (t: string) => (t === "event_passes" ? pass : sub).client.from(),
+    });
+    const rows = await listActiveHoldings("v1", ["p1", "s1"]);
+    expect(rows).toEqual([
+      { grantRef: "p1", kind: "event_pass", endsAt: "2026-12-05T00:00:00Z" },
+      { grantRef: "s1", kind: "subscription", endsAt: "2026-12-30T00:00:00Z" },
+    ]);
+    expect(pass.calls).toContainEqual(["eq", ["vendor_id", "v1"]]);
+    expect(pass.calls).toContainEqual(["in", ["id", ["p1", "s1"]]]);
+    expect(sub.calls).toContainEqual(["eq", ["vendor_id", "v1"]]);
+  });
+
+  it("throws when a read fails", async () => {
+    const bad = builder({ data: null, error: { message: "boom" } });
+    m.createServiceClient.mockResolvedValue(bad.client);
+    await expect(listActiveHoldings("v1", ["p1"])).rejects.toThrow("boom");
   });
 });

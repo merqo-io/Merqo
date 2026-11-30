@@ -40,7 +40,7 @@ own admin console separately.
   with the expected hash and never the raw email.
 - `subscription-section.tsx`: server-rendered Subscriptions, Event passes and
   Kit entitlements sections. Shows each subscription's locked price, period and
-  founder window (with the kept number, for example "Founder #07"), an open request banner, the grant form, event pass minting and
+  founder window (with the kept number, for example "Founder #07"), an open request banner, the grant form, event pass minting (priced from the catalog's `priceCents`) and
   the last push per kit (status, failure kind and HTTP code, last success).
   Dates are shown in Singapore time (`sgDayKey`), a canceled or lapsed
   subscription reads "Cancelled. Period was A to B." instead of the renew hint,

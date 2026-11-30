@@ -7,6 +7,7 @@ import { recordAudit } from "@/lib/admin";
 import { planOrdersEnabled } from "@/lib/plan-orders/flag";
 import {
   cancelOrder,
+  confirmAndGrantOrder,
   isStuckGrant,
   reconcileOrder,
 } from "@/lib/plan-orders/service";
@@ -37,6 +38,50 @@ export async function checkPlanOrderAction(
     return { success: true };
   } catch (err) {
     console.error("checkPlanOrderAction failed", err);
+    return { success: false, error: GENERIC_ERROR };
+  }
+}
+
+const CONFIRM_REFUSALS: Record<string, string> = {
+  not_confirmable: "Only an order the vendor marked as paid can be confirmed.",
+  already_confirmed:
+    "That payment is already confirmed. Use Check payment, or Retry grant once it is offered.",
+  paykit_not_found: "paykit has no record of that payment. Check the order.",
+};
+
+export async function confirmPlanOrderAction(
+  input: z.input<typeof idSchema>,
+): Promise<ActionResult> {
+  const { user } = await requireMerqoTeam();
+  const parsed = idSchema.safeParse(input);
+  if (!planOrdersEnabled() || !parsed.success) {
+    return { success: false, error: GENERIC_ERROR };
+  }
+  const id = parsed.data.id;
+  try {
+    const outcome = await confirmAndGrantOrder(id, {
+      actor: { by: "admin", adminId: user.id },
+      onConfirmed: () =>
+        recordAudit(user.id, "confirm_plan_order", id, {
+          outcome: "confirmed_in_paykit",
+        }),
+    });
+    if (outcome in CONFIRM_REFUSALS) {
+      if (outcome === "paykit_not_found") {
+        await recordAudit(user.id, "confirm_plan_order", id, { outcome });
+      }
+      return { success: false, error: CONFIRM_REFUSALS[outcome] };
+    }
+    const order = await getOrder(id);
+    await recordAudit(user.id, "confirm_plan_order", id, {
+      outcome,
+      status: order?.status ?? null,
+      grant_ref: order?.grantRef ?? null,
+    });
+    revalidatePath("/admin/plan-orders");
+    return { success: true };
+  } catch (err) {
+    console.error("confirmPlanOrderAction failed", err);
     return { success: false, error: GENERIC_ERROR };
   }
 }

@@ -306,7 +306,7 @@ export function SubscriptionSection({
             <MintEventPassForm
               email={email}
               today={today}
-              minCents={eventTerms.minCents}
+              priceCents={eventTerms.priceCents}
               durationDays={eventTerms.durationDays}
             />
           </div>
