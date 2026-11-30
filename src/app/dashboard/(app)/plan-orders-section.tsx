@@ -19,9 +19,34 @@ const STATUS_COPY: Record<PlanOrder["status"], string> = {
   expired: "Expired",
 };
 
+// Display names the catalog uses; raw slugs are internal ("qkit" is sold as Pro).
+const PLAN_NAMES: Record<string, string> = {
+  qkit: "Pro",
+  event_pass: "Event Pass",
+};
+
 function planLabel(slug: string): string {
-  return slug.replace(/_/g, " ");
+  const named = PLAN_NAMES[slug];
+  if (named) return named;
+  const spaced = slug.replace(/_/g, " ");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
+
+// Plan orders only sell the monthly, non-founder price (see service.ts).
+function priceLine(p: PlanRow): string {
+  const money = formatMoney(p.cents);
+  if (p.kind !== "event_pass") return `${money} a month`;
+  return p.durationDays === null
+    ? `${money} per event`
+    : `${money} per event, up to ${p.durationDays} days`;
+}
+
+type PlanRow = {
+  slug: string;
+  cents: number;
+  kind: string;
+  durationDays: number | null;
+};
 
 function sgDate(iso: string): string {
   return new Intl.DateTimeFormat("en-SG", {
@@ -43,14 +68,23 @@ function activeCopy(holding: ActiveHolding, planSlug: string): string {
  *  off or when a read fails, so the dashboard never breaks over it. */
 export async function PlanOrdersSection() {
   if (!planOrdersEnabled()) return null;
-  let plans: { slug: string; cents: number }[] = [];
+  let plans: PlanRow[] = [];
   let orders: PlanOrder[] = [];
   try {
     [plans, orders] = await Promise.all([
       loadPlanCatalog().then((catalog) =>
         catalog.flatMap((p) => {
           const cents = orderAmountCents(p);
-          return cents === null ? [] : [{ slug: p.slug, cents }];
+          return cents === null
+            ? []
+            : [
+                {
+                  slug: p.slug,
+                  cents,
+                  kind: p.kind,
+                  durationDays: p.eventPass?.durationDays ?? null,
+                },
+              ];
         }),
       ),
       listOwnOrders(),
@@ -102,10 +136,11 @@ export async function PlanOrdersSection() {
             key={p.slug}
             className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 text-sm"
           >
-            <span className="font-medium capitalize">
-              {planLabel(p.slug)}{" "}
+            <span className="font-medium">
+              {planLabel(p.slug)}
               <span className="font-normal text-muted-foreground">
-                {formatMoney(p.cents)}
+                {": "}
+                {priceLine(p)}
               </span>
             </span>
             {runningPassSlugs.has(p.slug) ? (
@@ -123,8 +158,7 @@ export async function PlanOrdersSection() {
           ))}
           {open.map((o) => (
             <li key={o.id}>
-              <span className="capitalize">{planLabel(o.planSlug)}</span>:{" "}
-              {STATUS_COPY[o.status]}
+              {`${planLabel(o.planSlug)}: ${STATUS_COPY[o.status]}`}
             </li>
           ))}
         </ul>

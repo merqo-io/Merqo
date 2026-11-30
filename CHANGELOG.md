@@ -23,6 +23,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The dashboard "Pay for a plan" section shows catalog names and price lines instead of raw slugs: "Pro: S$19.90 a month" and "Event Pass: S$14.00 per event, up to 3 days". Active and open-order lines say "Pro" rather than "qkit". Only the monthly, non-founder price is shown, since that is all a plan order can buy.
 - `/dashboard` no longer fails with "That didn't load" for vendors with a synced kit: relative times now render through a client wrapper, because `@merqo/ui`'s server `Timestamp` ran a hook component in the server render.
 
 ### Changed

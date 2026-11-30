@@ -43,10 +43,32 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.enabled.mockReturnValue(true);
   m.loadPlanCatalog.mockResolvedValue([
-    { slug: "event_pass" },
-    { slug: "qkit" },
+    {
+      slug: "event_pass",
+      kind: "event_pass",
+      eventPass: { durationDays: 3 },
+    },
+    { slug: "qkit", kind: "kit", eventPass: null },
   ]);
   m.listActiveHoldings.mockResolvedValue([]);
+});
+
+describe("PlanOrdersSection plan rows", () => {
+  it("shows catalog names with price lines", async () => {
+    m.listOwnOrders.mockResolvedValue([]);
+    await renderSection();
+    const rows = screen.getAllByRole("listitem").map((li) => li.textContent);
+    expect(rows[0]).toContain("Event Pass: S$15.00 per event, up to 3 days");
+    expect(rows[1]).toContain("Pro: S$15.00 a month");
+  });
+
+  it("names open orders by catalog name", async () => {
+    m.listOwnOrders.mockResolvedValue([
+      order({ planSlug: "qkit", status: "pending", grantRef: null }),
+    ]);
+    await renderSection();
+    expect(screen.getByText("Pro: Waiting for your payment")).toBeTruthy();
+  });
 });
 
 describe("PlanOrdersSection granted orders", () => {
@@ -80,7 +102,7 @@ describe("PlanOrdersSection granted orders", () => {
     ]);
     await renderSection();
     expect(
-      screen.getByText("qkit plan active, renews 30 Dec 2026"),
+      screen.getByText("Pro plan active, renews 30 Dec 2026"),
     ).toBeTruthy();
   });
 
