@@ -271,7 +271,7 @@ export async function mintEventPassAction(
       };
     }
     const startsAt = startOfSgDay(data.startsAt);
-    const prepaidCents = data.prepaidCents ?? terms.minCents;
+    const prepaidCents = data.prepaidCents ?? terms.priceCents;
     const passId = await mintEventPass({
       vendorId,
       startsAt,

@@ -22,18 +22,14 @@ function row(slug: string, kind: string, monthly: number, kits: string[]) {
     monthly_cents: monthly,
     included_kits: kits,
     active: true,
-    per_cup_cents: null,
-    min_cents: null,
-    cap_cents: null,
+    price_cents: null,
     duration_days: null,
   };
 }
 
 const EVENT = {
   ...row("event_pass", "event_pass", 0, ["qkit"]),
-  per_cup_cents: 0,
-  min_cents: 1400,
-  cap_cents: 1400,
+  price_cents: 1400,
   duration_days: 3,
 };
 
@@ -150,9 +146,6 @@ describe("loadPublicPlanCatalog", () => {
     expect(out.event_pass).toEqual({
       price_cents: 1400,
       days: 3,
-      per_cup_cents: 0,
-      min_cents: 1400,
-      cap_cents: 1400,
     });
   });
 

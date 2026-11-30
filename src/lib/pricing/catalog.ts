@@ -8,9 +8,7 @@ const PlanRowSchema = z.object({
   monthly_cents: z.number().int().nonnegative(),
   included_kits: z.array(z.string()),
   active: z.boolean(),
-  per_cup_cents: z.number().int().nullable(),
-  min_cents: z.number().int().nullable(),
-  cap_cents: z.number().int().nullable(),
+  price_cents: z.number().int().nullable(),
   duration_days: z.number().int().nullable(),
   founder_monthly_cents: z.number().int().positive().nullish(),
 });
@@ -40,14 +38,10 @@ export function parsePlanRows(rows: unknown): Plan[] {
       founderMonthlyCents: r.founder_monthly_cents ?? null,
       eventPass:
         r.kind === "event_pass" &&
-        r.per_cup_cents !== null &&
-        r.min_cents !== null &&
-        r.cap_cents !== null &&
+        r.price_cents !== null &&
         r.duration_days !== null
           ? {
-              perCupCents: r.per_cup_cents,
-              minCents: r.min_cents,
-              capCents: r.cap_cents,
+              priceCents: r.price_cents,
               durationDays: r.duration_days,
             }
           : null,
@@ -60,7 +54,7 @@ export async function loadPlanCatalog(): Promise<Plan[]> {
   const { data, error } = await supabase
     .from("plans")
     .select(
-      "slug, kind, monthly_cents, included_kits, active, per_cup_cents, min_cents, cap_cents, duration_days, founder_monthly_cents",
+      "slug, kind, monthly_cents, included_kits, active, price_cents, duration_days, founder_monthly_cents",
     )
     .order("monthly_cents", { ascending: true })
     .order("slug", { ascending: true });

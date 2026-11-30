@@ -25,9 +25,6 @@ const CATALOG = {
   event_pass: {
     price_cents: 1400,
     days: 3,
-    per_cup_cents: 0,
-    min_cents: 1400,
-    cap_cents: 1400,
   },
 };
 

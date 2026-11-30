@@ -21,6 +21,9 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   `grant_ref` (first writer wins) before the pass is minted, and
   `eventPassExists` tells a retry whether that pass row exists. `listOpenOrders`
   keeps orders that expired in the last 30 days so a late payment is granted.
+  `listActiveHoldings` (service role, filtered by `vendor_id`) returns the
+  still-running event passes and active subscriptions behind a vendor's granted
+  orders' `grant_ref`s, for the vendor hub's "active until" copy.
 - `service.ts`: `startPlanOrder` (reuse or create the pending order, replay the
   paykit checkout keyed by the order id, return the pay URL), `reconcileOrder`
   (paykit status to order status; the run that wins `claimGrant` grants through
@@ -38,7 +41,7 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   `cancelOrder` (asks paykit first and refuses a paid or claimed order),
   `isStuckGrant` (claim past the stale window),
   `orderAmountCents`. `startPlanOrder` refuses a subscription plan for a kit
-  the vendor already has an active plan for; event passes are always allowed.
+  the vendor already has an active plan for; event passes are always allowed and are charged the catalog `priceCents`.
 - Tests: `service.test.ts`, `store.test.ts` (including the error branch of every query).
 
 Every grant records its actor on the order row (`granted_by` of `cron`,

@@ -145,9 +145,7 @@ describe("orderAmountCents", () => {
           kind: "event_pass",
           monthlyCents: 0,
           eventPass: {
-            minCents: 1400,
-            perCupCents: 0,
-            capCents: 1400,
+            priceCents: 1400,
             durationDays: 3,
           },
         }) as never,
@@ -259,9 +257,7 @@ describe("reconcileOrder", () => {
       plan({
         kind: "event_pass",
         eventPass: {
-          minCents: 1400,
-          perCupCents: 0,
-          capCents: 1400,
+          priceCents: 1400,
           durationDays: 3,
         },
       }),
@@ -387,9 +383,7 @@ describe("stuck claims", () => {
       plan({
         kind: "event_pass",
         eventPass: {
-          minCents: 1400,
-          perCupCents: 0,
-          capCents: 1400,
+          priceCents: 1400,
           durationDays: 3,
         },
       }),
@@ -407,9 +401,7 @@ describe("stuck claims", () => {
       plan({
         kind: "event_pass",
         eventPass: {
-          minCents: 1400,
-          perCupCents: 0,
-          capCents: 1400,
+          priceCents: 1400,
           durationDays: 3,
         },
       }),
@@ -430,9 +422,7 @@ describe("stuck claims", () => {
       plan({
         kind: "event_pass",
         eventPass: {
-          minCents: 1400,
-          perCupCents: 0,
-          capCents: 1400,
+          priceCents: 1400,
           durationDays: 3,
         },
       }),
@@ -563,9 +553,7 @@ describe("one active plan per kit", () => {
       plan({
         kind: "event_pass",
         eventPass: {
-          minCents: 1400,
-          perCupCents: 0,
-          capCents: 1400,
+          priceCents: 1400,
           durationDays: 3,
         },
       }),

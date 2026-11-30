@@ -9,7 +9,7 @@ House brand + operator console for a modular family of small-business tools
 
 This app is the public brand landing plus a role-gated operator console:
 
-- `/dashboard` — cross-product metrics overview (post-login home)
+- `/dashboard` — cross-product metrics overview (post-login home); with plan orders on it also shows what a vendor's granted PayNow orders give them (Event Pass active until a Singapore-time date, monthly plan renewal)
 - `/admin/vendors` — grant/revoke kit access per vendor, plus subscriptions, event passes and the entitlements pushed to each kit
 - `/admin/requests` — plan-change requests vendors raised from their dashboard
 - `/admin/team` — manage Merqo-team members
@@ -178,7 +178,7 @@ src/lib/entitlements/     — derive what a vendor may use per kit from subscrip
 src/lib/schemas.ts          — Zod schemas for the profile page's forms
 src/lib/merqo-vendor-profile.ts — typed wrapper over the shared vendor_profile RPCs
 src/lib/supabase/           — browser / server (schema=merqo) / service-role clients
-supabase/migrations/        — SQL schema (merqo.* tables) + RLS + grants; 0037 adds pg_cron retention purges; 0046 adds the trials tables; 0047 adds subscription pauses and scheduled plan changes; 0048 adds the payments ledger and revenue cap settings; 0050 sets 2027 pricing (founder price column, flat Event Pass) and retires Starter
+supabase/migrations/        — SQL schema (merqo.* tables) + RLS + grants; 0037 adds pg_cron retention purges; 0046 adds the trials tables; 0047 adds subscription pauses and scheduled plan changes; 0048 adds the payments ledger and revenue cap settings; 0050 sets 2027 pricing (founder price column, flat Event Pass) and retires Starter; 0051 drops the per-cup Event Pass columns and renames `min_cents` to `price_cents`
 supabase/seed/staging-registry.sql: one-time staging registry wiring (docs/STAGING.md)
 scripts/staging-migrate.sh: applies migrations to the staging project with psql
 scripts/check-legal-version-skew.mjs — asserts merqo + all 5 kit repos pin

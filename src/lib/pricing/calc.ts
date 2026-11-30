@@ -49,16 +49,13 @@ export function aaUpgradeCreditCents(
 }
 
 export interface EventPassTerms {
-  /** Always 0: the pass is a flat price, kept so the public payload shape holds. */
-  perCupCents: number;
-  /** The flat pass price; capCents equals it. */
-  minCents: number;
-  capCents: number;
+  /** The flat pass price, whatever the event sells. */
+  priceCents: number;
 }
 
 /** Event Pass price: flat, whatever the event sells. */
 export function eventPassChargeCents(terms: EventPassTerms): number {
-  return terms.minCents;
+  return terms.priceCents;
 }
 
 /** Amount still owed after the event: only the shortfall when a pass was
