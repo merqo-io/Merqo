@@ -177,7 +177,7 @@ it("mints a pass from the chosen start date", async () => {
     <MintEventPassForm
       email="v@x.com"
       today="2026-11-02"
-      minCents={1400}
+      priceCents={1400}
       durationDays={3}
     />,
   );
@@ -200,7 +200,7 @@ it("shows the error when minting fails", async () => {
     <MintEventPassForm
       email="v@x.com"
       today="2026-11-02"
-      minCents={1400}
+      priceCents={1400}
       durationDays={3}
     />,
   );

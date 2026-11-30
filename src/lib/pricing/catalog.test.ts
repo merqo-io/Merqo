@@ -17,9 +17,7 @@ const QKIT = {
   included_kits: ["qkit", "printkit", "paykit"],
   active: true,
   founder_monthly_cents: 1490,
-  per_cup_cents: null,
-  min_cents: null,
-  cap_cents: null,
+  price_cents: null,
   duration_days: null,
 };
 const EVENT = {
@@ -27,9 +25,7 @@ const EVENT = {
   slug: "event_pass",
   kind: "event_pass",
   monthly_cents: 0,
-  per_cup_cents: 0,
-  min_cents: 1400,
-  cap_cents: 1400,
+  price_cents: 1400,
   duration_days: 3,
   founder_monthly_cents: null,
 };
@@ -51,9 +47,7 @@ describe("parsePlanRows", () => {
 
   it("maps event pass terms", () => {
     expect(parsePlanRows([EVENT])[0].eventPass).toEqual({
-      perCupCents: 0,
-      minCents: 1400,
-      capCents: 1400,
+      priceCents: 1400,
       durationDays: 3,
     });
   });

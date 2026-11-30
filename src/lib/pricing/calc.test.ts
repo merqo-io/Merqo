@@ -7,7 +7,7 @@ import {
   eventPassTopUpCents,
 } from "./calc";
 
-const EVENT = { perCupCents: 0, minCents: 1400, capCents: 1400 };
+const EVENT = { priceCents: 1400 };
 
 describe("annualCents", () => {
   it.each([

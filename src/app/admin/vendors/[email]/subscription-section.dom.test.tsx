@@ -15,9 +15,7 @@ import type { SubscriptionRow } from "@/lib/entitlements/store";
 import { SubscriptionSection } from "./subscription-section";
 
 const terms = {
-  perCupCents: 0,
-  minCents: 1400,
-  capCents: 1400,
+  priceCents: 1400,
   durationDays: 3,
 };
 const NOW = Date.parse("2026-12-10T00:00:00Z");

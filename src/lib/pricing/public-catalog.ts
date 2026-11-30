@@ -15,10 +15,6 @@ interface PublicPlan {
 interface PublicEventPass {
   price_cents: number;
   days: number;
-  /** Legacy shape, kept until every kit parses price_cents. */
-  per_cup_cents: number;
-  min_cents: number;
-  cap_cents: number;
 }
 
 export interface PublicPlanCatalog {
@@ -50,7 +46,7 @@ export async function loadPublicPlanCatalog(): Promise<PublicPlanCatalog> {
   const { data, error } = await supabase
     .from("plans")
     .select(
-      "slug, kind, monthly_cents, included_kits, active, per_cup_cents, min_cents, cap_cents, duration_days",
+      "slug, kind, monthly_cents, included_kits, active, price_cents, duration_days",
     )
     .eq("active", true)
     .order("monthly_cents", { ascending: true })
@@ -78,9 +74,6 @@ export async function loadPublicPlanCatalog(): Promise<PublicPlanCatalog> {
     event_pass: {
       price_cents: eventPassChargeCents(terms),
       days: terms.durationDays,
-      per_cup_cents: terms.perCupCents,
-      min_cents: terms.minCents,
-      cap_cents: terms.capCents,
     },
   };
 }
