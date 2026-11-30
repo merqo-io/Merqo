@@ -11,7 +11,7 @@ individual feature specs, with nothing tying them together.
 - [Component reuse specification](2026-10-10-component-reuse-spec.md): confirmed cleanup scope, acceptance and intentional exclusions.
 - [Component reuse verification](2026-10-10-component-reuse-verification.md): finished-work review, regressions and validation evidence.
 - [Fresh-eyes close-out sweep](2026-10-24-fresh-eyes-sweep.md): knip run, loading-state review, coverage and bundle findings, with fixed, deferred and owner-decision lists.
-- [Competitor gaps 2026-11-30](2026-11-30-competitor-gaps.md): competitor gap findings for the hub, shopkit and reachkit, record only under the kit freeze.
+- [Competitor gaps 2026-11-30](2026-11-30-competitor-gaps.md): competitor gap findings for the hub, shopkit and reachkit, updated 2026-12-01 with Hawker POS, Rewardly and EPOS; record only under the kit freeze.
 - [AI harness reference](ai-harness-reference.md): full hook, permission, git-hook and CI description moved out of AGENTS.md.
 - [templateCentral adoption log](templatecentral-adoption-log.md): 6.0.4 and 7.2.2 reviews and project adoption history moved out of AGENTS.md.
 
