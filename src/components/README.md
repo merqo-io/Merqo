@@ -75,7 +75,9 @@ where each is used. `FeedbackForm`/`SupportForm` (formerly local, opened
 from the account menu's Sheets) are gone entirely — `@merqo/ui`'s
 `AccountMenu` owns that Sheet chrome directly now.
 `dashboard-nav.test.tsx`'s menu-order test now expects a "Theme · System"
-entry, matching `@merqo/ui` v0.19.0's collapsed theme submenu.
+entry, matching `@merqo/ui` v0.19.0's collapsed theme submenu, plus the
+A-, 100% and A+ items of the Text size row. `DashboardNav` passes
+`textSizeKey="merqo:scale:dashboard"` so the row shows for dashboard and admin.
 
 ## Parent
 

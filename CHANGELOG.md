@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.22.0] - 2026-12-01
+
+### Added
+
+- The dashboard and admin account menu has a "Text size" row (A-, percent reset, A+). The choice is saved per browser under `merqo:scale:dashboard`.
+
+### Changed
+
+- Repinned `@merqo/ui` to 0.67.0 (8d2da3a), which also takes in 0.66.0. Page titles, card titles and stat values render one size smaller, and dialog titles, form labels and select triggers follow the shared type scale.
+
 ## [0.21.0] - 2026-12-01
 
 ### Added
