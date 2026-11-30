@@ -32,6 +32,9 @@ select hasnt_column('merqo', 'plans', 'per_cup_cents', 'per_cup_cents is dropped
 select hasnt_column('merqo', 'plans', 'min_cents', 'min_cents is renamed to price_cents');
 select hasnt_column('merqo', 'plans', 'cap_cents', 'cap_cents is dropped');
 select is(
+  (select count(*)::int from pg_constraint where conrelid = 'merqo.plans'::regclass and conname = 'plans_price_cents_check'),
+  1, 'the price check carries the renamed column name');
+select is(
   (select included_kits from merqo.plans where slug = 'all_access'),
   array['qkit', 'printkit', 'loopkit', 'paykit', 'stockkit'],
   'all_access includes every current kit');
