@@ -39,6 +39,23 @@ cmd=$(printf '%s\n' "$cmd" | awk '
 # rather than repo. Collapse the pair to a placeholder, as the quote scrub does for any quoted text.
 sq="'"
 cmd=$(printf '%s' "$cmd" | sed -zE "s/\"\\\$\([[:space:]]*cat[[:space:]]+<<-?[[:space:]]*[\"${sq}]?[A-Za-z_][A-Za-z0-9_]*[\"${sq}]?[[:space:]]*\n[[:space:]]*\)\"/ Q /g")
+# A quoted string spanning lines (`-m "title\n\nbody"`) would otherwise put newlines into the command
+# and make the `&&` chain below non-strict, so `cd repo && git commit -m "multi\nline"` would be judged
+# against the hook's cwd (the session root, often on main) instead of repo. Join the lines of a quoted
+# string with a space; a quote still open at the end of input is not a real string, so keep those lines.
+cmd=$(printf '%s\n' "$cmd" | awk '
+  function flush() { if (raw != "") { printf "%s", raw; raw = "" } }
+  { line = $0; out = ""; n = length(line)
+    for (i = 1; i <= n; i++) {
+      c = substr(line, i, 1)
+      if (c == "\\" && q != "\047") { out = out c substr(line, i + 1, 1); i++; continue }
+      if (q == "") { if (c == "\042" || c == "\047") q = c }
+      else if (c == q) q = ""
+      out = out c
+    }
+    raw = raw $0 "\n"; joined = joined out
+    if (q == "") { print joined; joined = ""; raw = "" } else joined = joined " " }
+  END { flush() }')
 block() { echo "BLOCKED: $1" >&2; exit 2; }
 protected='main'
 root=$PWD

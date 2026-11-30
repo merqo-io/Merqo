@@ -108,4 +108,17 @@ check 2 "block: piped cd is a subshell, main cwd stays"     "$main" "cd \"$of_mi
 check 2 "block: git after pipe not followed"                "$main" "cd \"$of_mixed\" && echo | git commit -m x"
 check 2 "block: || keeps protected cwd a candidate"         "$main" "cd \"$of_mixed\" || git commit -m x"
 
+# A multi-line quoted message must not make a strict && chain look multi-command.
+ml=$'-m "title\n\nbody line"'
+mlq=$'-m \'title\n\nbody (x)\''
+check 0 "allow: other repo feature, cd && commit multi-line -m"   "$main" "cd \"$of_mixed\" && git commit $ml"
+check 0 "allow: other repo feature, cd && add && commit multi-line" "$main" "cd \"$of_mixed\" && git add -A && git commit $ml"
+check 0 "allow: other repo feature, cd && commit single-quoted multi-line" "$main" "cd \"$of_mixed\" && git commit $mlq"
+check 0 "allow: other repo feature, git -C commit multi-line -m"  "$main" "git -C \"$of_mixed\" commit $ml"
+check 2 "block: other repo main, cd && commit multi-line -m"     "$main" "cd \"$om_mixed\" && git commit $ml"
+check 2 "block: bare commit multi-line -m from main cwd"         "$main" "git commit $ml"
+check 2 "block: multi-line -m then --no-verify"                  "$of_win" "git commit $ml --no-verify"
+check 2 "block: commit on main after multi-line echo"            "$main" "echo \"a${nl}b\" && git commit -m x"
+check 2 "block: unterminated quote keeps newline boundaries"     "$main" "cd \"$of_mixed\" && echo it's${nl}git commit -m x"
+
 exit "$fail"
