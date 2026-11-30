@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { annualCents, eventPassChargeCents } from "./calc";
 import { parsePlanRows } from "./catalog";
 import { planLabel } from "./format";
+import { loadFounderOffer } from "@/lib/entitlements/founder-offer";
 
 interface PublicPlan {
   slug: string;
@@ -21,9 +22,18 @@ interface PublicEventPass {
   cap_cents: number;
 }
 
+interface PublicFounders {
+  cap: number;
+  spots_left: number;
+  closes_at: string | null;
+  open: boolean;
+}
+
 export interface PublicPlanCatalog {
   plans: PublicPlan[];
   event_pass: PublicEventPass;
+  /** Omitted when the offer status cannot be read, so plans still load. */
+  founders?: PublicFounders;
 }
 
 // Anon key and an empty cookie adapter: RLS already limits anon to active
@@ -38,6 +48,21 @@ function createAnonClient() {
       auth: { autoRefreshToken: false, persistSession: false },
     },
   );
+}
+
+async function loadPublicFounders(): Promise<PublicFounders | null> {
+  try {
+    const offer = await loadFounderOffer(Date.now());
+    return {
+      cap: offer.cap,
+      spots_left: offer.spotsLeft,
+      closes_at: offer.closesAt ? offer.closesAt.toISOString() : null,
+      open: offer.open,
+    };
+  } catch (err) {
+    console.error("public plans: founder offer unavailable", err);
+    return null;
+  }
 }
 
 /**
@@ -73,8 +98,11 @@ export async function loadPublicPlanCatalog(): Promise<PublicPlanCatalog> {
       kits: p.includedKits,
     }));
 
+  const founders = await loadPublicFounders();
+
   return {
     plans,
+    ...(founders ? { founders } : {}),
     event_pass: {
       price_cents: eventPassChargeCents(terms),
       days: terms.durationDays,

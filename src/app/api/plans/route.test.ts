@@ -66,6 +66,18 @@ describe("GET /api/plans", () => {
     expect(res.headers.get("Cache-Control")).toBe("private, no-store");
   });
 
+  it("passes the founders object through", async () => {
+    const founders = {
+      cap: 20,
+      spots_left: 19,
+      closes_at: null,
+      open: true,
+    };
+    loadMock.mockResolvedValue({ ...CATALOG, founders });
+    const res = await GET(req("Bearer test-secret"));
+    expect((await res.json()).founders).toEqual(founders);
+  });
+
   it("returns a generic 500 without internals when the load fails", async () => {
     loadMock.mockRejectedValue(new Error("relation merqo.plans secret detail"));
     const res = await GET(req("Bearer test-secret"));

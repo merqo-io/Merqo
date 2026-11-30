@@ -9,21 +9,15 @@ import { annualCents } from "@/lib/pricing/calc";
 import { loadPlanCatalog } from "@/lib/pricing/catalog";
 import { planOrdersEnabled } from "@/lib/plan-orders/flag";
 import { requireMerqoTeam } from "@/lib/team";
-import {
-  getBillingOpensAt,
-  getRevenueConfig,
-} from "@/lib/entitlements/billing-config";
+import { getRevenueConfig } from "@/lib/entitlements/billing-config";
 import {
   listRecentPayments,
   revenueTotalSince,
 } from "@/lib/entitlements/ledger";
 import { capSummary, windowStart } from "@/lib/entitlements/revenue";
-import { FOUNDER_CAP, countFounders } from "@/lib/entitlements/store";
-import {
-  FOUNDER_OFFER_DAYS,
-  founderCloseDate,
-  founderClosedByDate,
-} from "@/lib/entitlements/founder";
+import { FOUNDER_CAP } from "@/lib/entitlements/store";
+import { FOUNDER_OFFER_DAYS } from "@/lib/entitlements/founder";
+import { loadFounderOffer } from "@/lib/entitlements/founder-offer";
 import { BillingOpenForm } from "./billing-form";
 import { PaymentForm } from "./payment-form";
 import { PaymentList } from "./payment-list";
@@ -54,9 +48,8 @@ export default async function BillingPage() {
   const now = Date.now();
   const revenueConfig = await getRevenueConfig();
   const from = windowStart(revenueConfig.windowStart, now);
-  const [opensAt, founders, total, payments, catalog] = await Promise.all([
-    getBillingOpensAt(),
-    countFounders(),
+  const [offer, total, payments, catalog] = await Promise.all([
+    loadFounderOffer(now),
     revenueTotalSince(from),
     listRecentPayments(RECENT_PAYMENTS),
     loadPlanCatalog(),
@@ -65,9 +58,7 @@ export default async function BillingPage() {
     catalog.find((p) => p.kind === "kit" && p.slug === "qkit")
       ?.founderMonthlyCents ?? null;
   const cap = capSummary(total, revenueConfig.capCents);
-  const close = founderCloseDate(opensAt);
-  const closedByDate = founderClosedByDate(opensAt, now);
-  const spotsLeft = closedByDate ? 0 : Math.max(0, FOUNDER_CAP - founders);
+  const { opensAt, closesAt: close, closedByDate, spotsLeft } = offer;
   const state = offerState(closedByDate, spotsLeft);
 
   return (
