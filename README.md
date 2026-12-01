@@ -305,3 +305,5 @@ Sign-in and profile error copy is plain and action-specific; the login and reset
 Admin pages use a shared header pattern and per-route titles (see `src/app/admin/README.md`).
 
 Admin and Telegram user-facing copy uses plain sentences, "Could not" wording and no em dashes.
+
+Dependency security fixes for transitive packages go in the `overrides` block of `pnpm-workspace.yaml` (for example `cross-spawn` is forced to 7.1.0 or later); the deps gate fails on high and critical advisories and is never allowlisted for a patchable one.
