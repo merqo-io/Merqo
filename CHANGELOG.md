@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.23.2] - 2026-12-01
+
+### Changed
+
+- CI: the readme-freshness check no longer counts CHANGELOG.md files, so a changelog entry does not require a README edit.
+
 ## [0.23.1] - 2026-12-01
 
 ### Fixed
