@@ -11,8 +11,8 @@ export function Closing({ authed = false }: { authed?: boolean }) {
         line={PRICING_LINE}
         aside={
           <p className="text-lg leading-[1.55]">
-            qkit is piloting. The other kits are in build, not yet tried with
-            vendors.
+            qkit finished its pilot in Sep 2026 and is open for founding
+            vendors. The other kits are deployed, in early access.
           </p>
         }
         action={

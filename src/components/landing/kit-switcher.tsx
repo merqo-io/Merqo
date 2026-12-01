@@ -21,7 +21,7 @@ function KitCard({ kit }: { kit: Kit }) {
         <span className="font-mono text-xs text-muted-foreground">
           {kit.name}
         </span>
-        <Badge variant={kit.status === "piloting" ? "gold" : "muted"}>
+        <Badge variant={kit.status === "pilot-completed" ? "gold" : "muted"}>
           {KIT_STATUS_LABEL[kit.status]}
         </Badge>
       </div>
@@ -35,7 +35,7 @@ function KitCard({ kit }: { kit: Kit }) {
 
 /**
  * The hero's product object: one card that switches between the kits.
- * The server-rendered state is qkit, the only kit that is piloting.
+ * The server-rendered state is qkit, the only kit that finished its pilot.
  */
 export function KitSwitcher() {
   const [slug, setSlug] = useState(DEFAULT_SLUG);

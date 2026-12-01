@@ -22,7 +22,7 @@ function form(fields: Record<string, string>): FormData {
 describe("joinKitWaitlist", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("upserts a normalized email for a valid in-build kit and reports success", async () => {
+  it("upserts a normalized email for a valid early-access kit and reports success", async () => {
     addToWaitlistMock.mockResolvedValue(undefined);
     const res = await joinKitWaitlist(
       WAITLIST_IDLE,
@@ -45,7 +45,7 @@ describe("joinKitWaitlist", () => {
     expect(addToWaitlistMock).not.toHaveBeenCalled();
   });
 
-  it("rejects a slug that is not an open waitlist (e.g. a piloting kit)", async () => {
+  it("rejects a slug that is not an open waitlist (e.g. a pilot-completed kit)", async () => {
     const res = await joinKitWaitlist(
       WAITLIST_IDLE,
       form({ email: "v@x.com", slug: "qkit" }),

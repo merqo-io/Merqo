@@ -12,7 +12,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
     rows: [
       {
         q: "What is Merqo?",
-        a: 'Merqo is the house brand behind a family of small-business tools ("kits") for Singapore micro/small sellers. qkit is piloting, and loopkit, paykit, stockkit, and printkit are in build.',
+        a: 'Merqo is the house brand behind a family of small-business tools ("kits") for Singapore micro/small sellers. qkit finished its pilot in Sep 2026 and is open for founding vendors, and loopkit, paykit, stockkit, and printkit are deployed, in early access.',
       },
       {
         q: "Who is behind Merqo?",
@@ -20,7 +20,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
       },
       {
         q: "What does each kit do?",
-        a: "qkit is piloting (running in a pilot): take orders and run your queue from a QR code, with no app and no hardware. loopkit, paykit, stockkit and printkit are in build (built, not yet tried with vendors): loopkit is stamp cards and points, paykit shows a PayNow QR and you confirm each payment, stockkit tracks stock in and out, and printkit prints qkit orders on a Bluetooth printer.",
+        a: "qkit finished its pilot in Sep 2026 and is open for founding vendors: take orders and run your queue from a QR code, with no app and no hardware. loopkit, paykit, stockkit and printkit are deployed, in early access: loopkit is stamp cards and points, paykit shows a PayNow QR and you confirm each payment, stockkit tracks stock in and out, and printkit prints qkit orders on a Bluetooth printer.",
       },
     ],
   },
@@ -46,7 +46,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
       },
       {
         q: "Do the kits work together?",
-        a: "Two links are in build: paykit showing a PayNow QR on a qkit order page, and loopkit offering a stamp on a qkit order page. stockkit is not linked to the others.",
+        a: "Two links are still being built: paykit showing a PayNow QR on a qkit order page, and loopkit offering a stamp on a qkit order page. stockkit is not linked to the others.",
       },
       {
         q: "Which plan would suit me?",
@@ -72,7 +72,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
     rows: [
       {
         q: "How do I join the waitlist?",
-        a: "Open the waitlist page, pick a kit and type your email. Only kits that are in build are listed: loopkit, paykit, stockkit and printkit.",
+        a: "Open the waitlist page, pick a kit and type your email. Every kit except qkit is listed: loopkit, paykit, stockkit and printkit.",
       },
       {
         q: "What happens to my email on the waitlist?",
