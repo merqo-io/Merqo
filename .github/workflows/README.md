@@ -18,7 +18,7 @@ this private repo's free tier).
   landing/login flow); `e2e-admin` ("e2e (admin interaction)" — Playwright
   admin-console interaction flows against a real local Supabase instance);
   `changelog` (PR-only, `skip-changelog` bypass); `readme-freshness`
-  (PR-only, `skip-readme-check` bypass); `comment-hygiene` (PR-only,
+  (PR-only, CHANGELOG.md exempt, `skip-readme-check` bypass); `comment-hygiene` (PR-only,
   hard-gates change-narration comments in added lines,
   `skip-comment-check` bypass); `db` ("db (migrations + pgTAP RLS)").
 - `security.yml` — gitleaks secret scan + the fail-closed `.claude/deps-gate.sh` dependency audit, triggered on push

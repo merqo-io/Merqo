@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.23.2] - 2026-12-02
+
+### Changed
+
+- CI: the readme-freshness check no longer counts CHANGELOG.md files, so a changelog entry does not require a README edit.
+
 ### Fixed
 
 - `/admin/plan-orders` no longer shows a billing interval for Event Pass orders, which are one-off. Kit and bundle orders still show monthly or yearly.
