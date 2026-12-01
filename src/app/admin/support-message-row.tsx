@@ -18,7 +18,7 @@ export function SupportMessageRow({
       <div className="min-w-0">
         <p className="truncate font-medium">{message.email ?? "Unknown"}</p>
         <p className="truncate text-xs text-muted-foreground">
-          <span className="font-mono text-[10px] uppercase tracking-wide">
+          <span className="font-mono text-[0.625rem] uppercase tracking-wide">
             {message.kit_slug ?? "merqo"}
           </span>{" "}
           · {message.category}, {message.body}

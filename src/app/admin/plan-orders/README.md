@@ -8,7 +8,7 @@ Team-only list of vendor PayNow plan orders. Gated by the admin layout's
 ## Contents
 
 - `page.tsx`: `PlanOrdersPage` (`revalidate = 0`), the latest 50 orders with
-  vendor email, plan, interval, amount, a Founder badge, status, grant reference and who granted it.
+  vendor email, plan, interval (omitted for the one-off Event Pass), amount, a Founder badge, status, grant reference and who granted it.
   Shows orders that are paid but whose grant did not finish (confirmed, claim
   set, no grant reference) and orders paykit disagreed on (`problem`).
 - `order-buttons.tsx`: "Check payment", "Confirm payment" (paid-claimed orders,
