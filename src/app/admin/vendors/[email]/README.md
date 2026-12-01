@@ -31,7 +31,7 @@ own admin console separately.
   description) and uses the dashed-card empty state for no kits and for a
   vendor without a Merqo account.
 - `page.test.tsx` — also covers the subscription, event pass and push state
-  sections, the prefilled request, and a vendor with no Merqo account.
+  sections, the prefilled request, and a vendor with no Merqo account (system date pinned so fixture periods stay deterministic).
   Mocked-dependency coverage: renders a card only for
   active-status kits (not waitlist), renders no Activity section at all
   when the vendor has zero active kits, and calls `notFound()` when the
@@ -115,5 +115,3 @@ Money shows through `formatMoney` and relative times through `RelativeTime` (`@/
 The grant form parses the price with `parseDollarsToCents` and rejects a blank or malformed price in the browser; `grantSubscriptionAction` still validates `priceCents` as a non-negative integer. Event passes start at `startOfSgDay`.
 
 The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. The mint-event-pass button is the shared `AsyncSubmitButton`; change-plan stays a local small `Button`, because `AsyncSubmitButton` has no size prop and would be taller than the small select beside it.
-
-The page test pins the clock with fake timers so date-dependent output (subscription periods, relative times) does not drift with the real date.

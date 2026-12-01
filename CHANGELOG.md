@@ -6,9 +6,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Security
+### Fixed
 
-- Pinned the transitive `cross-spawn` to 7.1.0 or later with a pnpm override, fixing GHSA-ghv9-86vm-4v8m (Windows command injection).
+- `/admin/plan-orders` no longer shows a billing interval for Event Pass orders, which are one-off. Kit and bundle orders still show monthly or yearly.
+- The `block-no-verify.sh` guard now judges `cd <repo> && git commit` against the target repo even when the commit message spans several lines.
+
+## [0.22.1] - 2026-12-01
+
+### Fixed
+
+- The admin vendor detail page test pins the system date, so it no longer fails once its fixture dates pass.
+- Upgraded the transitive `cross-spawn` to 7.1.x via a pnpm override to clear a critical dependency advisory (GHSA-ghv9-86vm-4v8m).
 
 ## [0.22.0] - 2026-12-01
 
@@ -25,11 +33,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Vendors can pay for a Pro or bundle plan by PayNow monthly or yearly (S$19.90 a month or S$199 a year). Vendors still eligible for the Founders offer (qkit or all access, offer open with spots left, not already a founder) are charged the founder price and granted as founders. The server decides interval-based amount and founder status; the client only sends the interval. If the offer fills between order and confirmation the vendor is granted as a non-founder at the amount paid and the order shows a problem on `/admin/plan-orders`, which also shows each order's interval and a Founder badge. Ordering a different interval for the same plan cancels the vendor's other unpaid order first and is refused while one is paid or awaiting confirmation. Apply migration `0052` before deploying.
-
-### Fixed
-
-- `/admin/plan-orders` no longer shows a billing interval for Event Pass orders, which are one-off. Kit and bundle orders still show monthly or yearly.
-- The `block-no-verify.sh` guard now judges `cd <repo> && git commit` against the target repo even when the commit message spans several lines.
 
 ### Changed
 

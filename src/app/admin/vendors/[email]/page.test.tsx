@@ -173,7 +173,7 @@ describe("VendorDetailPage", () => {
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-11-30T00:00:00Z"));
+    vi.setSystemTime(new Date("2026-11-15T00:00:00Z"));
     vi.clearAllMocks();
     requireMerqoTeamMock.mockResolvedValue({ user: { id: "admin-1" } });
     getVendorGrantMock.mockResolvedValue(GRANT);
