@@ -95,7 +95,7 @@ export function provisionableKits(
   return kits.filter((k) => live.has(k.slug) && !linked.has(k.slug));
 }
 
-/** What the dashboard offers on an unadded kit's card. An in-build kit with no
+/** What the dashboard offers on an unadded kit's card. An early-access kit with no
  *  one-click provisioning has nothing to log in to yet, so it points at the
  *  waitlist instead of the kit's login. */
 export function kitCardAction(

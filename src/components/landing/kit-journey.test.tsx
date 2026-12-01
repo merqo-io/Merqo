@@ -39,7 +39,7 @@ describe("KitJourney", () => {
     expect(document.getElementById("kits")).not.toBeNull();
   });
 
-  it("adds an in-build kit by touch, with a waitlist link, and Reset clears it", async () => {
+  it("adds an early-access kit by touch, with a waitlist link, and Reset clears it", async () => {
     stubReducedMotion(false);
     stubScroll(() => 5000);
     const user = userEvent.setup();
@@ -83,11 +83,13 @@ describe("KitJourney", () => {
     expect(screen.getAllByRole("button", { name: /^Add / })).toHaveLength(4);
   });
 
-  it("labels qkit Piloting and every other kit In build, never live", () => {
+  it("labels qkit Pilot completed Sep 2026 and every other kit Deployed, never live", () => {
     stubReducedMotion(true);
     render(<KitJourney />);
-    expect(screen.getAllByText("Piloting").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("In build").length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText("Pilot completed Sep 2026").length,
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText("Deployed").length).toBeGreaterThan(0);
     expect(screen.queryByText(/\blive\b/i)).toBeNull();
   });
 });

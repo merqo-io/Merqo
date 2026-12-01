@@ -5,7 +5,7 @@ Public page rules (radius, shadow, hover and motion) are recorded in `DESIGN.md`
 House brand + operator console for a modular family of small-business tools
 ("kits") for Singapore micro/small sellers. `qkit` (queue/orders), `loopkit`
 (stamp-card loyalty), `paykit` (payments), `stockkit` (inventory), and `printkit` (order labels).
-`qkit` is in pilot; the others are in build (see `src/lib/kits.ts`). Landing copy states that each kit runs on its own and does not promise a single account across kits.
+`qkit` completed its pilot in Sep 2026; the other kits are deployed or in early access (see `src/lib/kits.ts`). Landing copy states that each kit runs on its own and does not promise a single account across kits.
 
 This app is the public brand landing plus a role-gated operator console:
 
