@@ -22,7 +22,9 @@ behavioral description of each hook and the events they're wired to.
   when the `cd` lands on a feature branch; anything looser keeps the starting
   directory as a candidate. A repo other than the project root is judged by its
   own branch, whatever the session's cwd. A heredoc commit message
-  (`-m "$(cat <<'EOF' ...)"`) and a trailing `| tail` keep the chain strict;
+  (`-m "$(cat <<'EOF' ...)"`), a quoted message spanning several lines
+  (`-m "title\n\nbody"`, joined into one line before the chain is checked) and
+  a trailing `| tail` keep the chain strict;
   `||`, `;`, a piped `cd`, or a `git` after a pipe do not.
 - `block-no-verify.test.sh` — regression tests for the hook (run `bash .claude/hooks/block-no-verify.test.sh`).
 - `user-prompt-guard.cjs` — reports injection phrases as advisory context and blocks embedded credentials (OWASP LLM02).

@@ -5,6 +5,7 @@ import { planOrdersEnabled } from "@/lib/plan-orders/flag";
 import { listRecentOrders, vendorEmail } from "@/lib/plan-orders/store";
 import { isStuckGrant } from "@/lib/plan-orders/service";
 import { OrderButtons } from "./order-buttons";
+import { intervalLabel } from "./order-label";
 
 export const revalidate = 0;
 
@@ -44,7 +45,9 @@ export default async function PlanOrdersPage() {
               <div className="min-w-0">
                 <p className="font-medium">
                   {emails.get(o.vendorId) ?? o.vendorId} · {o.planSlug} ·{" "}
-                  {o.interval === "year" ? "yearly" : "monthly"} ·{" "}
+                  {intervalLabel(o.planSlug, o.interval)
+                    ? `${intervalLabel(o.planSlug, o.interval)} · `
+                    : ""}
                   {formatMoney(o.amountCents)}
                   {o.founder ? (
                     <span className="ml-2 rounded-full border px-2 py-0.5 text-xs font-normal">
