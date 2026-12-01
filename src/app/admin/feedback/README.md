@@ -7,3 +7,5 @@ Page header follows the shared admin pattern (Admin eyebrow, display title equal
 Empty states use the shared `EmptyState size="compact"` from `@merqo/ui`; there is no local dashed box.
 
 The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`.
+
+The kit badge text is sized in rem so the text-size setting scales it.
