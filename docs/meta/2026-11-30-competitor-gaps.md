@@ -27,7 +27,7 @@ Added 2026-12-01: two more rivals are direct for hawkers. Hawker POS gives its s
 | Hawkers                                      | HitPay, Warely, Hawker POS, Rewardly | EPOS, Dinggo, Tabao Us, Take.app, Cococart, GrabFood, foodpanda |
 | Home-based preorder sellers (shopkit ground) | Dinggo, Tabao Us, Take.app, Cococart | none                                                            |
 
-Deliveroo exited Singapore (service ended 4 Mar 2026) and is not a competitor. Added 2026-12-01: Techzu, Exactflo and Choco Up were identified and are not competitors.
+Deliveroo reportedly exited Singapore (announced 25 Feb 2026, service ended 4 Mar 2026; news facts from search snippets only, not independently verified) and is not treated as a competitor. Added 2026-12-01: Techzu, Exactflo and Choco Up were identified and are not competitors.
 
 Rival facts relevant to shopkit, reachkit and the hub:
 
@@ -108,7 +108,7 @@ No rival gap was found for stockkit. No rival gap was found for printkit, but it
 
 ## Open questions
 
-- Kit status mismatch, recorded and not fixed: `src/lib/kits.ts` marks qkit `"piloting"` (`src/lib/kits.ts:102`) and the other kits `"in-build"` (`src/lib/kits.ts:117`, `:133`, `:148`, `:163`). `PRODUCT.md` (lines 38-42 in the main checkout copy, which is not tracked on `staging`) calls qkit, loopkit, paykit and stockkit "live". Which is right for each kit is undecided, and the wrong one should be fixed in a separate change.
+- Kit status mismatch, recorded and not fixed: `src/lib/kits.ts` marks qkit `"piloting"` (`src/lib/kits.ts:102`) and the other kits `"in-build"` (`src/lib/kits.ts:117`, `:133`, `:148`, `:163`). `PRODUCT.md` (lines 38-42 in the main checkout copy, which is not tracked on `staging`) calls qkit, loopkit, paykit and stockkit "live". Which is right for each kit is undecided, and which source is correct is still to be decided.
 - Does the one-dashboard-versus-kit-split tradeoff cost onboarding in practice?
 - Added 2026-12-01: does Rewardly's one-product bundle change how hawkers compare it with the kit split? Nothing is scheduled; raise it only when a paying vendor asks.
 
@@ -123,6 +123,8 @@ No rival gap was found for stockkit. No rival gap was found for printkit, but it
 - Added 2026-12-01, Hawker POS, Rewardly and EPOS: UENs (none stated on any site; a GoBusiness listing URL for EPOS contains "201529028W", which looks like a UEN but is unconfirmed as EPOS's own), independent reviews (none found), Hawker POS hardware prices, Rewardly and EPOS subscription prices, whether Rewardly confirms PayNow payments automatically, and whether Hawker POS or Rewardly serves event carts (not stated, absence not confirmed).
 - Added 2026-12-01, Choco Up: a different "getchocoup" product could not be ruled out.
 - Kit status (`src/lib/kits.ts` versus `PRODUCT.md`), as above.
+- That Dinggo is built on Lovable (inferred from hosting fingerprints).
+- Deliveroo, GrabFood and foodpanda news facts come from search snippets only. foodpanda's unofficial commission range (15% to 40%) is not official.
 
 ## Parent
 

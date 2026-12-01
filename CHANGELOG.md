@@ -4,7 +4,17 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.22.0] - 2026-12-01
+
+### Added
+
+- The dashboard and admin account menu has a "Text size" row (A-, percent reset, A+). The choice is saved per browser under `merqo:scale:dashboard`.
+
+### Changed
+
+- Repinned `@merqo/ui` to 0.67.0 (8d2da3a), which also takes in 0.66.0. Page titles, card titles and stat values render one size smaller, and dialog titles, form labels and select triggers follow the shared type scale.
+
+## [0.21.0] - 2026-12-01
 
 ### Added
 
@@ -12,6 +22,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The landing footer now uses the shared single-row `compact` layout, matching qkit, paykit, printkit, stockkit and loopkit. Wordmark, tagline, links, copyright and sign-in are unchanged.
 - Repinned `@merqo/ui` to 0.65.1 (35444a3), which also takes in 0.65.0. Vendors see the signed-in landing header with Dashboard sitting 4px from About at sm and up, the same gap as FAQ to About. `fetchPlanCatalog` now reads only the flat Event Pass shape `{price_cents, days}`, which `/api/plans` already serves; no merqo code changed.
 - The Record payment button uses the shared `AsyncSubmitButton`. Login and reset-password map auth errors with the shared `authErrorMessage` and `authErrorKind`, and `isAlreadyRegistered` is removed. The other inline pending buttons stay local because `AsyncSubmitButton` has no `disabled`, `onClick`, size or variant props.
 - The plan-orders and admin plan-orders READMEs now describe the Confirm payment flow, including the `not_confirmable`, `already_confirmed`, `paykit_not_found` and `mismatch` outcomes and the `onConfirmed` callback.

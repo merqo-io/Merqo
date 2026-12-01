@@ -13,6 +13,7 @@ export function Footer({ showSignIn = true }: { showSignIn?: boolean }) {
   return (
     <SharedFooter
       kitName="merqo"
+      layout="compact"
       tagline={"Simple tools for Singapore’s small sellers."}
       copyright="© 2026 Merqo"
       signInLabel="Sign in →"

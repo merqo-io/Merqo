@@ -112,6 +112,7 @@ export function DashboardNav({
         subtitle: accountLabel,
       }}
       signOutAction={signOutAction}
+      textSizeKey="merqo:scale:dashboard"
       showPlanItem={false}
       switchKits={switchKits}
       getHelp={{
