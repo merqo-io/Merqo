@@ -1,6 +1,6 @@
 {
   "name": "merqo",
-  "version": "0.16.1",
+  "version": "0.22.1",
   "private": true,
   "packageManager": "pnpm@11.10.0",
   "engines": {
@@ -23,7 +23,7 @@
     "prepare": "husky"
   },
   "dependencies": {
-    "@merqo/ui": "github:merqo-io/merqo-ui#35444a3c9f5f02df1a46a508fca894c00de06556",
+    "@merqo/ui": "github:merqo-io/merqo-ui#8d2da3abcb4e5c3bab2b3a3482c740797e2d5c03",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "2.110.0",
     "class-variance-authority": "^0.7.1",
