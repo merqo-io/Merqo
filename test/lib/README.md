@@ -16,7 +16,7 @@ names one-to-one. Audit-log fixtures use live actions only. Kit URL fixtures use
 - `funnel.test.ts` — the onboarding funnel counts in `src/lib/funnel.ts`.
 - `health.test.ts` — the `reporting`/`lagging`/`down` classifier in `src/lib/health.ts`.
 - `kit-action-request.test.ts` — `src/lib/kit-action-request.ts`'s shared `fetchKitJson` helper (network/HTTP/parse/schema failure modes).
-- `kits.test.ts` — the kit family config in `src/lib/kits.ts` (slugs, piloting/in-build/planned status, waitlistable slugs, hrefs).
+- `kits.test.ts` — the kit family config in `src/lib/kits.ts` (slugs, pilot-completed/early-access status, waitlistable slugs, hrefs).
 - `merqo-vendor-profile.test.ts` — the vendor-profile RPC wrapper.
 - `metrics-client.test.ts` — the platform metrics fetch + schema validation.
 - `nps.test.ts` — NPS bucketing/scoring in `src/lib/nps.ts`.

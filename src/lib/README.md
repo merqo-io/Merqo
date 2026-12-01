@@ -53,7 +53,7 @@ contracts; mocked network tests do not establish those database guarantees.
 
 `health.ts`, `overview.ts`, `funnel.ts`, `nps.ts` and `savings.ts` derive
 console and dashboard figures (`countHealth` counts each kit once, so a lagging kit is not also "reporting"). Funnel counts are distinct populations, so do not
-report them as nested conversion stages. `kits.ts` is the family configuration (each kit's readiness, `piloting` or `in-build`, its plain-language `outcome` label used in the landing kit nav, and URL
+report them as nested conversion stages. `kits.ts` is the family configuration (each kit's readiness, `pilot-completed` or `early-access`, its plain-language `outcome` label used in the landing kit nav, and URL
 defaults to `https://<kit>.merqo.io`, overridable with `NEXT_PUBLIC_<KIT>_URL`);
 `format.ts` provides `computeTrend`; money and relative times come from `@merqo/ui` (`formatMoney`, `Timestamp`). The form label and error class strings come from `@merqo/ui` (`FORM_LABEL_CLASS`, `FORM_ERROR_CLASS`).
 Singapore date keys come from `sgDayKey` in `@merqo/ui` (invalid input gives an empty string, it does not throw); `sg-day-key.test.ts` pins the 16:00Z to 24:00Z window, where the Singapore date is a day ahead of UTC.

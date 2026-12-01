@@ -15,8 +15,8 @@ per file. Presentational only — no data fetching, no client state beyond the
   `/admin`) as the end slot. The signed-in end is `@merqo/ui`'s `LandingAccountNav` (Dashboard link, account menu with Switch products, help and feedback), fed by `toNavUser`, with no `LinkComponent` (`next/link` is not serializable from a Server Component; `AppLinkProvider` in the root layout supplies it); `Nav` takes `user` (a `NavUser`) rather than the old `authed`/`account` pair. Header padding/logo size (`px-5 py-4`,
   `text-3xl`) matches qkit's landing nav exactly.
 - `hero.tsx` — headline, paragraph and CTAs (same `/post-login` routing as `nav.tsx`). The product object is `kit-switcher.tsx`.
-- `kit-switcher.tsx` — client group of `aria-pressed` toggle buttons over `KITS` (each 44px tall). Server-renders qkit; every other kit shows its `KIT_STATUS_LABEL` and `KIT_STATUS_EXPLAINER`, so in-build kits never read as live.
-- `kit-journey.tsx` — client three-step `Journey` (`id="kits"`) on the shared `@merqo/ui` pieces. Watch builds qkit into the stack from scroll position (`useScrollPlay`, rewinds on scroll up). Tap adds in-build kits with `PressButton`, each block linking to its waitlist, plus Reset; reduced motion rests on the full stack. Manage lists every kit.
+- `kit-switcher.tsx` — client group of `aria-pressed` toggle buttons over `KITS` (each 44px tall). Server-renders qkit; every other kit shows its `KIT_STATUS_LABEL` and `KIT_STATUS_EXPLAINER`, so early-access kits never read as live.
+- `kit-journey.tsx` — client three-step `Journey` (`id="kits"`) on the shared `@merqo/ui` pieces. Watch builds qkit into the stack from scroll position (`useScrollPlay`, rewinds on scroll up). Tap adds early-access kits with `PressButton`, each block linking to its waitlist, plus Reset; reduced motion rests on the full stack. Manage lists every kit.
 - `faq.tsx` — three `FaqRows` plus a link to `/faq`, which still answers the longer list.
 - `closing.tsx` — `ClosingCall` with `PRICING_LINE` and the sign-in or dashboard CTA.
 - `footer.tsx` — single-row site footer matching qkit's landing footer
@@ -29,7 +29,7 @@ per file. Presentational only — no data fetching, no client state beyond the
 - `footer.test.tsx` — asserts the wordmark link, tagline, copyright line,
   sign-in link, the About and FAQ links, and the Terms/Privacy footer links all
   render.
-- `waitlist-form.tsx` — kit picker + email capture for the in-build kits, with
+- `waitlist-form.tsx` — kit picker + email capture for the early-access kits, with
   the "We may email you" notice; rendered by `/waitlist`.
 - `@/components/brand/wordmark` — the shared Merqo brand mark.
 - `BackToTop` — shared scroll-to-top control imported from `@merqo/ui`.
@@ -52,7 +52,7 @@ back-to-top), plus a sticky mobile CTA bar rendered directly in `page.tsx`.
 
 Buttons, inputs, labels, selects, switches and tooltips used here, and cn, are imported from `@merqo/ui/primitives`; there are no local copies.
 
-Kit status badges (`gold` for piloting, `muted` otherwise) use the shared `Badge`.
+Kit status badges (`gold` for pilot completed, `muted` otherwise) use the shared `Badge`.
 
 `kit-switcher.tsx` announces the selected kit through the shared `LiveRegion`; `waitlist-form.tsx` uses `AsyncSubmitButton`. `kit-journey.tsx` keeps its local press-driven `useTapStack`, which the shared `useScrollPlay` does not cover.
 

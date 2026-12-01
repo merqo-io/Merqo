@@ -22,7 +22,7 @@ describe("Hero", () => {
 });
 
 describe("Hero kit switcher", () => {
-  it("server-renders qkit as Piloting", () => {
+  it("server-renders qkit as Pilot completed Sep 2026", () => {
     render(<Hero />);
     expect(screen.getByRole("button", { name: "Take orders" })).toHaveAttribute(
       "aria-pressed",
@@ -30,10 +30,10 @@ describe("Hero kit switcher", () => {
     );
     expect(
       screen.getByRole("group", { name: "Selected kit" }),
-    ).toHaveTextContent("Piloting");
+    ).toHaveTextContent("Pilot completed Sep 2026");
   });
 
-  it("switches to an in-build kit by touch and shows In build", async () => {
+  it("switches to an early-access kit by touch and shows Deployed", async () => {
     const user = userEvent.setup();
     render(<Hero />);
     await user.pointer({
@@ -46,8 +46,8 @@ describe("Hero kit switcher", () => {
     );
     const panel = screen.getByRole("group", { name: "Selected kit" });
     expect(panel).toHaveTextContent("paykit");
-    expect(panel).toHaveTextContent("In build");
-    expect(panel).not.toHaveTextContent("Piloting");
+    expect(panel).toHaveTextContent("Deployed");
+    expect(panel).not.toHaveTextContent("Pilot completed");
   });
 
   it("has no trust strip", () => {
