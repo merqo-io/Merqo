@@ -31,7 +31,7 @@ own admin console separately.
   description) and uses the dashed-card empty state for no kits and for a
   vendor without a Merqo account.
 - `page.test.tsx` — also covers the subscription, event pass and push state
-  sections, the prefilled request, and a vendor with no Merqo account.
+  sections, the prefilled request, and a vendor with no Merqo account (system date pinned so fixture periods stay deterministic).
   Mocked-dependency coverage: renders a card only for
   active-status kits (not waitlist), renders no Activity section at all
   when the vendor has zero active kits, and calls `notFound()` when the
