@@ -63,7 +63,8 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
   gold only), so it stays readable on the gold tint in dark mode.
 - `support-message-row.tsx` — `SupportMessageRow({ message })`. One row in the
   "Needs attention" support-message list; shows which kit a message came from
-  (`kit_slug`, `null` renders as "merqo") plus category and body.
+  (`kit_slug`, `null` renders as "merqo") plus category and body. The kit badge
+  is sized in rem so the text-size setting scales it.
 - `resolve-support-message-button.tsx` — `ResolveSupportMessageButton({ id })`
   client component; calls `resolveSupportMessageAction` in a transition and
   toasts on failure.

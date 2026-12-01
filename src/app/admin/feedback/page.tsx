@@ -118,7 +118,7 @@ export default async function AdminFeedbackPage() {
             <div key={f.id} className="rounded-xl border bg-card p-4 shadow-sm">
               <div className="flex items-center justify-between gap-3">
                 <span className="flex items-center gap-2">
-                  <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                  <span className="font-mono text-[0.625rem] uppercase tracking-wide text-muted-foreground">
                     {f.kit_slug}
                   </span>
                   <span className="rounded-full bg-primary/10 px-2 py-0.5 font-mono text-xs font-semibold text-primary">
