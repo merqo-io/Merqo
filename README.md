@@ -235,7 +235,7 @@ secrets and administrative writes use server-only service clients, so
   you message the bot first), and security bumps of `next` to `16.3.4`
   and `16.4.6` (GHSA-mfr8-8qww-v76h), `browserslist` to `4.28.9`, and `vitest` to `4.1.11`, and a `vitest.config.ts`
   `testTimeout` bump from 10s to 30s fixing a real test-isolation leak where a
-  timed-out test skipped its cleanup and bled a stale render into the next test)
+  timed-out test skipped its cleanup and bled a stale render into the next test, and a fixed clock in the vendor detail page test so it no longer depends on real dates)
 - Agent reference docs split out of `AGENTS.md`: `docs/FILE-LAYOUT.md`,
   `docs/DATA-MODEL.md`, `docs/meta/ai-harness-reference.md` and
   `docs/meta/templatecentral-adoption-log.md`.
