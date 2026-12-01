@@ -305,3 +305,5 @@ Sign-in and profile error copy is plain and action-specific; the login and reset
 Admin pages use a shared header pattern and per-route titles (see `src/app/admin/README.md`). Font sizes are rem-only so the text-size setting scales them; the admin kit badges now use `text-[0.625rem]` instead of `text-[10px]`.
 
 Admin and Telegram user-facing copy uses plain sentences, "Could not" wording and no em dashes.
+
+The CI readme-freshness check ignores CHANGELOG.md files, so a changelog entry alone does not need a README edit.
