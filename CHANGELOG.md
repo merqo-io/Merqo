@@ -4,11 +4,16 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.23.2] - 2026-12-01
+## [Unreleased]
 
 ### Changed
 
 - CI: the readme-freshness check no longer counts CHANGELOG.md files, so a changelog entry does not require a README edit.
+
+### Fixed
+
+- `/admin/plan-orders` no longer shows a billing interval for Event Pass orders, which are one-off. Kit and bundle orders still show monthly or yearly.
+- The `block-no-verify.sh` guard now judges `cd <repo> && git commit` against the target repo even when the commit message spans several lines.
 
 ## [0.23.1] - 2026-12-01
 
