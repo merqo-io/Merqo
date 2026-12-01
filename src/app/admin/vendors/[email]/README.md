@@ -32,6 +32,8 @@ own admin console separately.
   vendor without a Merqo account.
 - `page.test.tsx` — also covers the subscription, event pass and push state
   sections, the prefilled request, and a vendor with no Merqo account.
+  It fixes the clock at 2026-11-15 because the page compares subscription
+  periods against `Date.now()`.
   Mocked-dependency coverage: renders a card only for
   active-status kits (not waitlist), renders no Activity section at all
   when the vendor has zero active kits, and calls `notFound()` when the
