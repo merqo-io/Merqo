@@ -123,7 +123,7 @@
       "path": ".claude/regen-harness.sh"
     },
     ".github/workflows/ci.yml": {
-      "origin_hash": "37583a9470978f2293d0fb9f616b100da785939f595a3c93b42812c32d76c8fd",
+      "origin_hash": "8008401f77250350e7f1b49cf51153581d4fe27fdb6ff375b8125e346ab711e7",
       "path": ".github/workflows/ci.yml"
     }
   }
