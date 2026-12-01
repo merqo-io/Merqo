@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createHash } from "node:crypto";
 import { render, screen } from "@testing-library/react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const {
   requireMerqoTeamMock,
@@ -167,7 +167,13 @@ const GRANT = {
 };
 
 describe("VendorDetailPage", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-30T00:00:00Z"));
     vi.clearAllMocks();
     requireMerqoTeamMock.mockResolvedValue({ user: { id: "admin-1" } });
     getVendorGrantMock.mockResolvedValue(GRANT);
