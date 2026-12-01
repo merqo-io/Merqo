@@ -5,19 +5,19 @@
  * kit here must have a matching `merqo.products` row for the vendor_links FK.
  */
 
-/** Readiness ladder. `piloting` needs a real pilot in the field; every kit
- *  without that proof is `in-build`. */
-export type KitStatus = "piloting" | "in-build";
+/** Readiness ladder. `pilot-completed` needs a real pilot that has finished
+ *  in the field; every kit without that proof is `early-access`. */
+export type KitStatus = "pilot-completed" | "early-access";
 
 export const KIT_STATUS_LABEL: Record<KitStatus, string> = {
-  piloting: "Piloting",
-  "in-build": "In build",
+  "pilot-completed": "Pilot completed Sep 2026",
+  "early-access": "Deployed",
 };
 
 /** One line under each kit's badge saying what the badge means. */
 export const KIT_STATUS_EXPLAINER: Record<KitStatus, string> = {
-  piloting: "Running in a pilot",
-  "in-build": "Built, not yet tried with vendors",
+  "pilot-completed": "Open for founding vendors",
+  "early-access": "Early access",
 };
 
 /** The only pricing statement on the hub's public pages. */
@@ -99,7 +99,7 @@ export const KITS: Kit[] = [
       "Order dashboard",
       "Works on any phone, no app needed",
     ],
-    status: "piloting",
+    status: "pilot-completed",
     href: QKIT_URL,
   },
   {
@@ -112,9 +112,9 @@ export const KITS: Kit[] = [
     features: [
       "Digital stamp cards and points",
       "Custom rewards you set",
-      "Stamps for qkit orders",
+      "Free stamps on every qkit order",
     ],
-    status: "in-build",
+    status: "early-access",
     href: LOOPKIT_URL,
   },
   {
@@ -123,14 +123,14 @@ export const KITS: Kit[] = [
     outcome: "Get paid",
     tagline: "Show a PayNow QR, and confirm each payment when it lands.",
     description:
-      'Show a PayNow QR at checkout. The customer pays in their banking app and taps "I\'ve paid", then you confirm it. The money goes straight to you, never through Merqo.',
+      'Show a PayNow QR at checkout. The customer pays in their banking app and taps "I\'ve paid", then you confirm it. The money goes straight to you, and Merqo never holds your money.',
     features: [
       "PayNow QR for each payment",
       'Customer taps "I\'ve paid"',
       "You confirm every payment",
       "Works with qkit orders",
     ],
-    status: "in-build",
+    status: "early-access",
     href: PAYKIT_URL,
   },
   {
@@ -145,7 +145,7 @@ export const KITS: Kit[] = [
       "Ingredient and product cost breakdown",
       "Low-stock flag on your dashboard",
     ],
-    status: "in-build",
+    status: "early-access",
     href: STOCKKIT_URL,
   },
   {
@@ -154,18 +154,18 @@ export const KITS: Kit[] = [
     outcome: "Print orders",
     tagline: "Print qkit orders on a Bluetooth printer.",
     description:
-      "printkit turns each order from a qkit booth into a label for your printer. In build, not yet tried with vendors.",
+      "printkit prints each order from a qkit booth on your Bluetooth printer. Single-printer order tickets are free; routing to several printers and labels are Pro.",
     features: [
-      "Prints each qkit order as a label",
-      "Bluetooth printer",
+      "Print each qkit order on one printer, free",
+      "Routing to several printers and labels are Pro",
       "Works with qkit orders",
     ],
-    status: "in-build",
+    status: "early-access",
     href: PRINTKIT_URL,
   },
 ];
 
-/** Kits a visitor can join the waitlist for: every kit still in build. */
+/** Kits a visitor can join the waitlist for: every kit except the one that finished its pilot. */
 export const WAITLISTABLE_SLUGS = KITS.filter(
-  (k) => k.status === "in-build",
+  (k) => k.status === "early-access",
 ).map((k) => k.slug);

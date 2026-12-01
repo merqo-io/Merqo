@@ -37,7 +37,7 @@ import DashboardPage from "@/app/dashboard/(app)/page";
 describe("DashboardPage — Ready to add kits", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("still shows a KitDiscoveryCard for paykit (in build, no provisioning capability), linking to the waitlist instead of an activate button; loopkit gets the activate button", async () => {
+  it("still shows a KitDiscoveryCard for paykit (early access, no provisioning capability), linking to the waitlist instead of an activate button; loopkit gets the activate button", async () => {
     requireVendorSessionMock.mockResolvedValue({
       user: { id: "u1", email: "v@x.com" },
       isTeam: false,
@@ -85,7 +85,7 @@ describe("DashboardPage — Ready to add kits", () => {
       screen.getByTestId("activate-kits-button-loopkit"),
     ).toBeInTheDocument();
 
-    // paykit is in build and not provisionable, so its card links to the
+    // paykit is early access and not provisionable, so its card links to the
     // waitlist instead of an activate button or the kit's login.
     expect(
       screen.queryByTestId("activate-kits-button-paykit"),

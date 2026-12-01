@@ -56,7 +56,7 @@ describe("WaitlistPage", () => {
     expect(screen.getByTestId("nav-label")).toHaveTextContent("My Stall");
   });
 
-  it("preselects an in-build kit from ?kit=", async () => {
+  it("preselects an early-access kit from ?kit=", async () => {
     expect(await selected("paykit")).toBe("paykit");
   });
 
@@ -74,7 +74,7 @@ describe("WaitlistPage", () => {
     expect(await selected(["nope", "paykit"])).toBe("");
   });
 
-  it("lists only in-build kits and shows the consent copy", async () => {
+  it("lists only early-access kits and shows the consent copy", async () => {
     await selected("stockkit");
     const options = screen
       .getAllByRole("option")

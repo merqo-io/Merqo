@@ -21,7 +21,7 @@ console, auth, and shared account pages.
 - `faq/` - public `/faq` page: shared `FaqPage` from `@merqo/ui` inside the same `Nav`/`Footer`; see its README.
 - `which-plan/` - public `/which-plan` page: a plan suggestion per vendor type, no prices; see its README.
 - Every public page (landing, about, faq, waitlist) passes `await getLandingNavUser(user)` (`src/lib/landing-nav-user.ts`) to `Nav`, so a signed-in visitor gets the account menu, labelled with the stall name the dashboard shows, with Sign out beside the Dashboard link.
-- `waitlist/` — public `/waitlist?kit=<slug>` page: the waitlist form with the in-build kit preselected; see its README.
+- `waitlist/` — public `/waitlist?kit=<slug>` page: the waitlist form with the early-access kit preselected; see its README.
 - `apple-icon.tsx` — `AppleIcon` route handler; renders a 180×180 PNG for iOS home-screen touch icons.
 - `auth/` — Supabase auth callback route (OAuth code exchange) and `confirm/` (own-domain email links: forwards kit links, verifies merqo links).
 - `dashboard/` — vendor dashboard: `(app)/` (the dashboard itself — overview + kit discovery, open to every signed-in user) and `profile/` (a redirect shim to `/profile` — `@merqo/ui`'s `AccountMenu` hardcodes its Profile link to `/dashboard/profile`, the convention every other kit follows, but Merqo's real shared account page lives at the top-level `/profile`).

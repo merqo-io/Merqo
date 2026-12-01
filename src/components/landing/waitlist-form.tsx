@@ -9,7 +9,7 @@ import { UPDATES_OPT_IN_WORDING } from "@/lib/waitlist-consent";
 const INPUT =
   "h-9 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
-/** Email capture for an in-build kit. Works as a plain form action. */
+/** Email capture for an early-access kit. Works as a plain form action. */
 export function WaitlistForm({
   kits,
   initialSlug,

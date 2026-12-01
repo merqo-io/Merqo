@@ -49,7 +49,7 @@ export default async function DashboardPage() {
   const liveProducts = await loadLiveProducts();
   // "Ready to add" shows a card for every kit the vendor doesn't already have
   // (addableKits). provisionableSlugs narrows which of those get the
-  // ActivateKitsButton; the rest link to the waitlist (in-build kits) or the
+  // ActivateKitsButton; the rest link to the waitlist (early-access kits) or the
   // kit's own login (see kitCardAction).
   const readyToAdd = addableKits(links);
   const provisionableSlugs = new Set(
