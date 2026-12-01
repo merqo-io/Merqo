@@ -198,19 +198,20 @@ describe("AccountMenu", () => {
       "Get help",
       "Feedback",
       "Theme · System",
-      "A-",
-      "100%",
-      "A+",
+      "Text size · 100%",
       "Sign out",
     ]);
   });
 
-  it("account menu shows the shared Text size row", async () => {
+  it("account menu shows the Preferences label and Text size submenu", async () => {
     const user = userEvent.setup();
     render(<AccountMenu accountLabel="team@merqo.io" avatarUrl={null} />);
     await user.click(screen.getByRole("button", { name: /account menu/i }));
 
-    expect(screen.getByText("Text size")).toBeInTheDocument();
+    expect(screen.getByText("Preferences")).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "Text size · 100%" }),
+    ).toBeInTheDocument();
   });
 
   it("renders the optional switch link as an extra menu item", async () => {

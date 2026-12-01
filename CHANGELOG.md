@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-02
+
+### Changed
+
+- Repinned `@merqo/ui` to 0.68.0 (5a08fd8). In the account menu, Text size is now a "Text size · 100%" submenu with a preset list from 75% to 200%, under a new Preferences label.
+
 ## [0.23.2] - 2026-12-02
 
 ### Changed
