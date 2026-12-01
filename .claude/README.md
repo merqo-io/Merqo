@@ -29,6 +29,7 @@ map of what lives where.
   per file, `templatecentral_version`), checked by `verify-harness.sh` on
   pre-push and in CI against committed HEAD blobs. The AGENTS.md entry was re-blessed after
   its content moved into docs/ (only its first 30 lines are injected at session start).
+  The baseline is re-blessed by a human whenever a tracked file changes (e.g. the `ci.yml` readme-freshness CHANGELOG exemption).
 - `verify-harness.sh` / `regen-harness.sh` — drift check / human-run baseline
   regen for the files listed in `harness.json`.
 

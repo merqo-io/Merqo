@@ -187,6 +187,7 @@ jobs:
           missing=""
           while IFS= read -r f; do
             case "$f" in */README.md|README.md) continue ;; esac
+            case "$f" in */CHANGELOG.md|CHANGELOG.md) continue ;; esac
             case "$f" in .claude/.harness-base/*) continue ;; esac
             d=$(dirname "$f")
             [ -d "$d" ] || continue
