@@ -96,7 +96,7 @@ describe("tilesForLinks lastVerifiedAt passthrough", () => {
   });
 });
 
-const kit = (slug: string, status: "piloting" | "in-build") => ({
+const kit = (slug: string, status: "pilot-completed" | "early-access") => ({
   slug,
   name: slug,
   outcome: "Outcome",
@@ -108,7 +108,7 @@ const kit = (slug: string, status: "piloting" | "in-build") => ({
 });
 
 describe("addableKits", () => {
-  const kits = [kit("qkit", "piloting"), kit("loopkit", "in-build")];
+  const kits = [kit("qkit", "pilot-completed"), kit("loopkit", "early-access")];
 
   it("includes every kit the vendor has no vendor_links row for", () => {
     const out = addableKits([], kits);
@@ -129,9 +129,9 @@ describe("provisionableKits", () => {
   // route, so it is absent from `liveSlugs` (derived from
   // merqo.products.provision_secret).
   const kits = [
-    kit("qkit", "piloting"),
-    kit("loopkit", "in-build"),
-    kit("paykit", "in-build"),
+    kit("qkit", "pilot-completed"),
+    kit("loopkit", "early-access"),
+    kit("paykit", "early-access"),
   ];
   const liveSlugs = new Set(["qkit", "loopkit"]);
 
@@ -177,9 +177,13 @@ describe("hasActiveLinkFor", () => {
 });
 
 describe("kitCardAction", () => {
-  it("activates a provisionable kit, waitlists an in-build kit, logs in to a piloting kit", () => {
-    expect(kitCardAction(kit("loopkit", "in-build"), true)).toBe("activate");
-    expect(kitCardAction(kit("paykit", "in-build"), false)).toBe("waitlist");
-    expect(kitCardAction(kit("qkit", "piloting"), false)).toBe("login");
+  it("activates a provisionable kit, waitlists an early-access kit, logs in to a pilot-completed kit", () => {
+    expect(kitCardAction(kit("loopkit", "early-access"), true)).toBe(
+      "activate",
+    );
+    expect(kitCardAction(kit("paykit", "early-access"), false)).toBe(
+      "waitlist",
+    );
+    expect(kitCardAction(kit("qkit", "pilot-completed"), false)).toBe("login");
   });
 });

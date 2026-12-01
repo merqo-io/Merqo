@@ -18,7 +18,7 @@ import {
 } from "@/lib/kits";
 
 const FIRST_KIT = KITS[0];
-const ADDABLE = KITS.filter((k) => k.status === "in-build");
+const ADDABLE = KITS.filter((k) => k.status === "early-access");
 const ADDABLE_SLUGS = ADDABLE.map((k) => k.slug);
 
 const BUTTON =
@@ -63,7 +63,7 @@ function KitBlock({ kit, waitlist }: { kit: Kit; waitlist?: boolean }) {
         <span className="font-mono text-xs text-muted-foreground">
           {kit.name}
         </span>
-        <Badge variant={kit.status === "piloting" ? "gold" : "muted"}>
+        <Badge variant={kit.status === "pilot-completed" ? "gold" : "muted"}>
           {KIT_STATUS_LABEL[kit.status]}
         </Badge>
       </div>
@@ -185,7 +185,7 @@ export function KitJourney() {
           <JourneyStep
             label="Watch"
             heading="Start with one kit."
-            say="qkit is piloting, for booth ordering and queues. loopkit, paykit, stockkit and printkit are in build."
+            say="qkit finished its pilot in Sep 2026 and is open for founding vendors. loopkit, paykit, stockkit and printkit are deployed, in early access."
             stage={<StartStage />}
           />
           <JourneyStep

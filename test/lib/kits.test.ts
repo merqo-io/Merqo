@@ -18,11 +18,11 @@ describe("kit family config", () => {
     ]);
   });
 
-  it("lists only qkit as piloting; the rest are in build", () => {
+  it("lists only qkit as pilot-completed; the rest are early-access", () => {
     const byStatus = (s: string) =>
       KITS.filter((k) => k.status === s).map((k) => k.slug);
-    expect(byStatus("piloting")).toEqual(["qkit"]);
-    expect(byStatus("in-build")).toEqual([
+    expect(byStatus("pilot-completed")).toEqual(["qkit"]);
+    expect(byStatus("early-access")).toEqual([
       "loopkit",
       "paykit",
       "stockkit",
@@ -32,12 +32,12 @@ describe("kit family config", () => {
 
   it("labels and explains each status without any live signal", () => {
     expect(KIT_STATUS_LABEL).toEqual({
-      piloting: "Piloting",
-      "in-build": "In build",
+      "pilot-completed": "Pilot completed Sep 2026",
+      "early-access": "Deployed",
     });
     expect(KIT_STATUS_EXPLAINER).toEqual({
-      piloting: "Running in a pilot",
-      "in-build": "Built, not yet tried with vendors",
+      "pilot-completed": "Open for founding vendors",
+      "early-access": "Early access",
     });
   });
 
@@ -55,7 +55,7 @@ describe("kit family config", () => {
     }
   });
 
-  it("only in-build kits are waitlistable", () => {
+  it("only early-access kits are waitlistable", () => {
     expect(WAITLISTABLE_SLUGS).toEqual([
       "loopkit",
       "paykit",
@@ -69,7 +69,7 @@ describe("kit family config", () => {
       "Charging starts 1 January 2027. Free stays free.",
     );
     for (const k of KITS) {
-      expect(k.features.join(" ")).not.toMatch(/free|pro tier/i);
+      expect(k.features.join(" ")).not.toMatch(/pro tier|S\$|\$\d/i);
     }
   });
 

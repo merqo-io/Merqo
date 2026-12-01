@@ -4,7 +4,7 @@ import { FaqRows } from "@merqo/ui";
 export const FAQ = [
   {
     q: "What is Merqo?",
-    a: 'Merqo is the house brand behind a family of small-business tools ("kits") for Singapore micro/small sellers. qkit is piloting, and loopkit, paykit, stockkit, and printkit are in build.',
+    a: 'Merqo is the house brand behind a family of small-business tools ("kits") for Singapore micro/small sellers. qkit finished its pilot in Sep 2026 and is open for founding vendors, and loopkit, paykit, stockkit, and printkit are deployed, in early access.',
   },
   {
     q: "Do I need to sign up for every kit separately?",

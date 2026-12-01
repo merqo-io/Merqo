@@ -4,11 +4,18 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.22.2] - 2026-12-01
+## [0.23.1] - 2026-12-01
 
 ### Fixed
 
 - The kit badges on the admin feedback page and the support-message list use `rem` font sizes, so the "Text size" setting scales them. Size is unchanged at 100%.
+
+## [0.23.0] - 2026-12-01
+
+### Changed
+
+- Kit status labels are now dated and true: qkit reads "Pilot completed Sep 2026" (open for founding vendors) and every other kit reads "Deployed, early access". The "Piloting" and "In build" labels and the copy built on them are gone from the landing, hero, closing and FAQ.
+- Kit feature copy: stamps on qkit orders are free (loopkit), paykit says Merqo never holds your money, and printkit says single-printer order tickets are free while multi-printer routing and labels are Pro.
 
 ## [0.22.1] - 2026-12-01
 

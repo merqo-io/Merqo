@@ -15,8 +15,9 @@ export function Hero({ authed = false }: { authed?: boolean }) {
         </h1>
         <p className="mt-5 max-w-md text-lg text-muted-foreground">
           Merqo builds a family of no-fuss tools for Singapore&rsquo;s small
-          sellers: hawkers, home businesses, and event-day pop-ups. qkit is in
-          pilot for orders and queues, and the rest of the family is in build.
+          sellers: hawkers, home businesses, and event-day pop-ups. qkit
+          finished its pilot in Sep 2026 and is open for founding vendors, and
+          the rest of the family is deployed, in early access.
         </p>
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
           <Button asChild size="lg" className="min-h-11">

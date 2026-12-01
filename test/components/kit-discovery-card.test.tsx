@@ -10,7 +10,7 @@ const qkit = {
   tagline: "Take orders and run your queue.",
   description: "Take orders and run your queue from a QR code.",
   features: ["QR ordering", "Live dashboard", "No app needed"],
-  status: "piloting" as const,
+  status: "pilot-completed" as const,
   href: "https://qkit.merqo.io",
 };
 
@@ -21,7 +21,7 @@ const loopkit = {
   tagline: "Stamp cards.",
   description: "Digital stamp cards that bring customers back.",
   features: ["Stamp cards", "Points", "Rewards"],
-  status: "in-build" as const,
+  status: "early-access" as const,
   href: "https://loopkit.merqo.io",
 };
 
