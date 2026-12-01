@@ -11,6 +11,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Kit status labels are now dated and true: qkit reads "Pilot completed Sep 2026" (open for founding vendors) and every other kit reads "Deployed, early access". The "Piloting" and "In build" labels and the copy built on them are gone from the landing, hero, closing and FAQ.
 - Kit feature copy: stamps on qkit orders are free (loopkit), paykit says Merqo never holds your money, and printkit says single-printer order tickets are free while multi-printer routing and labels are Pro.
 
+## [0.22.1] - 2026-12-01
+
+### Fixed
+
+- The admin vendor detail page test pins the system date, so it no longer fails once its fixture dates pass.
+- Upgraded the transitive `cross-spawn` to 7.1.x via a pnpm override to clear a critical dependency advisory (GHSA-ghv9-86vm-4v8m).
+
 ## [0.22.0] - 2026-12-01
 
 ### Added

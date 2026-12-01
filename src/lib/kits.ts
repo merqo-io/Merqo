@@ -123,7 +123,7 @@ export const KITS: Kit[] = [
     outcome: "Get paid",
     tagline: "Show a PayNow QR, and confirm each payment when it lands.",
     description:
-      'Show a PayNow QR at checkout. The customer pays in their banking app and taps "I\'ve paid", then you confirm it. The money goes straight to you, Merqo never holds your money.',
+      'Show a PayNow QR at checkout. The customer pays in their banking app and taps "I\'ve paid", then you confirm it. The money goes straight to you, and Merqo never holds your money.',
     features: [
       "PayNow QR for each payment",
       'Customer taps "I\'ve paid"',
