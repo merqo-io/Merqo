@@ -2,7 +2,7 @@
 
 ## Purpose
 
-One vendor's detail view in the Merqo-team console: which kits they're
+One vendor's detail view in the merqo-team console: which kits they're
 granted, a grant/revoke control per kit, a form to grant a new one, and —
 new here — a live cross-kit "Activity" section so an ops person can see
 what that vendor is actually doing on each kit without opening every kit's

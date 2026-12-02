@@ -28,8 +28,10 @@ Both login test files mock `useSearchParams` because the login page reads `?erro
 
 Money shows through `formatMoney` and relative times through `Timestamp`, both from `@merqo/ui`; there are no local copies of either.
 
-The kit-journey, hero and faq/waitlist page tests cover printkit and the outcome-first kit labels.
+The kit-journey, hero and faq/waitlist page tests cover PrintKit and the outcome-first kit labels.
 
 `plan-orders-pages.test.tsx` covers the admin plan-orders page and the dashboard `PlanOrdersSection` (flag off, empty, listed and failed reads, and the interval and Founder badge per order).
 
 The login tests expect the Google-specific and sign-up fallback errors from the shared `LoginForm`; the reset-password dom tests expect its field-level validation and the "Updating…" pending label; `product-tile.test.tsx` checks the unreachable tile keeps its name as an h3 with the status outside the heading.
+
+Tests assert display copy with the brand standard: kit names as QKit, PayKit, PrintKit, LoopKit and StockKit, and the umbrella brand as lowercase "merqo". Slugs such as `qkit` stay lowercase.

@@ -85,7 +85,7 @@ integration are verified separately.
 The shared CSP builder also allows the Vercel toolbar origin (`vercel.live`) outside production, and images allow `https://*.googleusercontent.com` for Google sign-in avatars.
 
 ate-limit.ts holds clientIp (x-vercel-forwarded-for, x-real-ip, then the last x-forwarded-for hop) and
-ateLimit, a Postgres fixed-window counter that fails open or closed per caller. An unresolvable IP is metered in one shared bucket at 10x the limit. earer-guard.ts fronts the kit-to-Merqo routes and elegram-limits.ts holds Telegram's 4096-character message cap.
+ateLimit, a Postgres fixed-window counter that fails open or closed per caller. An unresolvable IP is metered in one shared bucket at 10x the limit. earer-guard.ts fronts the kit-to-merqo routes and elegram-limits.ts holds Telegram's 4096-character message cap.
 
 `rate-limit.ts` is a thin wrapper that feeds the shared `@merqo/ui/kit-api` limiter a Postgres-backed store: the fixed-window limiter (`rate_limit_hit`, migration `0041`). `clientIp` resolves the caller from `x-vercel-forwarded-for`, then `x-real-ip`, then the last non-empty `x-forwarded-for` hop (never the spoofable first), only a value that parses as an IP address (`net.isIP`) is accepted; anything else, or nothing, becomes `unknown` and shares one bucket at 10x the route's limit. `bearer-guard.ts` fronts the `/api/merqo` routes with a 300/min per-IP cap (`legal-status` is exempt) and logs rejected bearers without the secret. `telegram-limits.ts` holds Telegram's 4096-character message cap. Counter failures fail open.
 

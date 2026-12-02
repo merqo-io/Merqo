@@ -36,7 +36,7 @@ or scoped to `dashboard/`/`landing/`.
   title + description) for the dashboard tour, kept free of any `driver.js`
   import so it's still node-unit-testable. The account-menu step targets
   `[data-tour="nav-account"]` — `@merqo/ui`'s `AccountMenu` trigger's own
-  hardcoded anchor, not a Merqo-chosen name. The "your kits" step's
+  hardcoded anchor, not a merqo-chosen name. The "your kits" step's
   description embeds a `.tour-example` HTML snippet (styled in
   `src/app/globals.css`, rendered via driver.js's own `innerHTML` popover)
   showing a realistic kit-card preview, same pattern as every other kit's
