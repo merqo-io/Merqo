@@ -43,7 +43,7 @@ export function DisplayNameSection({ displayName }: { displayName: string }) {
       icon={<IdCard className="size-5" />}
       eyebrow="Just for you"
       title="Display name"
-      description="How Merqo addresses you. Customers never see this."
+      description="How merqo addresses you. Customers never see this."
     >
       <div className="space-y-2">
         <Label htmlFor="display-name" className={FORM_LABEL_CLASS}>

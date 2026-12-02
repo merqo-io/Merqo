@@ -37,7 +37,7 @@ import DashboardPage from "@/app/dashboard/(app)/page";
 describe("DashboardPage — Ready to add kits", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("still shows a KitDiscoveryCard for paykit (early access, no provisioning capability), linking to the waitlist instead of an activate button; loopkit gets the activate button", async () => {
+  it("still shows a KitDiscoveryCard for PayKit (early access, no provisioning capability), linking to the waitlist instead of an activate button; LoopKit gets the activate button", async () => {
     requireVendorSessionMock.mockResolvedValue({
       user: { id: "u1", email: "v@x.com" },
       isTeam: false,
@@ -112,6 +112,6 @@ describe("DashboardPage — Ready to add kits", () => {
     // No crash, and since no kit is provisionable, every live kit falls
     // back to the old external login link rather than an activate button.
     expect(screen.queryByTestId(/^activate-kits-button-/)).toBeNull();
-    expect(screen.getByRole("link", { name: "Add qkit" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add QKit" })).toBeInTheDocument();
   });
 });

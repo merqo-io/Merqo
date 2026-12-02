@@ -372,7 +372,7 @@ export function SettleEventPassButton({
             <> Top-up due {formatMoney(topUpCents)}.</>
           )}{" "}
           Cups are re-read when you confirm, so the final figure may differ.
-          Merqo does not charge; collect it yourself.
+          merqo does not charge; collect it yourself.
         </>
       }
       action={() => settleEventPassAction({ email, passId })}

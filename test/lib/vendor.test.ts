@@ -25,7 +25,7 @@ describe("tilesForLinks", () => {
       { product_slug: "loopkit", status: "waitlist" },
     ]);
     expect(active.map((t) => t.slug)).toEqual(["qkit"]);
-    expect(active[0].name).toBe("qkit");
+    expect(active[0].name).toBe("QKit");
     expect(active[0].href).toBeTruthy();
     expect(pending.map((t) => t.slug)).toEqual(["loopkit"]);
   });

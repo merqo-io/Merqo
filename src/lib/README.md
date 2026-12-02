@@ -20,7 +20,7 @@ action; `requireTeamMember()` is the membership-only check the `/mfa` page uses.
 `products.ts`, `support.ts` and `vendor-feedback.ts` read console data. Registry secrets remain server-side. `admin.ts` owns the
 best-effort audit writer and recent-entry read; an audit failure is not proof
 that the primary mutation failed.
-`products.ts` exposes `listLiveProducts()` (status `live`, grantable kits) and `listEntitlementTargets()` (`live` plus `push_only`, i.e. printkit, for entitlement pushes only).
+`products.ts` exposes `listLiveProducts()` (status `live`, grantable kits) and `listEntitlementTargets()` (`live` plus `push_only`, i.e. PrintKit, for entitlement pushes only).
 
 ## Pricing
 
@@ -38,7 +38,7 @@ from `@merqo/ui/contracts` (optional `incidents`/`recent`) and also accepts an o
 into per-vendor incident rows for `/admin/products`, never throwing on a dead kit. `subscription-requests.ts` files and closes vendor upgrade/cancel requests for the admin queue;
 `landing-nav-user.ts` (`getLandingNavUser`) builds the public pages' nav user: a read-only service-client select of `stall_name` for the session user (`merqo.vendor_profile` has RLS with no policies, so the user client cannot read it), never creating a row, falling back to `toNavUser(user)` on a miss or error.
 
-`event-pass-usage-client.ts` reads the cups a vendor sold on qkit inside an Event Pass window (`getEventPassUsage`, never throws, `ok: false` when unavailable) for the admin settle view;
+`event-pass-usage-client.ts` reads the cups a vendor sold on QKit inside an Event Pass window (`getEventPassUsage`, never throws, `ok: false` when unavailable) for the admin settle view;
 `entitlements/` derives what each vendor may use per kit and pushes it to the kits (see its README);
 `vendor-sync.ts` refreshes grants against the live registry with an email-scoped
 throttle. `vendor-grants.ts` provides client-safe grant-state helpers.
@@ -96,9 +96,9 @@ ateLimit, a Postgres fixed-window counter that fails open or closed per caller. 
 
 `components.json` still lists the shadcn `utils` alias `@/lib/utils`, which no longer exists: primitives come from `@merqo/ui/primitives` (see `src/components/ui/README.md`), so local shadcn generation is not used and the alias is stale.
 
-kits.ts also exports KIT_AUTH_ORIGINS, the exact kit origins (from the NEXT_PUBLIC_<KIT>_URL overrides, printkit included) that /auth/confirm may forward emailed auth links to.
+kits.ts also exports KIT_AUTH_ORIGINS, the exact kit origins (from the NEXT_PUBLIC_<KIT>_URL overrides, PrintKit included) that /auth/confirm may forward emailed auth links to.
 
-`paykit/` is the server-only client for paykit's kit API; `plan-orders/` holds the PayNow plan order store and reconcile logic (see their READMEs).
+`paykit/` is the server-only client for PayKit's kit API; `plan-orders/` holds the PayNow plan order store and reconcile logic (see their READMEs).
 
 Plan kinds no longer include `starter` (retired in `0050`): `subscription-requests.ts`, `pricing/` and `entitlements/` accept only `free`, `kit`, `bundle` and `event_pass` plans.
 

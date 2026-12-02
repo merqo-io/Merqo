@@ -4,7 +4,7 @@
 
 Vendor sign-in page — email/password sign-in/sign-up and Google OAuth in a
 single client component, matching the login page shape shared across every
-Merqo kit.
+merqo kit.
 
 ## Contents
 

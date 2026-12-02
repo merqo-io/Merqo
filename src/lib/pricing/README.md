@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Merqo's plan catalog and price math. `merqo.plans` is the single source of
+merqo's plan catalog and price math. `merqo.plans` is the single source of
 plan prices; this folder loads it and does the integer-cent arithmetic that
 billing will build on. Nothing here charges anyone.
 

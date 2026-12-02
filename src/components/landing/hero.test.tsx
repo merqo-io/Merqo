@@ -22,7 +22,7 @@ describe("Hero", () => {
 });
 
 describe("Hero kit switcher", () => {
-  it("server-renders qkit as Pilot completed Sep 2026", () => {
+  it("server-renders QKit as Pilot completed Sep 2026", () => {
     render(<Hero />);
     expect(screen.getByRole("button", { name: "Take orders" })).toHaveAttribute(
       "aria-pressed",
@@ -45,7 +45,7 @@ describe("Hero kit switcher", () => {
       "true",
     );
     const panel = screen.getByRole("group", { name: "Selected kit" });
-    expect(panel).toHaveTextContent("paykit");
+    expect(panel).toHaveTextContent("PayKit");
     expect(panel).toHaveTextContent("Deployed");
     expect(panel).not.toHaveTextContent("Pilot completed");
   });

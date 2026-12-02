@@ -125,7 +125,7 @@ describe("POST /api/telegram/webhook", () => {
     expect(vendorUpsert).not.toHaveBeenCalled();
     const [chatId, text] = sendTelegramMessage.mock.calls[0];
     expect(chatId).toBe(999);
-    expect(text).toContain("Merqo is the software your vendor uses");
+    expect(text).toContain("merqo is the software your vendor uses");
     expect(text).toContain(
       "https://merqo.example.com/legal/end-customer-notice",
     );

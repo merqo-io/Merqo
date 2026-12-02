@@ -7,11 +7,11 @@ export function Closing({ authed = false }: { authed?: boolean }) {
   return (
     <section className="mx-auto max-w-5xl px-6 py-10">
       <ClosingCall
-        heading="Run your stall with Merqo."
+        heading="Run your stall with merqo."
         line={PRICING_LINE}
         aside={
           <p className="text-lg leading-[1.55]">
-            qkit finished its pilot in Sep 2026 and is open for founding
+            QKit finished its pilot in Sep 2026 and is open for founding
             vendors. The other kits are deployed, in early access.
           </p>
         }

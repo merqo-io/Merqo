@@ -164,7 +164,7 @@ describe("recordPaymentAction", () => {
     mocks.findVendorId.mockResolvedValue(null);
     expect(await recordPaymentAction(PAYMENT)).toEqual({
       success: false,
-      error: "That vendor has no Merqo account yet.",
+      error: "That vendor has no merqo account yet.",
     });
     expect(mocks.insertPayment).not.toHaveBeenCalled();
   });

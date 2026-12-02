@@ -26,7 +26,7 @@ function commandOf(text: string | undefined): string | undefined {
  */
 function privacyReply(origin: string): string {
   return [
-    "Merqo sends you order and reward updates on behalf of the shop you bought from.",
+    "merqo sends you order and reward updates on behalf of the shop you bought from.",
     "",
     `How your information is used: ${origin}/legal/end-customer-notice`,
     `Full Privacy Policy: ${origin}/legal/privacy`,
@@ -45,7 +45,7 @@ function customerConnectReply(origin: string): string {
   return [
     "You're connected! We'll notify you here about your order/reward activity.",
     "",
-    `Merqo is the software your vendor uses to send you these updates. Read more: ${origin}/legal/end-customer-notice`,
+    `merqo is the software your vendor uses to send you these updates. Read more: ${origin}/legal/end-customer-notice`,
     "Reply /stop to stop these messages.",
   ].join("\n");
 }

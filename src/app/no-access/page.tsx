@@ -25,11 +25,11 @@ export default async function NoAccessPage() {
           <>
             You&rsquo;re signed in as{" "}
             <span className="font-medium text-foreground">{user.email}</span>,
-            but this account isn&rsquo;t on the Merqo team. Ask an admin to add
+            but this account isn&rsquo;t on the merqo team. Ask an admin to add
             you, then reload.
           </>
         ) : (
-          <>Sign in with a Merqo-team account to continue.</>
+          <>Sign in with a merqo-team account to continue.</>
         )
       }
     >

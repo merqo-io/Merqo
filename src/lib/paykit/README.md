@@ -1,8 +1,8 @@
-# paykit
+# PayKit
 
 ## Purpose
 
-Server-only client for paykit's kit API, used to take a vendor's plan payment
+Server-only client for PayKit's kit API, used to take a vendor's plan payment
 by the owner's PayNow. Reads `PAYKIT_URL`, `PAYKIT_KIT_SECRET` and
 `PAYKIT_OWNER_VENDOR_ID` at call time; a missing one throws `PaykitError`.
 

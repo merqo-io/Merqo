@@ -158,7 +158,7 @@ export async function grantSubscriptionAction(
       return {
         success: false,
         error:
-          "That vendor has no Merqo account yet. Ask them to sign in once.",
+          "That vendor has no merqo account yet. Ask them to sign in once.",
       };
     }
     const plan = await effectivePlan(vendorId, requested, catalog);
@@ -266,7 +266,7 @@ export async function mintEventPassAction(
       return {
         success: false,
         error:
-          "That vendor has no Merqo account yet. Ask them to sign in once.",
+          "That vendor has no merqo account yet. Ask them to sign in once.",
       };
     }
     const startsAt = startOfSgDay(data.startsAt);
@@ -332,7 +332,7 @@ export async function settleEventPassAction(
     }
     const vendorId = await findVendorId(data.email);
     if (!vendorId) {
-      return { success: false, error: "That vendor has no Merqo account yet." };
+      return { success: false, error: "That vendor has no merqo account yet." };
     }
     const pass = (await loadVendorEventPasses(vendorId)).find(
       (p) => p.id === data.passId,
@@ -376,7 +376,7 @@ export async function repushEntitlementsAction(
   try {
     const vendorId = await findVendorId(parsed.data.email);
     if (!vendorId) {
-      return { success: false, error: "That vendor has no Merqo account yet." };
+      return { success: false, error: "That vendor has no merqo account yet." };
     }
     const outcomes = await syncVendorEntitlements({
       id: vendorId,

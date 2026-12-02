@@ -1,6 +1,6 @@
 # Telegram webhook
 
-POST receives updates for Merqo's shared customer and vendor bot. Verify the configured webhook secret with a constant-time comparison before parsing the body or creating a database client.
+POST receives updates for merqo's shared customer and vendor bot. Verify the configured webhook secret with a constant-time comparison before parsing the body or creating a database client.
 
 /start resolves an unexpired link token, then deletes and returns it before linking the customer or vendor. Concurrent deliveries compete for the same row. Failed linking after token consumption requires a fresh link; malformed payloads, unsupported commands and /start failures are acknowledged with 200.
 

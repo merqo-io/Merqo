@@ -3,7 +3,8 @@
 ## Purpose
 
 Team-only page for billing settings and the founder offer. Gated by the admin
-layout's `requireMerqoTeam()`. Later billing settings belong here.
+layout's `requireMerqoTeam()`. Display copy names kits in PascalCase (QKit, PayKit,
+PrintKit) and the brand as lowercase "merqo". Later billing settings belong here.
 
 ## Contents
 

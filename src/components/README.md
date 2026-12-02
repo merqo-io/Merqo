@@ -13,7 +13,7 @@ or scoped to `dashboard/`/`landing/`.
   `/dashboard` and `/admin` headers. Callers pass the home href, wordmark
   label, optional badge ("Admin"), link list, and an optional cross-persona
   link (`extraLink`), kit switcher (`switchKits`) or breakpoint
-  (`collapseBelow`: `"sm" | "md" | "lg" | "xl"`, default `"sm"`); it wires Merqo's
+  (`collapseBelow`: `"sm" | "md" | "lg" | "xl"`, default `"sm"`); it wires merqo's
   `signOutAction`, `submitFeedbackAction`/`submitSupportMessageAction`
   (throw-adapting, since both return `{success, error}`), the support-category
   list. Links use `next/link` through `AppLinkProvider` in `providers.tsx`. No `/dashboard/plan` route exists, so
@@ -25,7 +25,7 @@ or scoped to `dashboard/`/`landing/`.
   the switch link, the collapse breakpoint (default `sm`, and `xl`),
   Feedback/Get-help submit wiring and sign-out.
 - `dashboard-tour.tsx` — `DashboardTour({ seen })`: thin adapter wiring
-  Merqo's own step content (`tour-steps.ts`), `markTourSeen`, and routing
+  merqo's own step content (`tour-steps.ts`), `markTourSeen`, and routing
   into `@merqo/ui`'s shared `DashboardTour`, which owns the tour mechanism
   itself (`driver.js` lifecycle, auto-run/replay timing, popover styling).
 - `dashboard-tour.dom.test.tsx` — RTL tests asserting the props threaded
@@ -49,7 +49,7 @@ or scoped to `dashboard/`/`landing/`.
 - `relative-time.tsx` — `RelativeTime`: client wrapper over `Timestamp` from `@merqo/ui`; server pages use it because the package's server entry runs the relative renderer without the client boundary.
 - `nps-card.tsx` — `NpsCard({ title, scores })`: renders an NPS score plus
   breakdown for the admin feedback page.
-- `brand/wordmark.tsx` — the single Merqo wordmark used by landing, account, admin and error surfaces.
+- `brand/wordmark.tsx` — the single merqo wordmark used by landing, account, admin and error surfaces.
 - `providers.tsx` — `Providers`: app-wide client providers (Radix
   `TooltipProvider`, `sonner` `Toaster`).
 - `dashboard/` — components specific to the vendor dashboard. See its own
@@ -86,7 +86,7 @@ See the repo root [README.md](../../README.md) for the full `src/` layout.
 
 ## Boundary and coverage
 
-Account and tour components adapt shared UI contracts to Merqo actions. Authentication and authorization remain in server actions; adapter tests cover redirect control flow, rejected actions and error recovery rather than treating a rendered button as an authorized operation.
+Account and tour components adapt shared UI contracts to merqo actions. Authentication and authorization remain in server actions; adapter tests cover redirect control flow, rejected actions and error recovery rather than treating a rendered button as an authorized operation.
 
 Buttons, inputs, labels, selects, switches and tooltips used here, and cn, are imported from `@merqo/ui/primitives`; there are no local copies.
 

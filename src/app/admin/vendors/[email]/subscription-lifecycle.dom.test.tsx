@@ -41,7 +41,7 @@ const sub = (extra: Partial<SubscriptionRow> = {}): SubscriptionRow => ({
 });
 
 const plans = [
-  { slug: "loopkit", label: "Loopkit", monthlyCents: 1490 },
+  { slug: "loopkit", label: "LoopKit", monthlyCents: 1490 },
   { slug: "qkit", label: "Pro", monthlyCents: 1990 },
 ] as unknown as Parameters<typeof SubscriptionLifecycle>[0]["plans"];
 
@@ -133,7 +133,7 @@ describe("SubscriptionLifecycle", () => {
         })}
       />,
     );
-    expect(screen.getByText(/Changes to Loopkit on/)).toBeInTheDocument();
+    expect(screen.getByText(/Changes to LoopKit on/)).toBeInTheDocument();
     expect(
       screen.getByText(/Pause 2026-11-12 to 2026-11-20/),
     ).toBeInTheDocument();

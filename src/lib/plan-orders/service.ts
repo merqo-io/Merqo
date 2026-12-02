@@ -323,10 +323,10 @@ export interface ReconcileOptions {
 
 function mismatch(order: PlanOrder, remote: PaykitLookup): string | null {
   if (remote.order_ref !== order.id) {
-    return `paykit answered for order ${remote.order_ref}`;
+    return `PayKit answered for order ${remote.order_ref}`;
   }
   if (remote.amount_cents !== order.amountCents) {
-    return `paykit amount ${remote.amount_cents} differs from order ${order.amountCents}`;
+    return `PayKit amount ${remote.amount_cents} differs from order ${order.amountCents}`;
   }
   return null;
 }

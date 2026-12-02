@@ -371,7 +371,7 @@ describe("VendorDetailPage", () => {
     expect(screen.getByRole("combobox", { name: "Plan" })).toHaveTextContent(
       "Pro (S$16.00 a month)",
     );
-    expect(screen.queryByText(/Paykit/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/PayKit/)).not.toBeInTheDocument();
   });
 
   it("shows an open request and ignores a malformed request id", async () => {
@@ -404,7 +404,7 @@ describe("VendorDetailPage", () => {
     expect(getPendingRequestMock).not.toHaveBeenCalled();
   });
 
-  it("explains a vendor with no Merqo account instead of billing controls", async () => {
+  it("explains a vendor with no merqo account instead of billing controls", async () => {
     findVendorIdMock.mockResolvedValue(null);
     render(
       await VendorDetailPage({
@@ -412,7 +412,7 @@ describe("VendorDetailPage", () => {
         searchParams: Promise.resolve({}),
       }),
     );
-    expect(screen.getByText(/no Merqo account yet/)).toBeInTheDocument();
+    expect(screen.getByText(/no merqo account yet/)).toBeInTheDocument();
     expect(screen.queryByText("Subscriptions")).not.toBeInTheDocument();
   });
 
