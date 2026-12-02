@@ -12,7 +12,9 @@
 
 The house brand + dashboard for a modular family of small-business tools ("kits")
 for Singapore micro/small sellers. `qkit` (queue/orders), `loopkit` (stamp-card
-loyalty), and `paykit` (payments): qkit is piloting; loopkit, paykit and stockkit are in build (see `src/lib/kits.ts`).
+loyalty), `paykit` (payments) and `stockkit` (inventory). qkit: pilot completed
+Sep 2026, open for founding vendors; loopkit, paykit and stockkit: deployed, early
+access (see `src/lib/kits.ts`).
 This app is the public brand landing + a role-gated operator console:
 `/dashboard` (cross-product metrics overview, post-login home), `/admin/vendors`
 (grant/revoke kit access per vendor), `/admin/team` (manage Merqo-team members),
