@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The public "Why Merqo" page — the origin story and a founder/business-name
+The public "Why merqo" page — the origin story and a founder/business-name
 line matching the legal docs' phrasing, linked from the landing `Nav` and
 `Footer`.
 

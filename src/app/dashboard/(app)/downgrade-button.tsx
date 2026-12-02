@@ -33,7 +33,7 @@ export function DowngradeButton({ slug }: { slug: string }) {
         </button>
       }
       title="Ask to cancel your subscription?"
-      description="The Merqo team will confirm and move you back to the free tier."
+      description="The merqo team will confirm and move you back to the free tier."
       cancelLabel="Never mind"
       confirmLabel="Send request"
       pendingLabel="Sending…"

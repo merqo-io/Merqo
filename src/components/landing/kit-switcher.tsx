@@ -46,7 +46,7 @@ export function KitSwitcher() {
     <div className="w-full max-w-sm rounded-lg border bg-card">
       <div
         role="group"
-        aria-label="Merqo kits"
+        aria-label="merqo kits"
         className="flex flex-wrap gap-2 border-b p-3"
       >
         {KITS.map((k) => {

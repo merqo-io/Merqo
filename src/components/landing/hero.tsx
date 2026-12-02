@@ -8,14 +8,14 @@ export function Hero({ authed = false }: { authed?: boolean }) {
     <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-16 sm:py-24 lg:grid-cols-2">
       <div>
         <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
-          Merqo · small-business toolkit
+          merqo · small-business toolkit
         </p>
         <h1 className="mt-4 max-w-xl font-display text-4xl font-extrabold leading-[1.05] tracking-tight text-balance sm:text-5xl">
           Simple tools to run your small business.
         </h1>
         <p className="mt-5 max-w-md text-lg text-muted-foreground">
-          Merqo builds a family of no-fuss tools for Singapore&rsquo;s small
-          sellers: hawkers, home businesses, and event-day pop-ups. qkit
+          merqo builds a family of no-fuss tools for Singapore&rsquo;s small
+          sellers: hawkers, home businesses, and event-day pop-ups. QKit
           finished its pilot in Sep 2026 and is open for founding vendors, and
           the rest of the family is deployed, in early access.
         </p>

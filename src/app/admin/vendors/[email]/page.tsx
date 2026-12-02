@@ -200,7 +200,7 @@ export default async function VendorDetailPage({
       ) : (
         <EmptyState
           size="compact"
-          title="This vendor has no Merqo account yet, so subscriptions and event passes unlock after they sign in once."
+          title="This vendor has no merqo account yet, so subscriptions and event passes unlock after they sign in once."
         />
       )}
 

@@ -52,7 +52,7 @@ it("offers sign-in when the session has disappeared", async () => {
 it("handles an account without email", async () => {
   mocks.getUser.mockResolvedValue({ data: { user: { id: "self" } } });
   expect(renderToStaticMarkup(await NoAccess())).toContain(
-    "Sign in with a Merqo-team account",
+    "Sign in with a merqo-team account",
   );
 });
 it("marks the current team member and offers removal only for peers", async () => {

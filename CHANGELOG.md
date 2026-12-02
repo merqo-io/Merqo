@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Brand display casing in user-facing copy: kit names read QKit, PayKit, PrintKit, LoopKit and StockKit, and the umbrella brand reads lowercase "merqo" (headings, aria labels, toasts, admin messages, Telegram replies, copyright). Identifiers, slugs, domains and env vars are unchanged.
+- Repinned `@merqo/ui` to 0.70.0 (670fdb6), whose `kitDisplayName` helper PascalCases kit labels in the footer, kit metadata and Wordmark.
+
 ## [0.24.0] - 2026-12-02
 
 ### Changed

@@ -87,7 +87,7 @@ export async function recordPaymentAction(
   try {
     const vendorId = await findVendorId(email);
     if (!vendorId) {
-      return { success: false, error: "That vendor has no Merqo account yet." };
+      return { success: false, error: "That vendor has no merqo account yet." };
     }
     await insertPayment({
       vendorId,

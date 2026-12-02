@@ -2,7 +2,7 @@
 
 ## Purpose
 
-One vendor's detail view in the Merqo-team console: which kits they're
+One vendor's detail view in the merqo-team console: which kits they're
 granted, a grant/revoke control per kit, a form to grant a new one, and —
 new here — a live cross-kit "Activity" section so an ops person can see
 what that vendor is actually doing on each kit without opening every kit's
@@ -17,7 +17,7 @@ own admin console separately.
   `getVendorGrant`), calls `getVendorActivity()`
   (`@/lib/vendor-activity-client`) in parallel against the live kit
   registry (`listLiveProducts`), and renders one `VendorActivityCard` per
-  successful result. When the vendor has a Merqo account (`findVendorId`) it
+  successful result. When the vendor has a merqo account (`findVendorId`) it
   also renders `SubscriptionSection`; `?request=<id>` prefills the grant form
   from a pending request. A kit with no grant, a kit that 404s/times out, or a
   kit that hasn't implemented `/api/merqo/vendor-activity` yet all just
@@ -29,9 +29,9 @@ own admin console separately.
 - The page sets its browser title to the vendor email via `generateMetadata`,
   shows the shared admin header (Admin eyebrow, email heading, one-line
   description) and uses the dashed-card empty state for no kits and for a
-  vendor without a Merqo account.
+  vendor without a merqo account.
 - `page.test.tsx` — also covers the subscription, event pass and push state
-  sections, the prefilled request, and a vendor with no Merqo account (system date pinned so fixture periods stay deterministic).
+  sections, the prefilled request, and a vendor with no merqo account (system date pinned so fixture periods stay deterministic).
   Mocked-dependency coverage: renders a card only for
   active-status kits (not waitlist), renders no Activity section at all
   when the vendor has zero active kits, and calls `notFound()` when the
@@ -58,12 +58,12 @@ own admin console separately.
   that carries a `requestId` also resolves that request. A founder grant needs the `qkit` or `all_access` plan ("Founders need a Pro
   subscription."), and a full founder cap shows "All 20 founder slots are taken." and a closed offer "The founder offer has closed." `subscription-actions.test.ts` covers them.
 - Event pass settle: for an active pass that has ended, `subscription-section.tsx`
-  shows the cups read live from qkit (`getEventPassUsage`, loaded in `page.tsx`),
+  shows the cups read live from QKit (`getEventPassUsage`, loaded in `page.tsx`),
   the flat price, prepaid and top-up due, with a `SettleEventPassButton`. Usage
   unavailable shows that and disables the button; a pass still running shows
   cups so far; a settled pass shows its recorded figures.
   `settleEventPassAction` re-reads cups server-side, stores the figures, marks
-  the pass settled and audits `settle_event_pass`. Merqo charges nobody. The
+  the pass settled and audits `settle_event_pass`. merqo charges nobody. The
   top-up comes from `eventPassTopUpCents`, shared by the section and the action.
   `subscription-section.dom.test.tsx` covers the view.
 - A "Payments" panel on `page.tsx` reuses `../../billing/payment-form.tsx` (prefilled with this vendor) and `payment-list.tsx` to record and list this vendor's payments through `listVendorPayments`.
@@ -71,7 +71,7 @@ own admin console separately.
 - `vendor-activity-card.tsx` — `VendorActivityCard({ slug, result, now })`.
   Renders nothing when `!result.ok` or the kit reports `active: false`;
   otherwise a `StatusBadge` (skipped entirely when `status` is `null` —
-  e.g. loopkit, which has no per-vendor health concept yet), the kit's `metrics` rows via `@merqo/ui`'s `StatTile`, and a
+  e.g. LoopKit, which has no per-vendor health concept yet), the kit's `metrics` rows via `@merqo/ui`'s `StatTile`, and a
   relative "last activity" timestamp, with `IncidentList` between them.
 - `incident-list.tsx` — `IncidentList({ incidents, recent, now })` and
   a module-private `INCIDENT_LABELS` (human label per `IncidentKind` from

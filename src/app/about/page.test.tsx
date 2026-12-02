@@ -30,7 +30,7 @@ describe("AboutPage", () => {
 
     render(await AboutPage());
 
-    expect(screen.getByText("Why Merqo")).toBeInTheDocument();
+    expect(screen.getByText("Why merqo")).toBeInTheDocument();
     expect(
       screen.getByText(/wedding, in the queue for a coffee cart/),
     ).toBeInTheDocument();

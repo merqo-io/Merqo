@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The public `/faq` page: short answers about Merqo and its kits, reachable
+The public `/faq` page: short answers about merqo and its kits, reachable
 signed out.
 
 ## Contents
@@ -25,6 +25,6 @@ Linked from `Nav` (`src/components/landing/nav.tsx`).
 
 [app](../README.md)
 
-The kit lists and descriptions include printkit, and the "one sign-in" row answers that each kit runs on its own. The waitlist-email row quotes the form wording "We may email you about this kit." (the landing page shows a 3-row subset of these rows).
+The kit lists and descriptions include PrintKit, and the "one sign-in" row answers that each kit runs on its own. The waitlist-email row quotes the form wording "We may email you about this kit." (the landing page shows a 3-row subset of these rows).
 
 The plan answers say charging starts 1 January 2027, Free stays free, Pro is S$19.90 a month or S$199 a year and the Event Pass is S$14 flat per event; the trial, founder and pause answers are headed "When charging starts".

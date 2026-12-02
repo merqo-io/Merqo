@@ -4,10 +4,10 @@ import { render, screen } from "@testing-library/react";
 import { Footer } from "./footer";
 
 describe("Footer", () => {
-  it("renders the wordmark, tagline, copyright line, and sign-in link matching qkit's single-row layout", () => {
+  it("renders the wordmark, tagline, copyright line, and sign-in link matching QKit's single-row layout", () => {
     render(<Footer />);
 
-    expect(screen.getByRole("link", { name: "Merqo home" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "merqo home" })).toHaveAttribute(
       "href",
       "/",
     );
@@ -15,7 +15,7 @@ describe("Footer", () => {
       screen.getByText("Simple tools for Singapore’s small sellers."),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(`© ${new Date().getFullYear()} Merqo`),
+      screen.getByText(`© ${new Date().getFullYear()} merqo`),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign in →" })).toHaveAttribute(
       "href",

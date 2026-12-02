@@ -15,14 +15,14 @@ export function Footer({ showSignIn = true }: { showSignIn?: boolean }) {
       kitName="merqo"
       layout="compact"
       tagline={"Simple tools for Singapore’s small sellers."}
-      copyright="© 2026 Merqo"
+      copyright="© 2026 merqo"
       signInLabel="Sign in →"
       showSignIn={showSignIn}
       faqHref="/faq"
       wordmark={
         <Link
           href="/"
-          aria-label="Merqo home"
+          aria-label="merqo home"
           className="transition-opacity hover:opacity-80"
         >
           <Wordmark className="text-xl" />

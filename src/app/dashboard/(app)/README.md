@@ -47,16 +47,16 @@ section; one or more kits gets the savings + per-kit overview.
 - `savings-summary.tsx` — `SavingsSummary({ totals })`: the page-level total
   of the per-card savings estimates, with an `InfoTooltip` (`@merqo/ui`)
   explaining the estimate's basis. The Pro line is a neutral estimate
-  ("Est. +S$X more with Pro features"), not a purchase prompt, because Merqo
+  ("Est. +S$X more with Pro features"), not a purchase prompt, because merqo
   is a free pilot.
 - `vendor-kit-card.tsx` — `VendorKitCard({ tile, savings, metrics, now })`:
-  one active kit's card — plan badge (the tier Merqo derived, not one the kit reported; labelled via `tierLabel`, so `qkit` shows as Pro), per-kit savings line (same
+  one active kit's card — plan badge (the tier merqo derived, not one the kit reported; labelled via `tierLabel`, so `qkit` shows as Pro), per-kit savings line (same
   `InfoTooltip` from `@merqo/ui`), `VendorMetricList`, and the
   `UpgradeButton`/`DowngradeButton` pair.
 - `upgrade-button.tsx` / `downgrade-button.tsx` — `UpgradeButton`/
   `DowngradeButton({ slug })`: file an upgrade or cancel request for
   one kit via `requestUpgrade`/`requestDowngrade`; the request lands in the
-  Merqo admin Requests queue, and the team resolves it. Inline (no toast)
+  merqo admin Requests queue, and the team resolves it. Inline (no toast)
   success/error feedback; `DowngradeButton` confirms through `@merqo/ui`'s
   `ConfirmDialog`, which shows a failed request inside the dialog. These controls intentionally retain their own inline feedback rather than the destructive admin confirmation contract.
 - `plan-orders-section.tsx` / `pay-by-paynow-button.tsx` — `PlanOrdersSection`

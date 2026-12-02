@@ -60,7 +60,7 @@ describe("WaitlistPage", () => {
     expect(await selected("paykit")).toBe("paykit");
   });
 
-  it("preselects nothing for qkit, junk or a missing param", async () => {
+  it("preselects nothing for QKit, junk or a missing param", async () => {
     expect(await selected("qkit")).toBe("");
     cleanup();
     expect(await selected("nope")).toBe("");
@@ -88,7 +88,7 @@ describe("WaitlistPage", () => {
   it("shows an unticked, separate general-updates checkbox", async () => {
     await selected("stockkit");
     const box = screen.getByRole("checkbox", {
-      name: "Also send me occasional Merqo updates.",
+      name: "Also send me occasional merqo updates.",
     }) as HTMLInputElement;
     expect(box.checked).toBe(false);
     expect(box.name).toBe("updatesOptIn");

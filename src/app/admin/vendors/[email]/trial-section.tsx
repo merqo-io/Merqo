@@ -6,7 +6,7 @@ import { TrialControls } from "./trial-controls";
 
 export function trialStatusLine(trial: TrialRow | null, nowMs: number): string {
   if (!trial)
-    return "No trial yet. It starts at the vendor's first qkit order.";
+    return "No trial yet. It starts at the vendor's first QKit order.";
   if (trial.status === "blocked") {
     return "Blocked: this email or PayNow/UEN already had a trial.";
   }

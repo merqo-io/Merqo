@@ -24,7 +24,7 @@ import {
 
 const DAY_MS = 86_400_000;
 const GENERIC_ERROR = "Could not save that. Try again.";
-const NO_ACCOUNT = "That vendor has no Merqo account yet.";
+const NO_ACCOUNT = "That vendor has no merqo account yet.";
 
 const emailSchema = z.string().trim().toLowerCase().email();
 const dateSchema = z

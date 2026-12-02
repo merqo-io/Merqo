@@ -164,7 +164,7 @@ function AddStage() {
 function ManageStage() {
   return (
     <Stage>
-      <Stack label="Merqo dashboard">
+      <Stack label="merqo dashboard">
         {KITS.map((k) => (
           <KitBlock key={k.slug} kit={k} />
         ))}
@@ -185,7 +185,7 @@ export function KitJourney() {
           <JourneyStep
             label="Watch"
             heading="Start with one kit."
-            say="qkit finished its pilot in Sep 2026 and is open for founding vendors. loopkit, paykit, stockkit and printkit are deployed, in early access."
+            say="QKit finished its pilot in Sep 2026 and is open for founding vendors. LoopKit, PayKit, StockKit and PrintKit are deployed, in early access."
             stage={<StartStage />}
           />
           <JourneyStep
@@ -197,7 +197,7 @@ export function KitJourney() {
           <JourneyStep
             label="Manage"
             heading="Run your stall."
-            say="Each kit runs on its own day to day. Merqo's dashboard is where you manage them."
+            say="Each kit runs on its own day to day. merqo's dashboard is where you manage them."
             stage={<ManageStage />}
           />
         </Journey>
