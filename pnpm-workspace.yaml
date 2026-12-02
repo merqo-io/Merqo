@@ -1,5 +1,5 @@
 allowBuilds:
-  "@merqo/ui@https://codeload.github.com/merqo-io/merqo-ui/tar.gz/8d2da3abcb4e5c3bab2b3a3482c740797e2d5c03": true
+  "@merqo/ui@https://codeload.github.com/merqo-io/merqo-ui/tar.gz/5a08fd875ad6c96f096fbcb4d56ed50eb238f33e": true
   esbuild: true
   sharp: true
   unrs-resolver: true
@@ -19,4 +19,4 @@ overrides:
   source-map-js@<1.2.2: ">=1.2.2 <2"
   postcss-selector-parser@<7.1.6: ">=7.1.6 <8"
   zod@<4.6.6: "4.6.6"
-  minimatch@<11.0.1: ">=11.0.1 <12"
+  minimatch@<11.0.7: ">=11.0.7 <12"
