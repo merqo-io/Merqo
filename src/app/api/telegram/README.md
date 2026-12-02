@@ -1,6 +1,6 @@
 # telegram
 
-Merqo's shared Telegram bot serves customer consent/notifications and vendor
+merqo's shared Telegram bot serves customer consent/notifications and vendor
 activity alerts. It replaces the retired per-kit vendor bots.
 
 `webhook/route.ts` receives Telegram updates after webhook-secret validation.

@@ -27,8 +27,8 @@ which is an open owner decision.
   an older version is not comparable and shows every function as changed.
 - `.github/workflows/schema-fingerprint.yml`: on demand and every Monday,
   loads all six repos' `main` migrations into a fresh local Supabase stack in
-  the staging order (merqo, qkit, loopkit, paykit, stockkit, printkit, with
-  the stockkit avatar-policy pre-step from `docs/STAGING.md`), runs the
+  the staging order (merqo, QKit, LoopKit, PayKit, StockKit, PrintKit, with
+  the StockKit avatar-policy pre-step from `docs/STAGING.md`), runs the
   fingerprint and uploads `expected-fingerprint.csv` as the
   `expected-fingerprint` artifact.
 - `scripts/drift-compare.mjs <expected.csv> <actual.csv> [--known <file>]`:
@@ -70,7 +70,7 @@ are full signatures (never truncated to 63 bytes), and the compare rejects a
 CSV with duplicate names, which means the fingerprint SQL is outdated.
 
 - `qkit,routine_grant,booth_open(p_hours jsonb, p_now timestamp with time zone):service_role`:
-  qkit migration 0041 grants EXECUTE on every qkit function that exists when
+  QKit migration 0041 grants EXECUTE on every QKit function that exists when
   it runs. On production `booth_open` already existed then; on a fresh stack
   it is created later (0044/0046), so only production carries the grant.
   Harmless.

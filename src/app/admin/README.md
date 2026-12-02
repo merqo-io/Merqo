@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Merqo-team operator console — cross-kit revenue/activation overview, vendor
+The merqo-team operator console — cross-kit revenue/activation overview, vendor
 kit-access management, team membership, product health, the shared
 support/feedback inbox, and the admin-audit trail. Every route under this
 folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
@@ -77,7 +77,7 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
   (`product-health-card.tsx`) plus the per-tenant incident table across kits
   (`tenant-health-section.tsx`, built from `getTenantHealth()`).
 - `health/` — redirects to `products/`.
-- `team/` — sub-route: add/remove Merqo-team members (`add-team-form.tsx`,
+- `team/` — sub-route: add/remove merqo-team members (`add-team-form.tsx`,
   `remove-member.tsx`, server `actions.ts`). Both actions call
   `recordAudit()` after a successful write (`add_team_member`,
   `remove_team_member`) — `add_team_member`'s `target_id` is the newly
@@ -110,7 +110,7 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
   audited as `set_billing_opens_at`). Later billing settings belong on this page.
 - `plan-orders/` — sub-route behind `PLAN_ORDERS_ENABLED` (404 when off; a link
   appears on `billing/` only when on): lists recent PayNow plan orders with a
-  "Check payment" button (reconciles with paykit and grants once confirmed) and
+  "Check payment" button (reconciles with PayKit and grants once confirmed) and
   Cancel for unpaid ones. Both actions are team-gated and audited
   (`check_plan_order`, `cancel_plan_order`). See `plan-orders/README.md`.
 - `activity/` — sub-route (`page.tsx` + `page.test.tsx`): `AdminActivityPage`
@@ -136,7 +136,7 @@ from this folder's own components (`StatusBanner`, `OnboardingFunnelView`,
 `useTransition` then `router.refresh()`.
 
 See the repo root [README.md](../../../README.md) for the full `src/app/`
-layout and how this console fits the rest of Merqo.
+layout and how this console fits the rest of merqo.
 
 ## Shared presentation and confirmations
 

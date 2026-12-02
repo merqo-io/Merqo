@@ -2,7 +2,7 @@
 
 Recovery form for the session established by the auth callback. passwordChangeSchema validates both fields before updateUser; repeated submissions are blocked while pending. Returned failures go through authErrorCopy, so a weak password names the rule that failed, and the shared `PasswordRequirementsHint` beside the field states the password requirements. Returned and thrown failures retain the form and show feedback; successful updates navigate to /post-login. DOM tests verify validation, error recovery and pending-state reset.
 
-The form uses the shared components/brand/Wordmark for Merqo branding.
+The form uses the shared components/brand/Wordmark for merqo branding.
 
 `layout.tsx` forces per-request rendering so the nonce CSP from `proxy.ts` reaches this page's scripts.
 

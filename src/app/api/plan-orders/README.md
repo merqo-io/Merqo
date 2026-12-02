@@ -7,7 +7,7 @@ The vendor-facing HTTP edge of PayNow plan orders. Everything here 404s unless
 
 ## Contents
 
-- `return/route.ts`: `GET`, the return URL given to paykit. Reconciles the
+- `return/route.ts`: `GET`, the return URL given to PayKit. Reconciles the
   signed-in vendor's open orders and redirects to `/dashboard?plan_order=1`
   (to `/login` when signed out).
 - `return/route.test.ts`: flag, signed-out and reconcile behaviour.

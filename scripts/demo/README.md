@@ -4,12 +4,12 @@
 
 Demo video recorder: records a scripted phone-sized walk through a local
 build with Playwright and composes it into a 1080x1920 captioned mp4. Output
-goes to `out/` (gitignored). Copied from qkit's recorder with the generic core
-kept apart from Merqo-specific files so it can later move to a shared package.
+goes to `out/` (gitignored). Copied from QKit's recorder with the generic core
+kept apart from merqo-specific files so it can later move to a shared package.
 
 ## Contents
 
-Generic core (kept close to qkit; change here only for fixes that apply to
+Generic core (kept close to QKit; change here only for fixes that apply to
 every kit):
 
 - `base-url.mjs` - loopback guards for the app URL and the demo database.
@@ -18,12 +18,12 @@ every kit):
 - `scenes.mjs` - scene registry shape, argument parsing and caption helpers.
 - `harness.mjs` - browser pacing, cursor, masking, step timing and the CLI runner.
 
-Merqo-specific:
+merqo-specific:
 
 - `brand.mjs` - wordmark, outro line, DB container and the off-camera hide script.
 - `record.mjs` - the `one-account` flow.
 - `reset.sql` - idempotent local reset and legal-acceptance seed for the demo vendor.
-- `join-kits.sql` - idempotent seed that links the demo vendor to qkit and loopkit.
+- `join-kits.sql` - idempotent seed that links the demo vendor to QKit and LoopKit.
 
 The scene-copy test is `test/demo-scenes.test.ts`.
 
