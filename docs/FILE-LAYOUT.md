@@ -7,7 +7,7 @@ src/app/                    — app router (landing, dashboard, admin console, s
 src/app/page.tsx            — public brand landing (static-prerendered)
 src/app/dashboard/          — vendor dashboard: (app)/ (overview + kit discovery),
                                open to every signed-in user (requireVendorSession)
-src/app/admin/              — Merqo-team console: overview (page.tsx) + vendors/, team/,
+src/app/admin/              — merqo-team console: overview (page.tsx) + vendors/, team/,
                                products/, feedback/ (all auth-gated)
 src/app/profile/            — shared account page (signed-in gate only — reachable from
                                both the vendor dashboard and the admin console)
@@ -15,7 +15,7 @@ src/app/login/              — email/password sign-in
 src/app/api/plans/ — public cached GET /api/plans plan catalog for kit plan pages
 src/app/api/telegram/webhook/ — merqo's own Telegram bot's webhook (customer + vendor connect,
                                branches on telegram_link_tokens.kind)
-src/app/api/merqo/          — bearer-secret endpoints qkit/loopkit call INTO merqo
+src/app/api/merqo/          — bearer-secret endpoints QKit/LoopKit call INTO merqo
                                (customer-connect-token, notify-customer, vendor-connect-token,
                                notify-vendor)
 src/proxy.ts                — Supabase session refresh + route guard (Next 16)

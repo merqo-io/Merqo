@@ -1,6 +1,6 @@
 <!-- templateCentral: nextjs@7.2.2 (Supabase variant — shared project, schema per kit) -->
 
-# AGENTS.md — Merqo
+# AGENTS.md — merqo
 
 > STOP — This project diverges from the stock templateCentral Next.js stack on the
 > data layer only. Auth/DB are **Supabase** (`@supabase/ssr`), not better-auth +
@@ -8,28 +8,28 @@
 > Next 16, route protection in `src/proxy.ts`, and
 > `cookies()`/`headers()`/`params`/`searchParams` are async.
 
-## What Merqo is
+## What merqo is
 
 The house brand + dashboard for a modular family of small-business tools ("kits")
 for Singapore micro/small sellers. `qkit` (queue/orders), `loopkit` (stamp-card
-loyalty), `paykit` (payments) and `stockkit` (inventory). qkit: pilot completed
-Sep 2026, open for founding vendors; loopkit, paykit and stockkit: deployed, early
+loyalty), `paykit` (payments) and `stockkit` (inventory). QKit: pilot completed
+Sep 2026, open for founding vendors; LoopKit, PayKit and StockKit: deployed, early
 access (see `src/lib/kits.ts`).
 This app is the public brand landing + a role-gated operator console:
 `/dashboard` (cross-product metrics overview, post-login home), `/admin/vendors`
-(grant/revoke kit access per vendor), `/admin/team` (manage Merqo-team members),
+(grant/revoke kit access per vendor), `/admin/team` (manage merqo-team members),
 `/admin/products` (per-kit health from the metrics API), and `/admin/feedback`
 (vendor NPS + comments per kit).
 It pulls each kit's metrics over an **HTTP API** (bearer secret) — never a direct
 cross-schema query. As of the customer Telegram-connect work (2026-08-16), merqo
 is also the **receiving** side of a kit → merqo HTTP call for the first time: it
 hosts its own Telegram bot (`/api/telegram/webhook`) plus bearer-secret endpoints
-(`/api/merqo/customer-connect-token`, `/api/merqo/notify-customer`) that qkit and
-loopkit call so a customer can connect once and get transactional order/reward
+(`/api/merqo/customer-connect-token`, `/api/merqo/notify-customer`) that QKit and
+LoopKit call so a customer can connect once and get transactional order/reward
 notifications across every kit they interact with. As of Phase A2 (also
 2026-08-16), that same bot ALSO serves each vendor's own activity alerts —
 `/api/merqo/vendor-connect-token`/`/api/merqo/notify-vendor` — superseding
-qkit's and loopkit's own separate per-kit vendor-alert bots (now retired on
+QKit's and LoopKit's own separate per-kit vendor-alert bots (now retired on
 their side); a vendor connects once from merqo's own `/profile` page. See
 "Data model" below,
 `docs/superpowers/specs/2026-08-16-customer-telegram-connect-design.md`, and
@@ -55,7 +55,7 @@ pnpm format       # prettier --write
 ## File layout and data model
 
 - File layout: see `docs/FILE-LAYOUT.md` (app router, `src/lib/*`, components, migrations).
-- One shared Supabase project, schema per kit; Merqo owns `merqo.*` (`merqo_team`, `products`, `vendor_links`, `vendor_sync_state`, Telegram identity/link tables). RLS default-deny; team membership via `merqo.is_merqo_team()`.
+- One shared Supabase project, schema per kit; merqo owns `merqo.*` (`merqo_team`, `products`, `vendor_links`, `vendor_sync_state`, Telegram identity/link tables). RLS default-deny; team membership via `merqo.is_merqo_team()`.
 - `products` + `vendor_links` are read/written via the **service-role client** (server-only) so `metrics_secret` never reaches a browser.
 - kit → merqo HTTP calls (customer/vendor Telegram connect) are gated by the bearer-secret guard `customerNotifySecretOk` (`MERQO_CUSTOMER_SECRET`); every other cross-kit call flows merqo → kit.
 - Full schema, RPCs, Telegram phases and specs: `docs/DATA-MODEL.md`.
@@ -68,7 +68,7 @@ pnpm format       # prettier --write
 - Use the **service-role client only** in Server Actions / Route Handlers.
 - No secrets in `NEXT_PUBLIC_*`. `NEXT_PUBLIC_SUPABASE_*` are inlined at build.
 - Cross-kit data goes over the **HTTP metrics API** (bearer secret), never a direct
-  cross-schema query. Never touch qkit's `public.*` from merqo.
+  cross-schema query. Never touch QKit's `public.*` from merqo.
 - After editing the schema, add a new numbered migration in `supabase/migrations/`.
 - **Comments (tc 5.8):** explain WHY not what; prefer own-line, trailing sparingly
   (`no-inline-comments: warn`); no commented-out code; no change-narration
@@ -105,7 +105,7 @@ Hook scripts live in `.claude/hooks/` (not inlined in `settings.json`); the mani
 - Git hooks (husky): pre-commit format/lint/typecheck + lockfile-sync + gitleaks; commit-msg enforces Conventional Commits; pre-push runs the harness integrity check + quality gate.
 - CI (`ci.yml`, 8 jobs): `test`, `build`, `e2e`, `e2e-admin`, `changelog`, `readme-freshness`, `comment-hygiene`, `db`. `security.yml` runs gitleaks + the fail-closed deps gate `.claude/deps-gate.sh` (`pnpm audit` high/critical; expiring suppressions only in `.claude/dep-audit-allow.txt`; no CodeQL). Actions are pinned to commit SHAs.
 
-> Note: unlike the qkit reference, `settings.json` here omits the broad
+> Note: unlike the QKit reference, `settings.json` here omits the broad
 > `permissions.allow` list (each session grants tools interactively). Add an
 > allow-list if you want fewer prompts.
 
@@ -120,6 +120,6 @@ Hook scripts live in `.claude/hooks/` (not inlined in `settings.json`); the mani
 - Adoption history (templateCentral 5.8 / 5.15 / 6.0.4 reviews, husky migration, Telegram phases): `docs/meta/templatecentral-adoption-log.md`.
 - Landing design spec: `docs/superpowers/specs/2026-07-06-merqo-home-landing-design.md`.
 - Deploy runbook: `docs/DEPLOY.md`. Telegram bot runbook: `docs/TELEGRAM.md`.
-- Telegram connect must be merged and deployed (env vars set, `setWebhook` called, see `docs/DEPLOY.md`) before qkit and loopkit can run against real endpoints.
+- Telegram connect must be merged and deployed (env vars set, `setWebhook` called, see `docs/DEPLOY.md`) before QKit and LoopKit can run against real endpoints.
 
 <!-- [[post-harness]] — reserved for trace capture and meta-harness integration -->

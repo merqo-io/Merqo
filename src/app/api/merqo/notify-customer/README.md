@@ -2,8 +2,8 @@
 
 ## Purpose
 
-A kit calls this once its own event happens (order ready for qkit, reward
-redeemed for loopkit) to fire a Telegram notification to a customer who's
+A kit calls this once its own event happens (order ready for QKit, reward
+redeemed for LoopKit) to fire a Telegram notification to a customer who's
 already connected. No-ops (still `200`) when no connection matches — the
 calling kit's own event must never fail because a customer never
 connected.
@@ -14,11 +14,11 @@ connected.
   `customerNotifySecretOk` bearer. Body (Zod, `.refine`-checked):
   `{ vendor_id, message, notify_ref? , phone? }` — exactly one of
   `notify_ref`/`phone` required, `400`s if both or neither are present.
-  **`notify_ref` mode** (qkit's "waiting" flow — a connect-token round
+  **`notify_ref` mode** (QKit's "waiting" flow — a connect-token round
   already minted this exact ref): calls the `merqo.claim_customer_by_notify_ref`
   RPC, which atomically finds the customer with a matching
   `pending_notify_ref` for this vendor and clears it in the same
-  statement (single-use). **`phone` mode** (loopkit's reuse-only flow — no
+  statement (single-use). **`phone` mode** (LoopKit's reuse-only flow — no
   connect-token round ever happened for this event): calls the
   `merqo.find_customer_telegram_by_phone` RPC, which looks up a standing
   linked `telegram_chat_id` for this vendor+phone and clears nothing —
@@ -35,8 +35,8 @@ connected.
 
 ## Connectivity
 
-Called by a kit's own event-handling code (qkit's `advanceOrder`'s
-`ready` transition; loopkit's `redeemAction`), fire-and-forget — same
+Called by a kit's own event-handling code (QKit's `advanceOrder`'s
+`ready` transition; LoopKit's `redeemAction`), fire-and-forget — same
 never-blocks-the-real-action rule as every other Telegram integration
 point in this ecosystem. Reads `merqo.customers` rows written by
 `../../telegram/webhook/route.ts`.

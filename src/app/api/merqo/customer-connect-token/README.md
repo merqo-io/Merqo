@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A kit (currently qkit's order-status "waiting" page) calls this to mint a
+A kit (currently QKit's order-status "waiting" page) calls this to mint a
 short-lived Telegram deep-link token for one customer-facing event, and
 renders the returned `deep_link` as a QR/button.
 
@@ -27,7 +27,7 @@ notify_ref }` — `notify_ref` is an opaque, kit-chosen string (e.g.
 
 ## Connectivity
 
-Called by a kit's own server action/route (currently qkit's order-status
+Called by a kit's own server action/route (currently QKit's order-status
 page), never by a browser directly. The token it mints is resolved by
 `../../telegram/webhook/route.ts`'s `/start` handler.
 

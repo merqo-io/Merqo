@@ -3,7 +3,7 @@
 ## Purpose
 
 A kit calls this once its own vendor-facing event happens (order placed
-for qkit, reward redeemed for loopkit) to fire a Telegram notification to
+for QKit, reward redeemed for LoopKit) to fire a Telegram notification to
 that vendor — the Phase A2 replacement for each kit's own now-retired
 per-kit vendor-alert bot. No-ops (still `200`) when the vendor isn't
 linked — the calling kit's own event must never fail because a vendor
@@ -29,7 +29,7 @@ never connected.
 
 ## Connectivity
 
-Called by a kit's own event-handling code (qkit's `placeOrder`, loopkit's
+Called by a kit's own event-handling code (QKit's `placeOrder`, LoopKit's
 `redeemAction`), fire-and-forget — same never-blocks-the-real-action rule
 as every other Telegram integration point in this ecosystem. Reads
 `merqo.vendor_telegram` rows written by `../../telegram/webhook/route.ts`.

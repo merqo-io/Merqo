@@ -1,15 +1,15 @@
-# Merqo — Deploy & Attach Runbook
+# merqo — Deploy & Attach Runbook
 
 **Apply migration 0052 before deploying the plan-orders interval and founder code**: the code selects `plan_orders.interval` and `plan_orders.founder` everywhere, so deploying first breaks every plan order read.
 
-The initial attach steps and default domains below record the original bootstrap. For an existing installation, do not repeat the registry INSERT or merge step. Apply every pending numbered migration before deploying dependent application code, and verify current domains and environment scopes in the deployment dashboard. The kit-local Phase A bots were retired in favor of Merqo's shared bot; existing installations reuse that bot rather than registering another one.
+The initial attach steps and default domains below record the original bootstrap. For an existing installation, do not repeat the registry INSERT or merge step. Apply every pending numbered migration before deploying dependent application code, and verify current domains and environment scopes in the deployment dashboard. The kit-local Phase A bots were retired in favor of merqo's shared bot; existing installations reuse that bot rather than registering another one.
 
 One shared Supabase project (renamed **merqo**), schema per kit. merqo tables in
-`merqo.*`, qkit in `public.*`. merqo pulls qkit metrics over HTTP (bearer secret),
+`merqo.*`, QKit in `public.*`. merqo pulls QKit metrics over HTTP (bearer secret),
 never a direct cross-schema query.
 
-Do the steps in order: **A (Supabase) → B (qkit attach) → C (merqo on Vercel)**.
-The metrics secret is shared: the SAME value goes in qkit's Vercel env
+Do the steps in order: **A (Supabase) → B (QKit attach) → C (merqo on Vercel)**.
+The metrics secret is shared: the SAME value goes in QKit's Vercel env
 (`MERQO_METRICS_SECRET`) and merqo's `merqo.products.metrics_secret`. Keep it out
 of git — it lives only in Vercel env + the DB row.
 
@@ -27,7 +27,7 @@ of git — it lives only in Vercel env + the DB row.
    pnpm dlx supabase link --project-ref <PROJECT_REF>
    pnpm dlx supabase db push        # creates merqo schema + tables + grants
    ```
-6. **Seed the qkit registry row** (SQL editor) — replace the secret placeholder:
+6. **Seed the QKit registry row** (SQL editor) — replace the secret placeholder:
    ```sql
    insert into merqo.products (slug, name, status, app_url, metrics_url, metrics_secret)
    values ('qkit', 'Merqo qkit — Queue', 'live',
@@ -35,8 +35,8 @@ of git — it lives only in Vercel env + the DB row.
            'https://qkit.merqo.io/api/merqo/metrics',
            '<MERQO_METRICS_SECRET>');
    ```
-7. **Point printkit at its entitlement push** (after `0042` is applied). printkit is a
-   push-only row: replace the placeholder and use the printkit URL for the database
+7. **Point PrintKit at its entitlement push** (after `0042` is applied). PrintKit is a
+   push-only row: replace the placeholder and use the PrintKit URL for the database
    (staging `https://printkit-staging.merqo.io`, production `https://printkit.merqo.io`):
    ```sql
    update merqo.products
@@ -44,16 +44,16 @@ of git — it lives only in Vercel env + the DB row.
        provision_secret = '<MERQO_PROVISION_SECRET>'
    where slug = 'printkit';
    ```
-   Set the same `MERQO_PROVISION_SECRET` on printkit's Vercel Preview and Production.
+   Set the same `MERQO_PROVISION_SECRET` on PrintKit's Vercel Preview and Production.
 8. **Add yourself to the team** (SQL editor). Find your uuid in Auth → Users:
    ```sql
    insert into merqo.merqo_team (user_id) values ('<your-auth-user-uuid>');
    ```
 
-## B. qkit (attach the metrics endpoint)
+## B. QKit (attach the metrics endpoint)
 
 1. Review + merge PR **merqo-io/Qkit#11** (`feat: GET /api/merqo/metrics`).
-2. qkit Vercel → Environment Variables → add `MERQO_METRICS_SECRET = <same secret>` → redeploy.
+2. QKit Vercel → Environment Variables → add `MERQO_METRICS_SECRET = <same secret>` → redeploy.
 3. Verify:
    ```bash
    curl -H "Authorization: Bearer <MERQO_METRICS_SECRET>" https://<qkit-domain>/api/merqo/metrics
@@ -63,16 +63,16 @@ of git — it lives only in Vercel env + the DB row.
 ## C. merqo (Vercel)
 
 1. Vercel → New Project → import `merqo-io/merqo`.
-2. Environment Variables (Production), **same Supabase project as qkit**.
+2. Environment Variables (Production), **same Supabase project as QKit**.
    `Preview` points at the staging project instead; see `docs/STAGING.md`.
    - `NEXT_PUBLIC_SUPABASE_URL` = shared project URL
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` = anon key
    - `SUPABASE_SECRET_KEY` = service_role key
    - `NEXT_PUBLIC_BASE_URL` = `https://www.merqo.io`
-3. Deploy. If the qkit domain wasn't final at step A.6, update `merqo.products`
+3. Deploy. If the QKit domain wasn't final at step A.6, update `merqo.products`
    `app_url`/`metrics_url` now.
 4. **Smoke**: open `/login`, sign in as the account you added to `merqo_team` →
-   `/team` shows the qkit card with live numbers + totals; `/products` shows the
+   `/team` shows the QKit card with live numbers + totals; `/products` shows the
    catalog with a Join-waitlist control.
 
 ## Staging
@@ -88,17 +88,17 @@ commit) and apply the migration to production. The flow for every kit is in
 ## Notes
 
 - **Custom domain (planned, not yet purchased):** intent is `merqo.io` for merqo
-  and `qkit.merqo.io` for qkit, replacing the `*.vercel.app` domains above. Once
+  and `qkit.merqo.io` for QKit, replacing the `*.vercel.app` domains above. Once
   bought, update `NEXT_PUBLIC_BASE_URL`, `merqo.products.app_url`/`metrics_url`,
-  and qkit's own env accordingly.
-- Rotate the secret by updating both the qkit Vercel env and `merqo.products.metrics_secret`.
-- A future qkit `public`→`qkit` schema move is invisible to merqo (HTTP boundary).
+  and QKit's own env accordingly.
+- Rotate the secret by updating both the QKit Vercel env and `merqo.products.metrics_secret`.
+- A future QKit `public`→`qkit` schema move is invisible to merqo (HTTP boundary).
 - **Vendor membership sync**: apply `supabase/migrations/0005_vendor_link_sync.sql`
   (`pnpm dlx supabase db push`) before or with the merqo deploy that ships
   `syncVendorKits`. If the code ships first, the sync upsert fails on the
   missing `last_verified_at` column — degrades safely (logs, returns `[]`,
   vendor keeps seeing the existing empty state), but the feature is silently
-  inert until the column exists. No qkit/loopkit-side deploy ordering needed —
+  inert until the column exists. No QKit/LoopKit-side deploy ordering needed —
   their `/api/merqo/vendor-status` endpoints are already live.
 - **Vendor tier display**: apply `supabase/migrations/0006_vendor_link_tier.sql`
   (`pnpm dlx supabase db push`) strictly BEFORE deploying this branch's code
@@ -113,9 +113,9 @@ commit) and apply the migration to production. The flow for every kit is in
   load and throws loudly on any read error, so shipping code before the
   migration takes down the entire `/admin` Overview page with a 500, not just
   the new Feedback/Support surfaces.
-- **qkit-loopkit auto-award**: apply `supabase/migrations/0008_kit_events.sql`
-  (`pnpm dlx supabase db push`) BEFORE qkit's `0051_emit_order_completed.sql`
-  is applied — qkit's trigger calls `merqo.emit_metric`, which must already
+- **QKit-LoopKit auto-award**: apply `supabase/migrations/0008_kit_events.sql`
+  (`pnpm dlx supabase db push`) BEFORE QKit's `0051_emit_order_completed.sql`
+  is applied — QKit's trigger calls `merqo.emit_metric`, which must already
   exist. No merqo code deploy needed; this is DB-only.
 - **Customer Telegram connect (Phase B+D) — real manual setup, not automated
   by this repo:**
@@ -134,8 +134,8 @@ commit) and apply the migration to production. The flow for every kit is in
      string you choose) for Production, and a different value for Preview
      (staging). Then deploy.
   4. Set the **same** `MERQO_CUSTOMER_SECRET` value in the calling kit's
-     own Vercel env (qkit first, per its own
-     `2026-08-16-customer-telegram-connect.md` plan; loopkit next) — this
+     own Vercel env (QKit first, per its own
+     `2026-08-16-customer-telegram-connect.md` plan; LoopKit next) — this
      is a shared-bearer secret, one value known by merqo and every
      participating kit.
   5. **One-time `setWebhook` call**, after step 3 is live:

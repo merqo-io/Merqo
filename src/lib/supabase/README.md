@@ -5,7 +5,7 @@
 The Supabase client factories for each execution context — browser, server
 (Server Components/Actions, `merqo` schema), and middleware — plus the
 one-time cleanup that lets a signed-in vendor's session carry across every
-Merqo kit once auth cookies are scoped to the shared `.merqo.io` domain.
+merqo kit once auth cookies are scoped to the shared `.merqo.io` domain.
 
 ## Contents
 

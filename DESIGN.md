@@ -1,6 +1,6 @@
 # DESIGN.md: merqo
 
-The family site: the public landing for the Merqo kits and the operator console.
+The family site: the public landing for the merqo kits and the operator console.
 
 ## Public pages
 

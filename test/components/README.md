@@ -19,7 +19,7 @@ path).
 `account-menu.test.tsx`, `feedback-form.test.tsx`, and `support-form.test.tsx`
 were removed here: `AccountMenu` now composes `@merqo/ui`'s shared
 `AccountMenu` (its own colocated `src/components/account-menu.test.tsx`
-covers Merqo's adapter logic), and the local `FeedbackForm`/`SupportForm`
+covers merqo's adapter logic), and the local `FeedbackForm`/`SupportForm`
 components it used to open in Sheets are gone entirely — `@merqo/ui` owns
 that Sheet chrome directly now.
 

@@ -14,4 +14,4 @@ The merqo application source.
 
 ## Parent
 
-[Merqo](../README.md)
+[merqo](../README.md)

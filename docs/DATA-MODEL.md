@@ -2,10 +2,10 @@
 
 Rehomed from AGENTS.md; the summary there points here.
 
-One shared Supabase project, schema per kit. Merqo owns `merqo.*`:
+One shared Supabase project, schema per kit. merqo owns `merqo.*`:
 `merqo_team` (team membership, managed on `/admin/team`), `products` (kit registry +
 per-product `metrics_secret`, surfaced on `/dashboard`; status `live`, `coming_soon` or
-`push_only` — printkit (`0042`) only receives entitlement pushes and is excluded from
+`push_only` — PrintKit (`0042`) only receives entitlement pushes and is excluded from
 `listLiveProducts()` and the admin grant list), `vendor_links`
 (vendor↔kit, email-keyed, waitlist/active — granted/revoked on `/admin/vendors`),
 `vendor_sync_state` (`0023`, per-email kit-sync throttle marker, service-role only).
@@ -15,28 +15,28 @@ the `metrics_secret` never reaches a browser.
 
 **2027 pricing (0050):** charging starts 2027-01-01. `plans` carries Free S$0,
 Pro (slug `qkit`) 1990 a month (annual is 10 x monthly, derived in code) and the
-flat Event Pass. `plans.founder_monthly_cents` (qkit only, 1490; annual 14900 via
+flat Event Pass. `plans.founder_monthly_cents` (QKit only, 1490; annual 14900 via
 x10) is the Founders price; the offer is capped at 20 vendors and closes 60 days
 after `billing_config.billing_opens_at` (set it to 2027-01-01 on `/admin/billing`,
 close 2027-03-02). The Event Pass row is flat: `price_cents = 1400`,
 `duration_days = 3`, enforced by `plans_event_pass_terms` (event_pass rows carry both, other kinds neither).
 `starter` is retired: its subscriptions, scheduled plans and orders moved to
 `qkit` (a duplicate active or pending row is cancelled instead), the plan row is
-deleted and the `kind` CHECK no longer allows it. Merqo never emits a `starter`
+deleted and the `kind` CHECK no longer allows it. merqo never emits a `starter`
 entitlement tier.
 
 **Event pass settle (0043):** `event_passes` gained nullable `settled_cups`,
 `settled_cents`, `settled_at` and `settled_by` (FK to `auth.users`, indexed) and a
 `settled` status. A CHECK keeps the four settle fields all set when status is
-`settled` and all null otherwise. Merqo charges nobody: after a pass ends the team
+`settled` and all null otherwise. merqo charges nobody: after a pass ends the team
 collects the top-up offline, then "Mark settled" re-reads the pass window's cups
-from qkit (`GET /api/merqo/event-pass-usage`, bearer `metrics_secret`) and stores
+from QKit (`GET /api/merqo/event-pass-usage`, bearer `metrics_secret`) and stores
 cups and the top-up (`eventPassTopUpCents`: the flat pass price minus `prepaid_cents`, floored at 0).
 RLS and grants are unchanged.
 
 **Free trial (0046):** `trials` holds one row per vendor (`vendor_id` unique, nullable, `on delete set null`
 so an erased account still counts as having used a trial). A trial is 30 days of Pro from the vendor's first
-qkit order (`first_order_at`), not from sign-up. `status` is `active`, `blocked`, `overridden` or `ended`;
+QKit order (`first_order_at`), not from sign-up. `status` is `active`, `blocked`, `overridden` or `ended`;
 an expired trial is read as Free by `deriveEntitlements`, no sweep flips it. `email_normalized` (lowercase,
 `+tag` dropped, Gmail dots dropped; done in `src/lib/entitlements/trial.ts`) and `paynow_uen` are indexed
 but deliberately not unique: `start_trial()` inserts `blocked` when another non-blocked row shares either
@@ -98,8 +98,8 @@ the HTTP-layer bearer check below is the only gate). `telegram_link_tokens`
 `service_role`-only, same shape as every other `*_link_tokens` table in this
 ecosystem.
 
-**Vendor Telegram connect, Phase A2 (0020, 2026-08-16):** consolidates qkit's
-and loopkit's own separate per-kit vendor-alert bots onto this same shared
+**Vendor Telegram connect, Phase A2 (0020, 2026-08-16):** consolidates QKit's
+and LoopKit's own separate per-kit vendor-alert bots onto this same shared
 bot — see the master doc's "Phase A2" section for why this supersedes Phase
 A. `telegram_link_tokens` gets a `kind` column (`'customer'` default-backfilled
 for every pre-0019 row, or `'vendor'`; `notify_ref`/`kit_slug` now nullable —
@@ -113,13 +113,13 @@ write goes through the service-role client (the webhook route on link, the
 profile page's `disconnectVendorTelegram` action). No migration path for an
 already-linked vendor — private Telegram chat IDs identify the user, but
 that user must initiate contact with each bot before it can message them.
-Vendors linked to qkit's/loopkit's retired bots reconnect to merqo's bot
+Vendors linked to QKit's/LoopKit's retired bots reconnect to merqo's bot
 via `/profile`, establishing its permission to send alerts.
 
 **kit → merqo HTTP (new direction, 2026-08-16):** every other cross-kit call in
 this codebase flows merqo → kit (metrics pull, vendor-provision). The customer
 Telegram-connect flow was the first exception, and Phase A2's vendor pair
-followed the same shape — qkit and loopkit call INTO merqo, gated by
+followed the same shape — QKit and LoopKit call INTO merqo, gated by
 `customerNotifySecretOk` (`src/lib/customer-notify-auth.ts`), a
 constant-time check of `Authorization: Bearer <MERQO_CUSTOMER_SECRET>` — one
 shared-secret value known by merqo and every participating kit, same simple

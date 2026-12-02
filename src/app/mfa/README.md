@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Second-step sign-in for the Merqo team. `requireMerqoTeam()` redirects any team
+Second-step sign-in for the merqo team. `requireMerqoTeam()` redirects any team
 session below `aal2` here, so the operator console is never reachable with a
 password alone.
 

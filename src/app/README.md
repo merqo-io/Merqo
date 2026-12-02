@@ -10,7 +10,7 @@ console, auth, and shared account pages.
 - `actions/` — server actions shared across routes.
 - `admin/` — merqo-team console: overview + vendors/, team/, products/, feedback/ (all auth-gated).
 - `api/` — route-handler API endpoints: merqo's shared Telegram bot's
-  webhook, and the bearer-secret endpoints qkit/loopkit call INTO merqo
+  webhook, and the bearer-secret endpoints QKit/LoopKit call INTO merqo
   for the customer Telegram-connect flow — the first kit → merqo HTTP
   direction in this codebase; see its own README.
 - `about/` — `AboutPage`, the public "Why merqo" page: the QKit origin
