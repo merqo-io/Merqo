@@ -10,14 +10,14 @@ Team-only list of vendor PayNow plan orders. Gated by the admin layout's
 - `page.tsx`: `PlanOrdersPage` (`revalidate = 0`), the latest 50 orders with
   vendor email, plan, interval (omitted for the one-off Event Pass), amount, a Founder badge, status, grant reference and who granted it.
   Shows orders that are paid but whose grant did not finish (confirmed, claim
-  set, no grant reference) and orders paykit disagreed on (`problem`).
+  set, no grant reference) and orders PayKit disagreed on (`problem`).
 - `order-buttons.tsx`: "Check payment", "Confirm payment" (paid-claimed orders,
   behind an "I received it" step), "Retry grant" (stuck orders) and
   Cancel for open orders.
-- `actions.ts`: `checkPlanOrderAction` (reconcile with paykit, grants once
-  confirmed), `confirmPlanOrderAction` (confirms the claimed payment in paykit,
+- `actions.ts`: `checkPlanOrderAction` (reconcile with PayKit, grants once
+  confirmed), `confirmPlanOrderAction` (confirms the claimed payment in PayKit,
   then grants; the only way a vendor PayNow order completes; see below), `retryPlanOrderGrantAction` (only once the claim is past the 10 minute stale window)
-  and `cancelPlanOrderAction` (unpaid orders only; refused when paykit shows
+  and `cancelPlanOrderAction` (unpaid orders only; refused when PayKit shows
   the order paid or claimed). All are audited.
 - `actions.test.ts`: flag-off refusal and the audited paths.
 - `order-buttons.dom.test.tsx`: check, retry and cancel buttons and the error they show.
@@ -26,18 +26,18 @@ Team-only list of vendor PayNow plan orders. Gated by the admin layout's
 
 `confirmPlanOrderAction` calls `confirmAndGrantOrder` with the admin as actor.
 Its `onConfirmed` callback writes a `confirm_plan_order` audit row
-(`outcome: confirmed_in_paykit`) as soon as paykit confirms, before the grant,
+(`outcome: confirmed_in_paykit`) as soon as PayKit confirms, before the grant,
 so the confirmation is audited even if the grant fails. What the admin sees:
 
 - `not_confirmable`: "Only an order the vendor marked as paid can be
   confirmed." Not audited.
 - `already_confirmed`: "That payment is already confirmed. Use Check payment,
   or Retry grant once it is offered." Not audited.
-- `paykit_not_found`: "paykit has no record of that payment. Check the
+- `paykit_not_found`: "PayKit has no record of that payment. Check the
   order." Audited with `outcome: paykit_not_found`.
 - `mismatch`: not a refusal message. The action succeeds, the order shows its
   `problem` on the page, and the final audit row carries `outcome: mismatch`.
-  Nothing was confirmed in paykit.
+  Nothing was confirmed in PayKit.
 - Any other outcome: success; the final audit row records the outcome, order
   status and `grant_ref`, and the page revalidates.
 

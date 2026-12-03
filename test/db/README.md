@@ -15,7 +15,7 @@ the focused authorization regression files; they do not prove effective grants.
 - `0013_fix_loopkit_live_status_and_provision_secret.test.ts` — asserts the
   `status = 'live'` flip for `loopkit` and the new `provision_secret` column.
 - `0014_paykit_live_and_needs_setup_status.test.ts` — asserts the `status
-= 'live'` flip for `paykit`, the dynamic drop of the unnamed
+= 'live'` flip for `PayKit`, the dynamic drop of the unnamed
   `vendor_links` status CHECK, and the re-added named constraint allowing
   `needs_setup`.
 - `0015_vendor_avatars_bucket.test.ts` — asserts the `vendor-avatars`
@@ -31,7 +31,7 @@ the focused authorization regression files; they do not prove effective grants.
   by name (never a literal secret checked in), the no-Vault-secret path
   returns rather than raising, and all three AFTER INSERT triggers exist.
 - `consolidation.test.ts` — covers `0004_kit_consolidation.sql`'s
-  product-registry upsert and tapkit→paykit waitlist carry-over.
+  product-registry upsert and tapkit→PayKit waitlist carry-over.
 - `cross-kit-support-messages-schema.test.ts` — covers
   `0010_cross_kit_support_messages.sql`'s `kit_slug`/category widening.
 - `feedback_and_support.test.ts` — covers `0007_feedback_and_support.sql`'s

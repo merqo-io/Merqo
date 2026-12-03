@@ -5,7 +5,7 @@
 A one-route redirect shim, not a real page. `@merqo/ui`'s shared
 `AccountMenu` hardcodes its Profile link to `/dashboard/profile` (the
 convention every kit that keeps its account page under `/dashboard/`
-follows), but Merqo's actual account-settings page is shared across both
+follows), but merqo's actual account-settings page is shared across both
 the vendor dashboard and admin console and lives at the top-level
 `src/app/profile/`. This folder exists solely to keep that hardcoded link
 working without patching `@merqo/ui` itself.

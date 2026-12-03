@@ -46,7 +46,7 @@ const CONFIRM_REFUSALS: Record<string, string> = {
   not_confirmable: "Only an order the vendor marked as paid can be confirmed.",
   already_confirmed:
     "That payment is already confirmed. Use Check payment, or Retry grant once it is offered.",
-  paykit_not_found: "paykit has no record of that payment. Check the order.",
+  paykit_not_found: "PayKit has no record of that payment. Check the order.",
 };
 
 export async function confirmPlanOrderAction(

@@ -50,12 +50,12 @@ describe("KitJourney", () => {
 
     await user.pointer({
       keys: "[TouchA]",
-      target: screen.getByRole("button", { name: "Add loopkit" }),
+      target: screen.getByRole("button", { name: "Add LoopKit" }),
     });
     expect(
       screen.getByRole("link", { name: "Join the waitlist" }),
     ).toHaveAttribute("href", "/waitlist?kit=loopkit");
-    expect(screen.queryByRole("button", { name: "Add loopkit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add LoopKit" })).toBeNull();
 
     await user.pointer({
       keys: "[TouchA]",
@@ -64,7 +64,7 @@ describe("KitJourney", () => {
     expect(
       screen.queryByRole("link", { name: "Join the waitlist" }),
     ).toBeNull();
-    expect(screen.getByRole("button", { name: "Add loopkit" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Add LoopKit" })).toBeVisible();
   });
 
   it("reduced motion shows the complete stack and Reset hands the buttons back", async () => {
@@ -83,7 +83,7 @@ describe("KitJourney", () => {
     expect(screen.getAllByRole("button", { name: /^Add / })).toHaveLength(4);
   });
 
-  it("labels qkit Pilot completed Sep 2026 and every other kit Deployed, never live", () => {
+  it("labels QKit Pilot completed Sep 2026 and every other kit Deployed, never live", () => {
     stubReducedMotion(true);
     render(<KitJourney />);
     expect(

@@ -26,7 +26,7 @@ function config(): { url: string; secret: string; ownerVendorId: string } {
   const secret = process.env.PAYKIT_KIT_SECRET;
   const ownerVendorId = process.env.PAYKIT_OWNER_VENDOR_ID;
   if (!url || !secret || !ownerVendorId) {
-    throw new PaykitError("paykit is not configured");
+    throw new PaykitError("PayKit is not configured");
   }
   return {
     url: url.endsWith("/") ? url.slice(0, -1) : url,
@@ -51,7 +51,7 @@ async function call(
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
-    throw new PaykitError("paykit unreachable");
+    throw new PaykitError("PayKit unreachable");
   }
 }
 
@@ -73,9 +73,9 @@ export async function createCheckout(input: {
       title: input.title,
     }),
   });
-  if (!res.ok) throw new PaykitError(`paykit checkout ${res.status}`);
+  if (!res.ok) throw new PaykitError(`PayKit checkout ${res.status}`);
   const parsed = checkoutSchema.safeParse(await res.json().catch(() => null));
-  if (!parsed.success) throw new PaykitError("paykit checkout shape");
+  if (!parsed.success) throw new PaykitError("PayKit checkout shape");
   return parsed.data;
 }
 
@@ -90,9 +90,9 @@ export async function confirmCheckout(
     { method: "POST" },
   );
   if (res.status === 404) return null;
-  if (!res.ok) throw new PaykitError(`paykit confirm ${res.status}`);
+  if (!res.ok) throw new PaykitError(`PayKit confirm ${res.status}`);
   const parsed = lookupSchema.safeParse(await res.json().catch(() => null));
-  if (!parsed.success) throw new PaykitError("paykit confirm shape");
+  if (!parsed.success) throw new PaykitError("PayKit confirm shape");
   return parsed.data;
 }
 
@@ -105,8 +105,8 @@ export async function lookupCheckout(
     { method: "GET" },
   );
   if (res.status === 404) return null;
-  if (!res.ok) throw new PaykitError(`paykit lookup ${res.status}`);
+  if (!res.ok) throw new PaykitError(`PayKit lookup ${res.status}`);
   const parsed = lookupSchema.safeParse(await res.json().catch(() => null));
-  if (!parsed.success) throw new PaykitError("paykit lookup shape");
+  if (!parsed.success) throw new PaykitError("PayKit lookup shape");
   return parsed.data;
 }

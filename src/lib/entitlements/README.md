@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Merqo is the source of truth for what each vendor may use in each kit. This
+merqo is the source of truth for what each vendor may use in each kit. This
 folder derives that from `merqo.subscriptions` and `merqo.event_passes`, stores
 the admin-side changes, and pushes the result to every live and `push_only` kit. Nothing here
 charges anyone; prices and payment stay manual until billing exists.
@@ -15,13 +15,13 @@ charges anyone; prices and payment stay manual until billing exists.
 - `derive.ts`: `deriveEntitlements()`, pure. Takes a vendor's subscriptions and
   event passes, the plan catalog, the live kit slugs and `now`; returns one
   entitlement per push target (`listEntitlementTargets()`: live and `push_only`). Kit tier is the highest across all active sources.
-- `derive.test.ts`: free default, each plan, qkit and off-sale plans, never a starter tier, All Access,
+- `derive.test.ts`: free default, each plan, QKit and off-sale plans, never a starter tier, All Access,
   founder active vs expired, event pass running/upcoming/expired, overlapping
   sources, canceled and lapsed subscriptions, kits that are not live.
 - `lifecycle.ts`, `lifecycle.test.ts`, `derive-lifecycle.test.ts`, `derive-founder.test.ts`, `store-lifecycle.test.ts`: the billing lifecycle, all computed on read. `subscriptionPhase` says active, grace (7 days after `current_period_end`, `admin_manual` rows only), paused or expired; `derive.ts` grants nothing while paused or expired and keeps the plan in grace. `prorateUpgradeCents` and `quotePlanChange` price a mid-period upgrade (difference x days left / days in period, to cents). `vendorStatusLine` is the vendor-facing text. `store.ts` adds the pause and plan-change writes.
 - `trial.ts`, `trial.test.ts`: `normalizeEmail` (lowercase, trim, drop `+tag`, Gmail dots), `isTrialLive`, `trialDaysLeft`, `TRIAL_DAYS` and the 25-lookup cap `TRIAL_LOOKUPS_PER_RUN`.
 - `trial-store.ts`: service-client reads and the `merqo.trials` functions (start, UEN, override, sweep candidates). `derive.ts` treats a live trial as Pro only when no paid subscription is active, and an expired one as Free on read. `push.ts` loads it.
-- `trial-start.ts`, `trial-start.test.ts`: `checkFirstOrderAndStart` reads qkit's `firstOrderAt` and starts the trial (no `firstOrderAt`, no trial; `lastActivityAt` is never a fallback); `runTrialSweep` is the daily batch, sequential and capped.
+- `trial-start.ts`, `trial-start.test.ts`: `checkFirstOrderAndStart` reads QKit's `firstOrderAt` and starts the trial (no `firstOrderAt`, no trial; `lastActivityAt` is never a fallback); `runTrialSweep` is the daily batch, sequential and capped.
 - `periods.ts`: `addMonths`, `periodEnd`, `founderUntil` (UTC calendar months,
   month-end clamped). `periods.test.ts` covers them.
 - `store.ts`: service-client reads and writes for subscriptions, event passes,
@@ -49,7 +49,7 @@ charges anyone; prices and payment stay manual until billing exists.
   failure (a failed read is never cached). Used by the public waitlist.
 - `push.ts`: `pushKitEntitlement()` posts one payload with the kit's
   `provision_secret`; `syncVendorEntitlements()` derives, pushes to every live
-  and `push_only` kit (printkit; or `opts.kits`), records each result in `merqo.entitlement_sync` and
+  and `push_only` kit (PrintKit; or `opts.kits`), records each result in `merqo.entitlement_sync` and
   mirrors the derived tier into `vendor_links.plan`. `mirrorDerivedPlans()`
   rewrites that mirror without pushing, run by the dashboard sync so legacy
   kit-reported values and lapsed subscriptions are corrected. Neither throws: a 404
@@ -82,17 +82,17 @@ per vendor, JSON body:
 ```
 
 - `tier`: `qkit` takes `free | qkit`; every other kit takes `free | paid`.
-  Merqo never emits `starter` (the plan is retired). Plans switched off in the catalog still entitle existing
-  subscriptions. printkit is `paid` when the qkit tier is `qkit` (qkit plan,
+  merqo never emits `starter` (the plan is retired). Plans switched off in the catalog still entitle existing
+  subscriptions. PrintKit is `paid` when the QKit tier is `qkit` (QKit plan,
   All Access or an active founder).
 - `founder`: true only while a founder subscription is active and inside its
   12-month founder window and paid period. The benefits (All Access) arrive as
   `tier`, so a kit never computes them.
 - `stats_window`: `24h` for free; `90d` when the vendor has the full
-  qkit tier (qkit plan, All Access, founder). Same value on every kit.
-- `event_pass`: the running pass, else the soonest upcoming one, only on qkit,
-  printkit and paykit; `null` otherwise. While `now` is inside the window the
-  vendor gets qkit core, printkit labels and paykit for it, even though `tier`
+  QKit tier (QKit plan, All Access, founder). Same value on every kit.
+- `event_pass`: the running pass, else the soonest upcoming one, only on QKit,
+  PrintKit and PayKit; `null` otherwise. While `now` is inside the window the
+  vendor gets QKit core, PrintKit labels and PayKit for it, even though `tier`
   stays as derived. It is not folded into `tier`; the kit applies the window
   itself (and its stats depth is the pass window). Passes start at Singapore
   midnight (UTC+8).

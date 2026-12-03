@@ -4,7 +4,7 @@
 
 Vendor sign-in page — email/password sign-in/sign-up and Google OAuth in a
 single client component, matching the login page shape shared across every
-Merqo kit.
+merqo kit.
 
 ## Contents
 
@@ -21,7 +21,7 @@ Uses `AuthShell` (`@merqo/ui`) for the card container; the sign-in/sign-up toggl
 Successful sign-in/sign-up navigates to `/post-login`, which selects the
 account's vendor or team destination.
 
-Google branding uses `GoogleMark` from `@merqo/ui`; Merqo branding uses the single `components/brand/Wordmark`.
+Google branding uses `GoogleMark` from `@merqo/ui`; merqo branding uses the single `components/brand/Wordmark`.
 
 ## Parent
 

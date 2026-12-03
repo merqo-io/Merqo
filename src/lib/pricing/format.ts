@@ -1,9 +1,9 @@
 const PLAN_LABELS: Record<string, string> = {
   free: "Free",
   qkit: "Pro",
-  loopkit: "Loopkit",
-  stockkit: "Stockkit",
-  paykit: "Paykit",
+  loopkit: "LoopKit",
+  stockkit: "StockKit",
+  paykit: "PayKit",
   all_access: "All Access",
   event_pass: "Event Pass",
 };

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The return URL paykit sends a vendor back to after paying a plan order. 404s
+The return URL PayKit sends a vendor back to after paying a plan order. 404s
 unless `PLAN_ORDERS_ENABLED=true`.
 
 ## Contents
@@ -11,7 +11,7 @@ unless `PLAN_ORDERS_ENABLED=true`.
   reconciles only the signed-in vendor's open orders with actor `return`
   (a failure is logged, never shown) and redirects to `/dashboard?plan_order=1`.
   The URL is built from `PLAN_ORDERS_RETURN_ORIGIN`, which must match the origin
-  registered for the "merqo" kit in paykit.
+  registered for the "merqo" kit in PayKit.
 - `route.test.ts`: flag, signed-out, reconcile and failure behaviour.
 
 ## Parent

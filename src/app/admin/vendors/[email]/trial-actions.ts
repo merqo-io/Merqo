@@ -11,7 +11,7 @@ import { checkFirstOrderAndStart } from "@/lib/entitlements/trial-start";
 import { syncVendorEntitlements } from "@/lib/entitlements/push";
 
 const GENERIC_ERROR = "Could not save that. Try again.";
-const NO_ACCOUNT = "That vendor has no Merqo account yet.";
+const NO_ACCOUNT = "That vendor has no merqo account yet.";
 
 const emailSchema = z.string().trim().toLowerCase().email();
 const uenSchema = z
@@ -55,7 +55,7 @@ export async function checkFirstOrderAction(
     if (result.kind === "unavailable") {
       return {
         success: false,
-        error: "qkit did not report a first order date. Try again later.",
+        error: "QKit did not report a first order date. Try again later.",
       };
     }
     if (result.kind === "no_order") {

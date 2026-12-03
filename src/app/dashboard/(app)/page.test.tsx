@@ -91,9 +91,9 @@ describe("DashboardPage", () => {
     render(<TooltipProvider>{await DashboardPage()}</TooltipProvider>);
 
     expect(syncVendorKitsMock).toHaveBeenCalledWith("vendor@business.sg");
-    expect(screen.getByText("paykit")).toBeInTheDocument();
+    expect(screen.getByText("PayKit")).toBeInTheDocument();
     expect(
-      screen.queryByText("Add paykit", { exact: false }),
+      screen.queryByText("Add PayKit", { exact: false }),
     ).not.toBeInTheDocument();
   });
 
@@ -108,7 +108,7 @@ describe("DashboardPage", () => {
 
     expect(syncVendorKitsMock).not.toHaveBeenCalled();
     expect(fetchVendorMetricsMock).not.toHaveBeenCalled();
-    expect(screen.getByText("qkit")).toBeInTheDocument();
+    expect(screen.getByText("QKit")).toBeInTheDocument();
   });
 
   it("shows a Needs your attention section for a needs_setup kit", async () => {

@@ -56,7 +56,7 @@ export const PLAN_COVERS: readonly { plan: PlanName; covers: string }[] = [
   {
     plan: "Pro",
     covers:
-      "S$19.90 a month or S$199 a year, covering qkit, printkit and paykit. Unlimited items, extra booths, opening hours, auto stock limits, daily cup caps, labels, the TV queue screen and 7, 30 or 90 day stats.",
+      "S$19.90 a month or S$199 a year, covering QKit, PrintKit and PayKit. Unlimited items, extra booths, opening hours, auto stock limits, daily cup caps, labels, the TV queue screen and 7, 30 or 90 day stats.",
   },
   {
     plan: "Event Pass",
@@ -75,7 +75,7 @@ export const PAID_TERMS: readonly string[] = [
   "Pause: you can pause for up to 3 months in any 12 months. Your data and your price are kept while paused.",
   "Missed payment: 7 days' grace after your billing date, then your account moves to Free. Your data is kept.",
   "Changing plan: an upgrade takes effect now, pro-rated. A downgrade takes effect at the end of the period.",
-  "Payment is in advance, by PayNow, recorded by hand. Nothing is charged before Merqo is registered as a business.",
+  "Payment is in advance, by PayNow, recorded by hand. Nothing is charged before merqo is registered as a business.",
 ];
 
 export const FOUNDER_SPOTS_NOTE =

@@ -2,10 +2,10 @@
 
 ## Purpose
 
-A kit (qkit, loopkit) calls this once, from the vendor's own
+A kit (QKit, LoopKit) calls this once, from the vendor's own
 profile/settings page, to mint a standing Telegram deep-link token — the
 Phase A2 replacement for each kit's own now-retired per-kit vendor-alert
-bot. Merqo's own profile page mints its own token directly instead of
+bot. merqo's own profile page mints its own token directly instead of
 calling this HTTP endpoint (same app as the route itself).
 
 ## Contents

@@ -26,7 +26,7 @@ names one-to-one. Audit-log fixtures use live actions only. Kit URL fixtures use
 - `support-action.test.ts` — the vendor support-message submission Server Action.
 - `support.test.ts` — the open-support-messages read in `src/lib/support.ts`.
 - `vendor-grants.test.ts` — the client-safe `GrantStatus` helpers in `src/lib/vendor-grants.ts`.
-- `event-pass-usage-client.test.ts` — the qkit event-pass usage fetch (bearer, window params, vendor mismatch, degrade to unavailable).
+- `event-pass-usage-client.test.ts` — the QKit event-pass usage fetch (bearer, window params, vendor mismatch, degrade to unavailable).
 - `vendor-metrics-client.test.ts` — the per-vendor stats fetch + schema validation.
 - `vendor-sync.test.ts` — vendor kit-grant provisioning/sync.
 - `vendor.test.ts` — the vendor dashboard session/grant gate in `src/lib/vendor.ts`, plus `kitCardAction` (activate, waitlist or login CTA).
@@ -45,8 +45,10 @@ Boundary suites cover admin pagination, team authentication, session/server clie
 
 `admin-pagination.test.ts` also asserts `listProducts()` excludes `push_only` products from the grant list; `products.test.ts` covers `listLiveProducts()` and `listEntitlementTargets()`.
 
-`kits.test.ts` asserts five kits, including printkit; kit fixtures carry the `outcome` field.
+`kits.test.ts` asserts five kits, including PrintKit; kit fixtures carry the `outcome` field.
 
 The plan-action boundary suite no longer uses `starter` as an upgrade target, since that plan is retired.
 
 `kits.test.ts` asserts `PRICING_LINE` is the charging-date line.
+
+`vendor.test.ts` expects kit tile names in display casing (for example QKit), while slugs stay lowercase.

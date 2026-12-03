@@ -65,7 +65,7 @@ export default async function WaitlistPage({
             </p>
           )}
           <p className="mt-2 text-xs text-muted-foreground">
-            Merqo is a personal software project by Clarence Lee, not registered
+            merqo is a personal software project by Clarence Lee, not registered
             with ACRA or incorporated. If that changes, your founding offer
             carries over.
           </p>

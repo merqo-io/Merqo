@@ -3,7 +3,8 @@
 Shared account settings for the vendor dashboard and team console. The page and
 mutating actions require a signed-in user; profile identity comes from the
 verified session, never a submitted user ID. The account menu's
-`/dashboard/profile` link redirects to this `/profile` route.
+`/dashboard/profile` link redirects to this `/profile` route. Display copy
+writes the brand as lowercase "merqo".
 
 ## Data ownership
 

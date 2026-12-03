@@ -4,7 +4,7 @@
 
 Public `/legal/end-customer-notice` page — a short, non-contractual
 disclosure for the vendor's own end customers (who never sign anything
-with Merqo). Linked from merqo's Telegram bot's customer `/start` reply
+with merqo). Linked from merqo's Telegram bot's customer `/start` reply
 and its `/privacy` command.
 
 ## Contents

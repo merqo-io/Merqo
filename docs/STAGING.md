@@ -16,15 +16,15 @@ the steps, for rebuilding staging or adding a kit.
 | App      | Production          | Staging (`staging` branch)  |
 | -------- | ------------------- | --------------------------- |
 | merqo    | `www.merqo.io`      | `staging.merqo.io`          |
-| qkit     | `qkit.merqo.io`     | `qkit-staging.merqo.io`     |
-| loopkit  | `loopkit.merqo.io`  | `loopkit-staging.merqo.io`  |
-| paykit   | `paykit.merqo.io`   | `paykit-staging.merqo.io`   |
-| stockkit | `stockkit.merqo.io` | `stockkit-staging.merqo.io` |
-| printkit | `printkit.merqo.io` | `printkit-staging.merqo.io` |
+| QKit     | `qkit.merqo.io`     | `qkit-staging.merqo.io`     |
+| LoopKit  | `loopkit.merqo.io`  | `loopkit-staging.merqo.io`  |
+| PayKit   | `paykit.merqo.io`   | `paykit-staging.merqo.io`   |
+| StockKit | `stockkit.merqo.io` | `stockkit-staging.merqo.io` |
+| PrintKit | `printkit.merqo.io` | `printkit-staging.merqo.io` |
 
 - One staging Supabase project, `merqo-staging` (Singapore), with the same
   schema-per-kit layout and one shared `auth.users`, like production.
-- **Release flow, same for every kit** (qkit, loopkit, paykit, stockkit, printkit,
+- **Release flow, same for every kit** (QKit, LoopKit, PayKit, StockKit, PrintKit,
   merqo): branch `feat/*` or `fix/*` from `staging`, open a PR into `staging`
   (squash is fine) and let CI run. On merge, Vercel's git integration deploys
   `staging` to `<kit>-staging.merqo.io` (`staging.merqo.io` for merqo) with the
@@ -77,17 +77,17 @@ Per project, at **project** level, scope Preview:
 | Project  | Preview-only secrets and URLs                                                                                                                      |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | merqo    | none beyond the shared ones                                                                                                                        |
-| qkit     | `MERQO_METRICS_SECRET`, `MERQO_PROVISION_SECRET`, `PAYKIT_KIT_SECRET`, `PAYKIT_CALLBACK_SECRET`, `PRINTKIT_KIT_SECRET`, `PRINTKIT_CALLBACK_SECRET` |
-| loopkit  | `MERQO_METRICS_SECRET`, `MERQO_PROVISION_SECRET`                                                                                                   |
-| paykit   | `MERQO_METRICS_SECRET`, `MERQO_PROVISION_SECRET`                                                                                                   |
-| stockkit | `MERQO_METRICS_SECRET`, `MERQO_PROVISION_SECRET`                                                                                                   |
-| printkit | `MERQO_PROVISION_SECRET`, `PRINTKIT_PUBLIC_URL=https://printkit-staging.merqo.io`, Git branch `staging` only (previews fall back to their own URL) |
+| QKit     | `MERQO_METRICS_SECRET`, `MERQO_PROVISION_SECRET`, `PAYKIT_KIT_SECRET`, `PAYKIT_CALLBACK_SECRET`, `PRINTKIT_KIT_SECRET`, `PRINTKIT_CALLBACK_SECRET` |
+| LoopKit  | `MERQO_METRICS_SECRET`, `MERQO_PROVISION_SECRET`                                                                                                   |
+| PayKit   | `MERQO_METRICS_SECRET`, `MERQO_PROVISION_SECRET`                                                                                                   |
+| StockKit | `MERQO_METRICS_SECRET`, `MERQO_PROVISION_SECRET`                                                                                                   |
+| PrintKit | `MERQO_PROVISION_SECRET`, `PRINTKIT_PUBLIC_URL=https://printkit-staging.merqo.io`, Git branch `staging` only (previews fall back to their own URL) |
 
 The `MERQO_*` pair of each kit must match that kit's row in `merqo.products`
-(`staging-registry.sql`). qkit's `PAYKIT_*` and `PRINTKIT_*` pairs must match
-qkit's rows in `paykit.kit_api_keys` and `printkit.kit_api_keys`
-(`staging-kit-keys.sql` in each of those repos). qkit's `*_KIT_SECRET` values
-hold the hex secret only; qkit sends `qkit:<hex>` itself.
+(`staging-registry.sql`). QKit's `PAYKIT_*` and `PRINTKIT_*` pairs must match
+QKit's rows in `paykit.kit_api_keys` and `printkit.kit_api_keys`
+(`staging-kit-keys.sql` in each of those repos). QKit's `*_KIT_SECRET` values
+hold the hex secret only; QKit sends `qkit:<hex>` itself.
 
 `NEXT_PUBLIC_*` values are baked in at build time: after changing one, redeploy
 `staging` (Run workflow on **staging sync**, or Redeploy in Vercel). Previews
@@ -132,7 +132,7 @@ point.
 
 ## One-time setup (owner)
 
-Done for merqo and qkit. Keep every password, key and secret in your password
+Done for merqo and QKit. Keep every password, key and secret in your password
 manager, never in a file in any repo.
 
 ### 1. Create the Supabase project
@@ -171,7 +171,7 @@ one transaction per file, and refuses a bootstrap if the schema already exists.
    $env:STAGING_DB_URL = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))
    ```
 
-4. From each repo's checkout on `main`, in this order: merqo, qkit, then the
+4. From each repo's checkout on `main`, in this order: merqo, QKit, then the
    others (every kit's migrations call `merqo.*` and some read `qkit.*`):
 
    ```powershell
@@ -214,7 +214,7 @@ Set the app's Preview variables from [Env model](#env-model), then run
 1. Open `https://qkit-staging.merqo.io/login` and sign up with an email you
    control. Confirm it from the email.
 2. Staging project, Authentication, Users: copy that user's UID.
-3. Staging SQL Editor: run qkit's `supabase/seed/coffee-cart-prod.sql` with
+3. Staging SQL Editor: run QKit's `supabase/seed/coffee-cart-prod.sql` with
    `__VENDOR_ID__` replaced by the UID.
 4. Staging SQL Editor: run merqo's `supabase/seed/staging-registry.sql` with every
    placeholder replaced (each kit's staging metrics and provision secrets, and
@@ -249,7 +249,7 @@ means that kit's metrics secret in Vercel and in `merqo.products` differ.
    `select count(*) from merqo.legal_acceptances where vendor_email = '<staging email>';`
    Expect `0`.
 
-## Rollout to loopkit, paykit, stockkit and printkit
+## Rollout to LoopKit, PayKit, StockKit and PrintKit
 
 Merge each kit's staging PR first (it adds `scripts/staging-migrate.sh` and the
 sync workflow). Then, per kit:
@@ -257,12 +257,12 @@ sync workflow). Then, per kit:
 1. Supabase: add the kit's schema to **Exposed schemas**. The `https://*-staging.merqo.io/**`
    redirect URL already covers its host.
 2. Load its schema (setup step 2, from that kit's checkout on `main`). For
-   stockkit, first run
+   StockKit, first run
    `drop policy "vendor_avatars_public_read" on storage.objects;` in the
-   staging SQL Editor: merqo's `0015` and stockkit's `0006` both create that
+   staging SQL Editor: merqo's `0015` and StockKit's `0006` both create that
    identical policy, and `0006` has no guard (on production it ran first).
    `0006` then recreates it. Skipping `0006` instead (resume from file 8,
-   setup step 2.5) also loads, but leaves out stockkit's own three avatar
+   setup step 2.5) also loads, but leaves out StockKit's own three avatar
    write policies; merqo `0015`'s owner policies allow the same writes, so
    behavior matches, while the policy list differs from production.
 3. Domain, CNAME, Deployment Protection off and the `staging` deploy setting
@@ -272,17 +272,17 @@ sync workflow). Then, per kit:
    Preview copies of `NEXT_PUBLIC_SUPABASE_URL`, `MERQO_CUSTOMER_SECRET` and
    `MERQO_BASE_URL` if the kit is not linked yet. Set the Preview copy of
    `NEXT_PUBLIC_<KIT>_URL` to the kit's staging host, linked to the apps that
-   read it (merqo reads all four; qkit reads `PAYKIT`, `PRINTKIT` and `LOOPKIT`).
-5. loopkit, paykit, stockkit: re-run `staging-registry.sql` with that kit's
+   read it (merqo reads all four; QKit reads `PAYKIT`, `PRINTKIT` and `LOOPKIT`).
+5. LoopKit, PayKit, StockKit: re-run `staging-registry.sql` with that kit's
    secrets filled in.
-6. paykit and printkit: generate qkit's staging `*_KIT_SECRET` and
-   `*_CALLBACK_SECRET`, set them on qkit's Preview, and run that kit's
-   `supabase/seed/staging-kit-keys.sql` in the staging SQL Editor. paykit's
-   also sets qkit's `return_origin` to `https://qkit-staging.merqo.io`; with
-   it unset the hosted pay page has no valid return address for qkit and
-   staging checkout silently skips it. Then redeploy qkit's `staging`.
+6. PayKit and PrintKit: generate QKit's staging `*_KIT_SECRET` and
+   `*_CALLBACK_SECRET`, set them on QKit's Preview, and run that kit's
+   `supabase/seed/staging-kit-keys.sql` in the staging SQL Editor. PayKit's
+   also sets QKit's `return_origin` to `https://qkit-staging.merqo.io`; with
+   it unset the hosted pay page has no valid return address for QKit and
+   staging checkout silently skips it. Then redeploy QKit's `staging`.
 7. Run **staging sync** on every app whose variables changed, then the smoke
-   checks: `curl.exe` the kit's `/api/merqo/metrics` (printkit: `/login`) and
+   checks: `curl.exe` the kit's `/api/merqo/metrics` (PrintKit: `/login`) and
    check `/admin/products`.
 
 ## Migration-bearing PRs: staging first

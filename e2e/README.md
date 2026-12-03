@@ -22,4 +22,4 @@ render without any Supabase provisioning. Runnable with only `pnpm dev` +
 
 ## Parent
 
-[Merqo](../README.md)
+[merqo](../README.md)

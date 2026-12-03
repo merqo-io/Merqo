@@ -8,7 +8,7 @@ on `supabase start`.
 ## Contents
 
 - `staging-registry.sql` points the staging project's `merqo.products` rows for
-  qkit, loopkit, paykit and stockkit at their `<kit>-staging.merqo.io` hosts with
+  QKit, LoopKit, PayKit and StockKit at their `<kit>-staging.merqo.io` hosts with
   each kit's staging-only metrics and provision secrets, blanks the URLs and
   secrets of every other kit (so staging merqo never calls a production kit),
   and adds the staging admin to `merqo.merqo_team`. It aborts while a

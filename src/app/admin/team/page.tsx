@@ -15,7 +15,7 @@ export default async function TeamPage() {
   return (
     <main className="mx-auto max-w-7xl space-y-8 px-5 py-8">
       <PageHeader eyebrow="Admin" title="Team">
-        Merqo team members can see the overview, vendors, and this page.
+        merqo team members can see the overview, vendors, and this page.
       </PageHeader>
 
       <section>

@@ -56,7 +56,7 @@ describe("FaqRoute", () => {
 
   it("has the three groups and fourteen rows", () => {
     expect(FAQ_GROUPS.map((g) => g.heading)).toEqual([
-      "About Merqo",
+      "About merqo",
       "Accounts and kits",
       "Waitlist",
     ]);

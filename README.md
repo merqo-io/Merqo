@@ -1,4 +1,4 @@
-# Merqo
+# merqo
 
 Public page rules (radius, shadow, hover and motion) are recorded in `DESIGN.md`. The landing follows them: no shadows, `rounded-lg` surfaces, 44px touch targets, and the kit journey and hero kit switcher work by tap and keyboard as well as mouse (`src/components/landing/kit-journey.tsx`).
 
@@ -12,18 +12,18 @@ This app is the public brand landing plus a role-gated operator console:
 - `/dashboard` — cross-product metrics overview (post-login home); with plan orders on it also shows what a vendor's granted PayNow orders give them (Event Pass active until a Singapore-time date, monthly plan renewal), listing buyable plans by catalog name ("Pro", "Event Pass") with their monthly or per-event price
 - `/admin/vendors` — grant/revoke kit access per vendor, plus subscriptions, event passes and the entitlements pushed to each kit
 - `/admin/requests` — plan-change requests vendors raised from their dashboard
-- `/admin/team` — manage Merqo-team members
+- `/admin/team` — manage merqo-team members
 - `/admin/products` — per-kit health from the metrics API
 - `/admin/feedback` — vendor NPS + comments per kit
 - `/admin/activity` — the admin-audit trail (every real mutating admin action)
-- `/admin/plan-orders` — PayNow plan orders (monthly or yearly, founder price when eligible) paid through paykit, with Check payment, Confirm payment, Retry grant and Cancel; the whole feature is off unless `PLAN_ORDERS_ENABLED=true` (env: `PLAN_ORDERS_ENABLED`, `PLAN_ORDERS_RETURN_ORIGIN`, `PAYKIT_URL`, `PAYKIT_KIT_SECRET`, `PAYKIT_OWNER_VENDOR_ID`)
-- `/about` — public "Why Merqo" page: the qkit origin story and a
+- `/admin/plan-orders` — PayNow plan orders (monthly or yearly, founder price when eligible) paid through PayKit, with Check payment, Confirm payment, Retry grant and Cancel; the whole feature is off unless `PLAN_ORDERS_ENABLED=true` (env: `PLAN_ORDERS_ENABLED`, `PLAN_ORDERS_RETURN_ORIGIN`, `PAYKIT_URL`, `PAYKIT_KIT_SECRET`, `PAYKIT_OWNER_VENDOR_ID`)
+- `/about` — public "Why merqo" page: the QKit origin story and a
   founder/business-name line matching `/legal/terms`'s phrasing
 - `/faq` — public FAQ page on the shared `FaqPage` from `@merqo/ui`
 - `/which-plan` — public "Which plan fits you" page: a plan suggestion per vendor type, plus the conditional billing terms (founder offer, trial, pause, grace), with no prices
 
 Each kit runs its own app on its own schema in a shared Supabase project.
-Merqo pulls per-kit metrics over an HTTP API (bearer secret) — it never
+merqo pulls per-kit metrics over an HTTP API (bearer secret) — it never
 queries another kit's schema directly. Brand theme is "Harbour Control"
 (harbour-navy primary, buoy-amber accent) as of 2026-08-19, replacing
 "Control Room" (pine-green + marigold-gold) — see `globals.css`'s own
@@ -48,18 +48,18 @@ a hard navigation (the tour's own steps spotlight `@merqo/ui`'s
 also stamps it synchronously, durably, as part of the request. The tour's
 "your kits" step now spotlights the active-kit grid (`data-tour="kit-cards"`)
 with an inline example kit-card preview in its description, the same
-example-card treatment every other Merqo kit's own onboarding tour carries
+example-card treatment every other merqo kit's own onboarding tour carries
 on its first step — that preview's plan-tier pill renders the real `Badge`
 component instead of a hand-copied color, so it can't drift from what the
 badge actually looks like — see
 `../docs/superpowers/specs/2026-08-25-tour-example-badge-drift-fix-design.md`
-(workspace root, cross-kit spec). The landing footer matches qkit's exactly
+(workspace root, cross-kit spec). The landing footer matches QKit's exactly
 (single-row wordmark/tagline/credit-line/sign-in link, no CTA band above it).
 
-`@merqo/ui` is pinned at v0.68.0 (`5a08fd8`). `Providers` mounts `AppLinkProvider` with `next/link` once in the root layout, so client exports navigate client-side without a `LinkComponent` prop (a Server Component cannot pass `next/link` to a client component). The landing nav uses its shared `LandingAccountNav`; every public page builds its user with `getLandingNavUser` (`src/lib/landing-nav-user.ts`), so a signed-in nav shows the same stall name as the dashboard. It passes Kits, About and FAQ as `LandingNav`'s `links` so they collapse into a burger below 640px. Login, reset-password, MFA, no-access and `/auth/confirm` use the shared `AuthShell`, the password hint is `PasswordRequirementsHint`, and the admin vendor search is `SearchField`. The root error, not-found and global-error pages and the form label and error classes come from the shared package. Button, input, label, select, switch and tooltip come from `@merqo/ui/primitives`; only the badge stays local, for its `gold` variant. The admin console passes `collapseBelow="xl"` to `DashboardNav` so its eight links collapse into the burger menu below 1280px instead of overflowing. Money and relative times come from `@merqo/ui` (`formatMoney` as `S$12.50`, relative times as `Timestamp`, which shows the exact time on tap), so the local `money`, `timeAgo` and `formatSgd` helpers are gone. Empty lists across the admin console (activity, feedback, products, requests, vendors, vendor detail and the overview) render the shared `EmptyState` from `@merqo/ui`, as do the overview's all-down notice and an unreachable product tile. Page title blocks (admin pages, dashboard, profile, waitlist, which-plan) are the shared `PageHeader`. The login form and the reset-password form are the shared `LoginForm` and `ResetPasswordForm` inside the local `AuthShell`. Route `loading.tsx` files use `Skeleton`, `StatTileSkeleton` and `ListSkeleton`. The kit switcher announces through `LiveRegion`, and the submit buttons that need only a pending state (add team member, mint event pass, waitlist) are `AsyncSubmitButton`; buttons that need a variant, size, extra disabled condition or click handler stay on `Button`, since `AsyncSubmitButton` takes none of those. Server pages show relative times through `RelativeTime` (`src/components/relative-time.tsx`), never `Timestamp` from `@merqo/ui` directly, which throws when rendered on the server.
+`@merqo/ui` is pinned at v0.70.0 (`670fdb6`). `Providers` mounts `AppLinkProvider` with `next/link` once in the root layout, so client exports navigate client-side without a `LinkComponent` prop (a Server Component cannot pass `next/link` to a client component). The landing nav uses its shared `LandingAccountNav`; every public page builds its user with `getLandingNavUser` (`src/lib/landing-nav-user.ts`), so a signed-in nav shows the same stall name as the dashboard. It passes Kits, About and FAQ as `LandingNav`'s `links` so they collapse into a burger below 640px. Login, reset-password, MFA, no-access and `/auth/confirm` use the shared `AuthShell`, the password hint is `PasswordRequirementsHint`, and the admin vendor search is `SearchField`. The root error, not-found and global-error pages and the form label and error classes come from the shared package. Button, input, label, select, switch and tooltip come from `@merqo/ui/primitives`; only the badge stays local, for its `gold` variant. The admin console passes `collapseBelow="xl"` to `DashboardNav` so its eight links collapse into the burger menu below 1280px instead of overflowing. Money and relative times come from `@merqo/ui` (`formatMoney` as `S$12.50`, relative times as `Timestamp`, which shows the exact time on tap), so the local `money`, `timeAgo` and `formatSgd` helpers are gone. Empty lists across the admin console (activity, feedback, products, requests, vendors, vendor detail and the overview) render the shared `EmptyState` from `@merqo/ui`, as do the overview's all-down notice and an unreachable product tile. Page title blocks (admin pages, dashboard, profile, waitlist, which-plan) are the shared `PageHeader`. The login form and the reset-password form are the shared `LoginForm` and `ResetPasswordForm` inside the local `AuthShell`. Route `loading.tsx` files use `Skeleton`, `StatTileSkeleton` and `ListSkeleton`. The kit switcher announces through `LiveRegion`, and the submit buttons that need only a pending state (add team member, mint event pass, waitlist) are `AsyncSubmitButton`; buttons that need a variant, size, extra disabled condition or click handler stay on `Button`, since `AsyncSubmitButton` takes none of those. Server pages show relative times through `RelativeTime` (`src/components/relative-time.tsx`), never `Timestamp` from `@merqo/ui` directly, which throws when rendered on the server.
 
-Merqo uses `@merqo/ui`, the shared component package for the kit family (see
-qkit/loopkit/paykit/stockkit for the same dependency). `/about`'s own story
+merqo uses `@merqo/ui`, the shared component package for the kit family (see
+QKit/LoopKit/PayKit/StockKit for the same dependency). `/about`'s own story
 is now `@merqo/ui`'s shared
 `AboutMerqo` component (`v0.25.0`), the same content every kit's own
 `/about` page renders. `LegalDocument` (every `/legal/*` page) gained a
@@ -78,7 +78,7 @@ menu, kit switcher on the dashboard), and both layouts end with the landing
 `BackButton`. The profile page composes shared Section, TwoColumnSections, ImageUploader and SocialLinksFields in route-local sections. Each section owns its save state and retains its distinct server-action or Supabase Auth contract.
 `@merqo/ui`'s `AccountMenu` hardcodes its Profile link to
 `/dashboard/profile`; `src/app/dashboard/profile/page.tsx` redirects that
-to Merqo's real, persona-shared `/profile` route. The landing nav
+to merqo's real, persona-shared `/profile` route. The landing nav
 (`src/components/landing/nav.tsx`) is built on `@merqo/ui`'s `LandingNav`
 shell (`wordmark`/`end` slots), added in v0.9.0. When signed in it shows a Dashboard link and `LandingAccountNav` (an `AccountMenu` with Sign out, Switch products, help and feedback), instead of a lone Dashboard button. Below 640px the Kits and FAQ links are hidden so the row fits a 375px phone. v0.10.0 added an optional
 `LinkComponent` prop to `AccountMenu`/`DashboardNav` so Next.js consumers can
@@ -107,7 +107,7 @@ across the kits. It also promoted four modules merqo had its own copy of:
 `safeRedirectPath`, `resizeToWebp`, `BackToTop` and `GoogleMark`. The
 landing `Footer` is now a thin adapter over the shared one, passing
 `copyright` and `signInLabel` overrides (and later `layout="compact"`) so the hub keeps saying
-the current-year Merqo copyright and "Sign in →" rather than a kit's "a Merqo kit" /
+the current-year merqo copyright and "Sign in →" rather than a kit's "a merqo kit" /
 "Vendor sign in →"; rendered output is unchanged. v0.31.1 fixes a latent
 `resizeToWebp` bug where a dotless filename yielded the whole name as its
 extension. Which repo uses which shared export is tracked in
@@ -156,18 +156,18 @@ src/app/                    — app router (landing, dashboard, admin console, s
 src/app/page.tsx            — public brand landing with session-aware CTAs
 src/app/dashboard/          — vendor dashboard: (app)/ (overview + kit discovery,
                                open to every signed-in user)
-src/app/admin/              — Merqo-team console: overview (page.tsx) + vendors/, requests/, team/,
+src/app/admin/              — merqo-team console: overview (page.tsx) + vendors/, requests/, team/,
                                products/, feedback/, activity/ (all auth-gated)
 src/app/profile/            — shared account page (signed-in gate only — reachable from
                                both the vendor dashboard and the admin console)
 src/app/login/              — email/password sign-in
 src/app/api/telegram/webhook/ — merqo's own Telegram bot's webhook (customer connect)
 src/app/api/plans/          — bearer-gated, uncached GET /api/plans plan catalog for kit plan pages
-src/app/api/merqo/          — bearer-secret endpoints qkit/loopkit call INTO merqo
+src/app/api/merqo/          — bearer-secret endpoints QKit/LoopKit call INTO merqo
 src/proxy.ts                — Supabase session refresh + route guard (Next 16)
 src/components/landing/     — landing sections (nav, hero, kit-journey, …)
 src/components/dashboard/   — dashboard widgets (stat cards, kit discovery/preview cards)
-src/components/brand/       — shared Merqo wordmark
+src/components/brand/       — shared merqo wordmark
 src/hooks/use-async-action.ts — shared pending/error state for server-action buttons
 src/lib/kits.ts             — kit family config (landing roadmap source of truth)
 src/lib/metrics-client.ts   — fetch of a kit's HTTP metrics endpoint
@@ -189,7 +189,7 @@ scripts/schema-drift-known.txt — accepted-drift list for that check (names are
 
 ## Data model
 
-One shared Supabase project, schema per kit. Merqo owns `merqo.*`:
+One shared Supabase project, schema per kit. merqo owns `merqo.*`:
 `merqo_team` (team membership), `products` (kit registry + per-product
 `metrics_secret`), `vendor_links` (vendor↔kit access, email-keyed),
 `plans` (the single price catalog: ladder, bundle and Event Pass, public
@@ -198,14 +198,14 @@ locked price and kit snapshot), `billing_credits` (proration credits),
 `customers` (cross-kit customer identity — phone-keyed OR Telegram-chat-keyed
 per vendor since the 2026-08-16 widening, the shared counterpart to
 `vendor_profile`, reachable only through `upsert_customer` and three
-Telegram-identity SECURITY DEFINER functions, called by qkit/loopkit),
+Telegram-identity SECURITY DEFINER functions, called by QKit/LoopKit),
 `telegram_link_tokens` (short-lived deep-link tokens for merqo's own
 customer-facing Telegram bot, service-role only), `admin_audit` (every real
 mutating admin action — kit-access grant/revoke, team add/remove, the
 bundle-discount toggle, support-message resolution — recorded via
 `recordAudit()`; immutable at the grant level, no `update`/`delete` grant
-to any role; surfaced on `/admin/activity`). Merqo also hosts that
-bot's webhook plus two bearer-secret endpoints qkit/loopkit call into —
+to any role; surfaced on `/admin/activity`). merqo also hosts that
+bot's webhook plus two bearer-secret endpoints QKit/LoopKit call into —
 the first kit → merqo HTTP direction in this codebase (see
 `docs/superpowers/specs/2026-08-16-customer-telegram-connect-design.md`).
 RLS defaults to deny. Vendors can read their own `vendor_links`; registry
@@ -214,11 +214,11 @@ secrets and administrative writes use server-only service clients, so
 
 ## Docs
 
-- Public waitlist: an unticked general-updates checkbox is recorded in `merqo.marketing_consents` (migration `0040`) with the wording shown and the time, only when ticked. The founding offer copy states no prices: Merqo is free during the pilot, and paid plans are stated only as a possibility, and any price is confirmed with the merchant before they are charged.
-- The public waitlist page shows a founding merchant offer conditional on paid plans being introduced (first 20 founding merchants, every kit released in the first year, setup done for them, a price that does not go up while subscribed, nothing to pay today) and states that Merqo is a sole trader, not yet registered with ACRA.
+- Public waitlist: an unticked general-updates checkbox is recorded in `merqo.marketing_consents` (migration `0040`) with the wording shown and the time, only when ticked. The founding offer copy states no prices: merqo is free during the pilot, and paid plans are stated only as a possibility, and any price is confirmed with the merchant before they are charged.
+- The public waitlist page shows a founding merchant offer conditional on paid plans being introduced (first 20 founding merchants, every kit released in the first year, setup done for them, a price that does not go up while subscribed, nothing to pay today) and states that merqo is a sole trader, not yet registered with ACRA.
 - Vendor admin page: dates are shown in Singapore time, and each kit's last entitlement push shows its failure kind (migration `0039`).
-- printkit receives entitlement pushes as a `push_only` product (migration `0042`); it is not grantable and stays out of the dashboard, metrics and the grant list.
-- Event passes can be settled on the vendor page once they end (migration `0043`): cups come live from qkit and the team records the offline top-up; Merqo charges nobody.
+- PrintKit receives entitlement pushes as a `push_only` product (migration `0042`); it is not grantable and stays out of the dashboard, metrics and the grant list.
+- Event passes can be settled on the vendor page once they end (migration `0043`): cups come live from QKit and the team records the offline top-up; merqo charges nobody.
 - Admin nav is Overview, Vendors, Requests and Products; Team, Feedback and Activity sit in a "More admin pages" row that marks the current page, and `/admin/health` redirects to `/admin/products`.
 - Browser tabs read `<page> | merqo`; the dashboard (`Kits`) and profile (`Profile`) pages set their own titles.
 - The terms gate at `/legal/accept` has a Sign out button, so a user who declines the updated terms can leave.
@@ -276,7 +276,7 @@ any missing locked commit before running the check. Different UI releases are
 allowed when the legal document versions match. Git uses its standard installed
 path (Windows: `C:/Program Files/Git/cmd/git.exe`; Unix: `/usr/bin/git`).
 
-The shared UI dependency is pinned to immutable commit eaec999a51442ccab9ef0ad2f9fa89a7bf6dffaa, tagged `v0.61.1`, carrying the reviewed upload lifecycle, storage URL validation and safe money parsing fixes. Since `v0.32.1`, `Section` title tooltips and default-mode `InfoTooltip`s open on a tap as well as on hover and keyboard focus. Since `v0.32.2` every info icon also takes taps through a 44px touch area on touch devices. Since `v0.32.3` a long tooltip wraps inside the viewport. Since `v0.34.2` a server action that ends in `redirect()` counts as navigation, not an error. pnpm 11.10 permits preparation only for that exact locked source URL; update the dependency and its build allowlist together.
+The shared UI dependency is pinned to immutable commit 670fdb639b9080f7b9af9e7e252656caf1a7f092, tagged `v0.70.0`, carrying the reviewed upload lifecycle, storage URL validation and safe money parsing fixes. Since `v0.32.1`, `Section` title tooltips and default-mode `InfoTooltip`s open on a tap as well as on hover and keyboard focus. Since `v0.32.2` every info icon also takes taps through a 44px touch area on touch devices. Since `v0.32.3` a long tooltip wraps inside the viewport. Since `v0.34.2` a server action that ends in `redirect()` counts as navigation, not an error. pnpm 11.10 permits preparation only for that exact locked source URL; update the dependency and its build allowlist together.
 
 The AI harness follows templateCentral 7.2.2: hook commands are anchored on the project directory, and the guard against committing to `main` reads the branch of the directory a command runs in (a strict `&&` chain only by the directories git runs in). The dependency audit is the fail-closed `.claude/deps-gate.sh`, with expiring suppressions only in `.claude/dep-audit-allow.txt`. The dated entry in `AGENTS.md` lists what was adopted.
 

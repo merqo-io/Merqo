@@ -110,8 +110,8 @@ export function LoginClient({ signupEnabled }: { signupEnabled: boolean }) {
       title={isSignin ? "Welcome back" : "Create your account"}
       subtitle={
         isSignin
-          ? "Sign in to your Merqo dashboard."
-          : "Set up a Merqo account in seconds."
+          ? "Sign in to your merqo dashboard."
+          : "Set up a merqo account in seconds."
       }
     >
       <LoginForm
@@ -129,7 +129,7 @@ export function LoginClient({ signupEnabled }: { signupEnabled: boolean }) {
         emailPlaceholder="you@business.sg"
         passwordPlaceholder="••••••••"
         modeTogglePrompt={{
-          signin: "New to Merqo?",
+          signin: "New to merqo?",
           signup: "Already have an account?",
         }}
         passwordLabelSlot={(m) =>

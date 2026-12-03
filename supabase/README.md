@@ -12,4 +12,4 @@ Local Supabase stack configuration and the merqo schema.
 
 ## Parent
 
-[Merqo](../README.md)
+[merqo](../README.md)

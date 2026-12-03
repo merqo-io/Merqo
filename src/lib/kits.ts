@@ -88,7 +88,7 @@ export const KIT_AUTH_ORIGINS: string[] = [
 export const KITS: Kit[] = [
   {
     slug: "qkit",
-    name: "qkit",
+    name: "QKit",
     outcome: "Take orders",
     tagline:
       "Take orders and run your queue from a QR code. No app, no hardware.",
@@ -104,7 +104,7 @@ export const KITS: Kit[] = [
   },
   {
     slug: "loopkit",
-    name: "loopkit",
+    name: "LoopKit",
     outcome: "Bring them back",
     tagline: "Stamp cards and points that bring customers back.",
     description:
@@ -112,30 +112,30 @@ export const KITS: Kit[] = [
     features: [
       "Digital stamp cards and points",
       "Custom rewards you set",
-      "Free stamps on every qkit order",
+      "Free stamps on every QKit order",
     ],
     status: "early-access",
     href: LOOPKIT_URL,
   },
   {
     slug: "paykit",
-    name: "paykit",
+    name: "PayKit",
     outcome: "Get paid",
     tagline: "Show a PayNow QR, and confirm each payment when it lands.",
     description:
-      'Show a PayNow QR at checkout. The customer pays in their banking app and taps "I\'ve paid", then you confirm it. The money goes straight to you, and Merqo never holds your money.',
+      'Show a PayNow QR at checkout. The customer pays in their banking app and taps "I\'ve paid", then you confirm it. The money goes straight to you, and merqo never holds your money.',
     features: [
       "PayNow QR for each payment",
       'Customer taps "I\'ve paid"',
       "You confirm every payment",
-      "Works with qkit orders",
+      "Works with QKit orders",
     ],
     status: "early-access",
     href: PAYKIT_URL,
   },
   {
     slug: "stockkit",
-    name: "stockkit",
+    name: "StockKit",
     outcome: "Know your stock",
     tagline: "Track stock in and out, and know what each dish really costs.",
     description:
@@ -150,15 +150,15 @@ export const KITS: Kit[] = [
   },
   {
     slug: "printkit",
-    name: "printkit",
+    name: "PrintKit",
     outcome: "Print orders",
-    tagline: "Print qkit orders on a Bluetooth printer.",
+    tagline: "Print QKit orders on a Bluetooth printer.",
     description:
-      "printkit prints each order from a qkit booth on your Bluetooth printer. Single-printer order tickets are free; routing to several printers and labels are Pro.",
+      "PrintKit prints each order from a QKit booth on your Bluetooth printer. Single-printer order tickets are free; routing to several printers and labels are Pro.",
     features: [
-      "Print each qkit order on one printer, free",
+      "Print each QKit order on one printer, free",
       "Routing to several printers and labels are Pro",
-      "Works with qkit orders",
+      "Works with QKit orders",
     ],
     status: "early-access",
     href: PRINTKIT_URL,

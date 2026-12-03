@@ -85,7 +85,7 @@ describe("PauseSubscriptionForm", () => {
 describe("ChangePlanForm", () => {
   const options = [
     { slug: "qkit", label: "Pro", hint: "Upgrades now." },
-    { slug: "loopkit", label: "Loopkit", hint: "Takes effect at renewal." },
+    { slug: "loopkit", label: "LoopKit", hint: "Takes effect at renewal." },
   ];
 
   it("keeps the button busy until the plan change settles", async () => {
@@ -150,7 +150,7 @@ describe("ChangePlanForm", () => {
     await userEvent.click(screen.getByRole("button", { name: "Change plan" }));
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(
-        expect.stringMatching(/^Changes to Loopkit on /),
+        expect.stringMatching(/^Changes to LoopKit on /),
       ),
     );
   });

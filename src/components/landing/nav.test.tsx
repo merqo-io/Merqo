@@ -37,7 +37,7 @@ describe("Nav", () => {
     const header = screen.getByRole("banner");
     expect(header).toHaveClass("py-3", "sticky", "before:backdrop-blur-md");
     expect(header.querySelector("nav")).toHaveClass("px-5");
-    expect(screen.getByText("Merqo home")).toBeInTheDocument();
+    expect(screen.getByText("merqo home")).toBeInTheDocument();
   });
 
   it("links to the About page", () => {

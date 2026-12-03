@@ -35,7 +35,7 @@ landing — a later migration corrects an earlier one.
   self-serve kit-toggle feature.
 - `0007_feedback_and_support.sql` — `merqo.support_messages`: hub-level
   help requests (vendor access/billing/team/catch-all categories), mirroring
-  qkit's own table shape.
+  QKit's own table shape.
 - `0008_kit_events.sql` — `merqo.kit_events`: a thin cross-kit signal log
   (event + vendor + small payload) so one kit can verify another kit's
   event happened without an HTTP round-trip, since every kit already shares
@@ -51,34 +51,34 @@ landing — a later migration corrects an earlier one.
   hub itself") and a shape-only category CHECK, since each kit now owns its
   own category vocabulary at the app layer.
 - `0011_vendor_feedback.sql` — `merqo.vendor_feedback`: shared vendor NPS,
-  converged from loopkit/stockkit/paykit's previously-identical local
+  converged from LoopKit/StockKit/PayKit's previously-identical local
   tables. Writes only through `submit_vendor_feedback` (SECURITY DEFINER).
 - `0012_service_role_table_grants.sql` — `0001`'s blanket
   `grant all ... to service_role` only covered tables that existed at that
   moment; explicitly (re-)grants every table added since
   (`support_messages`/`kit_events`/`vendor_profile`/`vendor_feedback`) so
   the service client's direct reads/writes on them actually work.
-- `0013_fix_loopkit_live_status_and_provision_secret.sql` — loopkit was
+- `0013_fix_loopkit_live_status_and_provision_secret.sql` — LoopKit was
   seeded `coming_soon` in `0004` despite being fully live in `kits.ts`,
   silently excluding it from `listLiveProducts()`-gated sync; flips it to
   `live` and adds the (separate, push-only) `products.provision_secret`
   column.
-- `0014_paykit_live_and_needs_setup_status.sql` — same bug for paykit
+- `0014_paykit_live_and_needs_setup_status.sql` — same bug for PayKit
   (flips it `live`); also widens `vendor_links.status` to a third value,
   `needs_setup`, for a kit that's identity-provisioned but needs a further
-  manual step (paykit's real PayNow/bank details) before being truly active.
+  manual step (PayKit's real PayNow/bank details) before being truly active.
 - `0015_vendor_avatars_bucket.sql` — the `vendor-avatars` public Storage
-  bucket backing `/profile`'s avatar upload, mirroring qkit's booth-images
+  bucket backing `/profile`'s avatar upload, mirroring QKit's booth-images
   bucket pattern.
-- `0016_merqo_dashboard_prefs.sql` — `merqo.dashboard_prefs`: Merqo's own
+- `0016_merqo_dashboard_prefs.sql` — `merqo.dashboard_prefs`: merqo's own
   `/dashboard` tour "seen" state — deliberately not a column on the shared
   `vendor_profile` table, since a vendor may have seen one kit's onboarding
-  tour without having seen Merqo's own.
+  tour without having seen merqo's own.
 - `0017_billing_settings.sql` — `merqo.billing_settings`: a public-read,
   service-role-write-only singleton row backing the cross-kit
   bundle-discount toggle. Dropped by `0036`.
 - `0018_customers.sql` — `merqo.customers`: shared cross-kit customer
-  identity keyed on `(vendor_id, phone)`, mirroring loopkit's own proven
+  identity keyed on `(vendor_id, phone)`, mirroring LoopKit's own proven
   shape — closes the gap where only vendor identity, not customer identity,
   was shared across kits.
 - `0019_customer_telegram.sql` — widens `customers` into a Telegram-or-phone
@@ -87,7 +87,7 @@ landing — a later migration corrects an earlier one.
   `telegram_link_tokens`, for merqo's own third Telegram bot (Phase B+D of
   the cross-kit Telegram design, distinct from each kit's now-retired
   per-kit bots).
-- `0020_vendor_telegram.sql` — Phase A2: consolidates qkit's and loopkit's
+- `0020_vendor_telegram.sql` — Phase A2: consolidates QKit's and LoopKit's
   own per-kit vendor-alert bots onto merqo's shared bot from `0019`. Adds a
   `kind` column to `telegram_link_tokens` (`customer`/`vendor`) and a new
   `vendor_telegram` table (own-row RLS `select`, service-role-only writes).
@@ -96,7 +96,7 @@ landing — a later migration corrects an earlier one.
   team add/remove, the bundle-discount toggle, support-message resolution.
   Immutable from day one (service_role gets `select`/`insert` only, no
   `update`/`delete`).
-- `0022_stockkit_live.sql` — same bug class as `0013`/`0014`: stockkit was
+- `0022_stockkit_live.sql` — same bug class as `0013`/`0014`: StockKit was
   still seeded `coming_soon` despite shipping its own full merqo cutover
   (metrics/vendor-status/vendor-provision/vendor-activity endpoints) in the
   same work session as this migration; flips it to `live`.
@@ -122,7 +122,7 @@ landing — a later migration corrects an earlier one.
 - `0026_notify_phone_requires_consent.sql` — redefines `0019`'s
   `find_customer_telegram_by_phone` with a `consent_given_at is not null`
   guard on its WHERE clause. Without it, `notify-customer`'s phone lookup
-  mode (loopkit's reward path) still resolved a chat id after the customer
+  mode (LoopKit's reward path) still resolved a chat id after the customer
   had `/stop`'d, since `/stop` (`0025`) only nulls `consent_given_at` /
   `pending_notify_ref` and this function never checked the former. Same
   `security definer` / `set search_path = ''` / service-role grant + PUBLIC
@@ -170,14 +170,14 @@ landing — a later migration corrects an earlier one.
 - `0039_entitlement_sync_error_kind.sql`: adds a nullable, checked `last_error_kind` column to `entitlement_sync` so the admin page can show why a push failed. Existing RLS and grants cover it. Apply after `0038`.
 - `0040_marketing_consents.sql`: adds `marketing_consents` (email, the wording shown, `consented_at`, nullable `withdrawn_at`), one row per address that ticked the general-updates box on `/waitlist`. RLS on with no policies; service role gets select, insert and update. Withdrawal is an operator SQL update (snippet in the migration header). Apply after `0039`.
 - `0041_rate_limit.sql`: adds `rate_limit_hits` (fixed-window counters, no client grants) and the service-role-only `rate_limit_hit(key, limit, window)` function behind `src/lib/rate-limit.ts`. About 1% of calls sweep windows older than a day. Apply after `0040`.
-- `0042_printkit_push_only.sql`: widens `products.status` to allow `push_only` and seeds a printkit row with that status. printkit receives entitlement pushes (`listEntitlementTargets()`) but is not grantable and stays out of `listLiveProducts()`. Set its `app_url` and `provision_secret` per database afterwards (see `docs/DEPLOY.md`). Apply after `0041`.
+- `0042_printkit_push_only.sql`: widens `products.status` to allow `push_only` and seeds a PrintKit row with that status. PrintKit receives entitlement pushes (`listEntitlementTargets()`) but is not grantable and stays out of `listLiveProducts()`. Set its `app_url` and `provision_secret` per database afterwards (see `docs/DEPLOY.md`). Apply after `0041`.
 - `0043_event_pass_settle.sql`: adds `settled_cups`, `settled_cents`, `settled_at` and `settled_by` to `event_passes`, a `settled` status, and a CHECK tying those fields to that status. Records the offline top-up collected after a pass ends; RLS and grants unchanged. Apply after `0042`.
-- `0044_pricing_v3_catalog.sql`: starter 1490 with `{qkit,paykit}`, qkit 1990 with `{qkit,printkit,paykit}`; loopkit, stockkit and all_access set inactive (rows kept). Existing subscriptions keep their locked price and kit snapshot. Replaces `enforce_founder_cap()` so founders need a `qkit` or `all_access` plan, and the trigger now also fires on `plan_slug`. Apply after `0043`.
-- `0046_trials.sql`: adds `trials` (30-day Pro trial from first qkit order; blocked, overridden and ended rows are kept) and `trial_checks`, team-read RLS, and service-role-only `start_trial`, `set_trial_uen`, `override_trial`, `trial_entitled`, `trial_already_used` and `trial_candidates`. Apply after `0045`.
+- `0044_pricing_v3_catalog.sql`: starter 1490 with `{qkit,paykit}`, QKit 1990 with `{qkit,printkit,paykit}`; LoopKit, StockKit and all_access set inactive (rows kept). Existing subscriptions keep their locked price and kit snapshot. Replaces `enforce_founder_cap()` so founders need a `qkit` or `all_access` plan, and the trigger now also fires on `plan_slug`. Apply after `0043`.
+- `0046_trials.sql`: adds `trials` (30-day Pro trial from first QKit order; blocked, overridden and ended rows are kept) and `trial_checks`, team-read RLS, and service-role-only `start_trial`, `set_trial_uen`, `override_trial`, `trial_entitled`, `trial_already_used` and `trial_candidates`. Apply after `0045`.
 - `0047_subscription_pauses.sql`: adds `subscription_pauses` (team-read RLS), a nullable `subscriptions.scheduled_plan_slug` for downgrades that wait for renewal, and service-role-only `pause_subscription` (advisory lock per vendor, no overlaps, at most 92 paused days in any rolling 365, extends `current_period_end` and a founder row's `founder_until`, refuses starts after the period end and subscriptions past grace) and `end_pause`. It also replaces `trial_candidates` and `start_trial` so a vendor who ever held a subscription never gets a trial. Apply after `0046`.
 - `0048_payments_revenue_cap.sql`: adds `payments` (team-read RLS, service-role writes), nullable `billing_config.revenue_cap_cents` and `revenue_window_start`, and service-role-only `revenue_total` and `recent_payments`. Apply after `0047`.
-- `0049_plan_orders.sql`: adds `plan_orders` (a vendor's order for a plan paid by PayNow through paykit; amount copied from `plans`, status `pending` to `granted`, own-or-team read RLS, service-role writes) records who granted it (`granted_by`, `granted_by_admin_id`) and any paykit mismatch (`problem`), and a unique index allowing one `pending` order per vendor and plan. Used only while `PLAN_ORDERS_ENABLED=true`. Apply after `0048`.
-- `0050_pricing_2027_catalog.sql`: adds `plans.founder_monthly_cents` (qkit 1490), sets qkit monthly 1990, makes the Event Pass flat (`min_cents = cap_cents = 1400`, `per_cup_cents = 0`, 3 days, new `plans_event_pass_flat` CHECK), moves `starter` subscriptions, scheduled plans, plan orders and subscription requests to `qkit` (a vendor's duplicate active Starter is folded into their Pro row, keeping the lower locked price and founder status; a duplicate pending order is cancelled), sets all three kits on every active Pro row, deletes the `starter` plan and drops it from the `kind` CHECK. Otherwise locked prices are untouched. Apply after `0049`.
+- `0049_plan_orders.sql`: adds `plan_orders` (a vendor's order for a plan paid by PayNow through PayKit; amount copied from `plans`, status `pending` to `granted`, own-or-team read RLS, service-role writes) records who granted it (`granted_by`, `granted_by_admin_id`) and any PayKit mismatch (`problem`), and a unique index allowing one `pending` order per vendor and plan. Used only while `PLAN_ORDERS_ENABLED=true`. Apply after `0048`.
+- `0050_pricing_2027_catalog.sql`: adds `plans.founder_monthly_cents` (QKit 1490), sets QKit monthly 1990, makes the Event Pass flat (`min_cents = cap_cents = 1400`, `per_cup_cents = 0`, 3 days, new `plans_event_pass_flat` CHECK), moves `starter` subscriptions, scheduled plans, plan orders and subscription requests to `qkit` (a vendor's duplicate active Starter is folded into their Pro row, keeping the lower locked price and founder status; a duplicate pending order is cancelled), sets all three kits on every active Pro row, deletes the `starter` plan and drops it from the `kind` CHECK. Otherwise locked prices are untouched. Apply after `0049`.
 - `0051_drop_legacy_event_pass.sql`: drops `plans.per_cup_cents` and `plans.cap_cents`, renames `plans.min_cents` to `price_cents` and replaces the Event Pass CHECKs with `plans_event_pass_terms` (event_pass rows carry `price_cents` and `duration_days`, every other kind carries neither). Apply right after the matching merqo deploy: the rename breaks code that still reads `min_cents`.
 - `0045_founder_numbers_billing_config.sql`: adds `founder_numbers` (badge #01 to #20 keyed by number, assigned by trigger, backfilled by earliest founder row; erasing an account nulls `vendor_id` and retires the number) and the one-row `billing_config` (`billing_opens_at`), both team-read only. `enforce_founder_cap()` now also refuses a new founder vendor 60 days after billing opens. Adds `founder_spots_left()` for the public waitlist counter. Apply after `0044`.
 

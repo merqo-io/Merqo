@@ -12,7 +12,7 @@ this same shared bot). The first kit → merqo HTTP direction in this
 codebase — every existing cross-kit call (metrics pull, vendor-provision)
 flows merqo → kit; this is the reverse. `legal-accept`/`legal-status`
 extend this same kit → merqo direction to all 5 kits (not just
-qkit/loopkit), for the legal-acceptance gate rather than Telegram.
+QKit/LoopKit), for the legal-acceptance gate rather than Telegram.
 
 ## Contents
 
@@ -54,4 +54,4 @@ call `@/lib/telegram`'s `sendTelegramMessage`.
 
 Every bearer route except legal-status goes through guardBearerRoute (src/lib/bearer-guard.ts): a per-IP cap of 300 per minute, then the secret check, with rejected 401s logged without the secret. legal-status is unmetered because kits call it on every gated render.
 
-`input-bounds.test.ts` covers the length caps across the kit routes: over-cap 400s, exactly-at-cap acceptance, qkit's `qkit:<uuid>` `notify_ref` shape and `legal-accept`'s `user_agent` truncation.
+`input-bounds.test.ts` covers the length caps across the kit routes: over-cap 400s, exactly-at-cap acceptance, QKit's `qkit:<uuid>` `notify_ref` shape and `legal-accept`'s `user_agent` truncation.
