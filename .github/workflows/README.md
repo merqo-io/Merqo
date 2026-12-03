@@ -9,6 +9,11 @@ README-freshness gate, comment-hygiene gate, db migrations + RLS) and
 code-scanning upload requires GitHub Advanced Security, unavailable on
 this private repo's free tier).
 
+Every job sets `timeout-minutes` (10, or 15 for `e2e-admin`; the keepalive
+uses 5). `ci.yml`, `security.yml` and `schema-fingerprint.yml` share a
+concurrency group per workflow and PR/ref: a newer PR push cancels the
+superseded run, but push runs on `main`/`staging` never cancel.
+
 ## Contents
 
 - `ci.yml` — triggers on push to `main` and on every PR. Jobs: `test`
