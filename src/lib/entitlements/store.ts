@@ -1,4 +1,5 @@
 import { createServiceClient } from "@/lib/supabase/server";
+import { adminEmailsById } from "@/lib/admin-read";
 import type { Plan } from "@/lib/pricing/catalog";
 import type { EntitlementPayload } from "./contract";
 import type { EventPassInput, SubscriptionInput } from "./derive";
@@ -170,6 +171,25 @@ export async function loadVendorEventPasses(
     settledCents: r.settled_cents,
     settledAt: r.settled_at,
   }));
+}
+
+/** Lowercased emails of vendors with an entitlement_sync row for one kit: one
+ *  sync query, then a bounded auth lookup per distinct vendor. Lets tenant
+ *  health find push-only kit users (printkit), who have no grant row. */
+export async function loadEmailsWithSyncRow(
+  kitSlug: string,
+): Promise<string[]> {
+  const supabase = await createServiceClient();
+  const { data, error } = await supabase
+    .from("entitlement_sync")
+    .select("vendor_id")
+    .eq("kit_slug", kitSlug);
+  if (error) throw new Error(`entitlement sync read: ${error.message}`);
+  const ids = ((data ?? []) as { vendor_id: string }[]).map((r) => r.vendor_id);
+  const emailById = await adminEmailsById(supabase, ids);
+  return [...emailById.values()]
+    .filter((e): e is string => e !== null)
+    .map((e) => e.toLowerCase());
 }
 
 export async function loadSyncRows(vendorId: string): Promise<SyncRow[]> {

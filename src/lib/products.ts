@@ -40,3 +40,17 @@ export const listEntitlementTargets = cache(
     return (data ?? []) as RegistryRow[];
   },
 );
+
+// The push-only subset of listEntitlementTargets(). Used where a surface needs
+// printkit's registry row (activity, tenant health) without making it grantable.
+export const listPushOnlyProducts = cache(async (): Promise<RegistryRow[]> => {
+  const supabase = await createServiceClient();
+  const { data, error } = await supabase
+    .from("products")
+    .select(
+      "slug, name, app_url, metrics_url, metrics_secret, provision_secret",
+    )
+    .eq("status", "push_only");
+  if (error) throw new Error(`products read failed: ${error.message}`);
+  return (data ?? []) as RegistryRow[];
+});

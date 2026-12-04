@@ -1,5 +1,5 @@
 import { requireMerqoTeam } from "@/lib/team";
-import { listLiveProducts } from "@/lib/products";
+import { listLiveProducts, listPushOnlyProducts } from "@/lib/products";
 import { fetchProductMetrics } from "@/lib/metrics-client";
 import { EmptyState, PageHeader } from "@merqo/ui";
 import { ProductHealthCard } from "./product-health-card";
@@ -11,7 +11,10 @@ export const metadata = { title: "Products" };
 
 export default async function AdminProductsPage() {
   await requireMerqoTeam();
-  const products = await listLiveProducts();
+  const [products, pushOnlyProducts] = await Promise.all([
+    listLiveProducts(),
+    listPushOnlyProducts(),
+  ]);
   const results = await Promise.all(
     products.map((p) => fetchProductMetrics(p)),
   );
@@ -44,7 +47,10 @@ export default async function AdminProductsPage() {
         </section>
       )}
 
-      <TenantHealthSection products={products} />
+      <TenantHealthSection
+        products={products}
+        pushOnlyProducts={pushOnlyProducts}
+      />
     </main>
   );
 }

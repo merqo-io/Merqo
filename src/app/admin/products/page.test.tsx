@@ -8,7 +8,10 @@ const { requireMerqoTeamMock, listLiveProductsMock } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/team", () => ({ requireMerqoTeam: requireMerqoTeamMock }));
-vi.mock("@/lib/products", () => ({ listLiveProducts: listLiveProductsMock }));
+vi.mock("@/lib/products", () => ({
+  listLiveProducts: listLiveProductsMock,
+  listPushOnlyProducts: vi.fn().mockResolvedValue([]),
+}));
 vi.mock("@/lib/metrics-client", () => ({ fetchProductMetrics: vi.fn() }));
 vi.mock("./product-health-card", () => ({ ProductHealthCard: () => null }));
 vi.mock("./tenant-health-section", () => ({ TenantHealthSection: () => null }));

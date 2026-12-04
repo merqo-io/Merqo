@@ -3,6 +3,7 @@ import { DataTable, StatusBadge, type DataTableColumn } from "@merqo/ui";
 import { RelativeTime } from "@/components/relative-time";
 import type { RegistryRow } from "@/lib/products";
 import { listVendorGrants } from "@/lib/admin";
+import { loadEmailsWithSyncRow } from "@/lib/entitlements/store";
 import { getTenantHealth, type TenantHealthRow } from "@/lib/tenant-health";
 import { Badge } from "@merqo/ui/primitives";
 import { VENDOR_ACTIVITY_STATUS_CONFIG } from "../vendors/[email]/vendor-activity-status-config";
@@ -52,17 +53,35 @@ function KitCell({ kit }: { kit: TenantHealthRow["perKit"][number] }) {
  */
 export async function TenantHealthSection({
   products,
+  pushOnlyProducts = [],
 }: {
   products: RegistryRow[];
+  /** Push-only kits (printkit): no grants, so a vendor counts as theirs once
+   *  an entitlement sync row exists. */
+  pushOnlyProducts?: RegistryRow[];
 }) {
   const grants = await listVendorGrants();
-  const vendors = grants
-    .map((g) => ({
-      email: g.email,
-      kits: g.kits.filter((k) => k.status === "active").map((k) => k.slug),
-    }))
+  const byEmail = new Map<string, string[]>(
+    grants.map((g) => [
+      g.email.toLowerCase(),
+      g.kits.filter((k) => k.status === "active").map((k) => k.slug),
+    ]),
+  );
+  const pushOnlyEmails = await Promise.all(
+    pushOnlyProducts.map(
+      async (p) => [p.slug, await loadEmailsWithSyncRow(p.slug)] as const,
+    ),
+  );
+  for (const [slug, emails] of pushOnlyEmails) {
+    for (const email of emails) {
+      byEmail.set(email, [...(byEmail.get(email) ?? []), slug]);
+    }
+  }
+  const vendors = [...byEmail]
+    .map(([email, kits]) => ({ email, kits }))
     .filter((v) => v.kits.length > 0);
-  const rows = await getTenantHealth(products, vendors);
+  const allProducts = [...products, ...pushOnlyProducts];
+  const rows = await getTenantHealth(allProducts, vendors);
   // eslint-disable-next-line react-hooks/purity -- the wall clock is read once per request on purpose
   const now = Date.now();
 
@@ -89,7 +108,7 @@ export async function TenantHealthSection({
         );
       },
     },
-    ...products.map((p): DataTableColumn<TenantHealthRow> => ({
+    ...allProducts.map((p): DataTableColumn<TenantHealthRow> => ({
       header: p.name,
       cell: (row) => {
         const kit = row.perKit.find((k) => k.slug === p.slug);

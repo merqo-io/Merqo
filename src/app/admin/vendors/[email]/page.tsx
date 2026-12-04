@@ -8,7 +8,7 @@ import { getVendorGrant, listProducts, recordAudit } from "@/lib/admin";
 import { Badge } from "@merqo/ui/primitives";
 import { GrantForm } from "../grant-form";
 import { RevokeButton } from "../revoke-button";
-import { listLiveProducts } from "@/lib/products";
+import { listLiveProducts, listPushOnlyProducts } from "@/lib/products";
 import { getVendorActivity } from "@/lib/vendor-activity-client";
 import { loadPlanCatalog } from "@/lib/pricing/catalog";
 import {
@@ -126,12 +126,6 @@ export default async function VendorDetailPage({
   const activeSlugs = new Set(
     grant.kits.filter((k) => k.status === "active").map((k) => k.slug),
   );
-  const liveProducts = await listLiveProducts();
-  const activityResults = await Promise.all(
-    liveProducts
-      .filter((p) => activeSlugs.has(p.slug))
-      .map((p) => getVendorActivity(p, grant.email)),
-  );
   const vendorId = await findVendorId(grant.email);
   const [billing, trial, payments] = vendorId
     ? await Promise.all([
@@ -140,6 +134,21 @@ export default async function VendorDetailPage({
         listVendorPayments(vendorId, grant.email),
       ])
     : [null, null, []];
+  // printkit has no grant row (its entitlement derives from the qkit Full
+  // tier), so a push-only kit counts as the vendor's once a sync row exists.
+  const syncedSlugs = new Set((billing?.syncRows ?? []).map((r) => r.kitSlug));
+  const [liveProducts, pushOnlyProducts] = await Promise.all([
+    listLiveProducts(),
+    listPushOnlyProducts(),
+  ]);
+  const activityCandidates = [
+    ...liveProducts.filter((p) => activeSlugs.has(p.slug)),
+    ...pushOnlyProducts.filter((p) => syncedSlugs.has(p.slug)),
+  ];
+  const activityResults = await Promise.all(
+    activityCandidates.map((p) => getVendorActivity(p, grant.email)),
+  );
+  const pushOnlySlugs = pushOnlyProducts.map((p) => p.slug);
   // eslint-disable-next-line react-hooks/purity -- the wall clock is read once per request on purpose
   const now = Date.now();
 
@@ -194,6 +203,7 @@ export default async function VendorDetailPage({
         <SubscriptionSection
           email={grant.email}
           {...billing}
+          pushOnlySlugs={pushOnlySlugs}
           today={sgDayKey(now)}
           nowMs={now}
         />
@@ -220,14 +230,14 @@ export default async function VendorDetailPage({
         </section>
       )}
 
-      {activeSlugs.size > 0 && (
+      {activityCandidates.length > 0 && (
         <section>
           <h2 className="font-display text-lg font-bold">Activity</h2>
           <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {activityResults.map((result) => (
+            {activityResults.map((result, i) => (
               <VendorActivityCard
-                key={result.slug}
-                slug={result.slug}
+                key={activityCandidates[i].slug}
+                slug={activityCandidates[i].slug}
                 result={result}
                 now={now}
               />
