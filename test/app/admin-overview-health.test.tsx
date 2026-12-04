@@ -8,7 +8,10 @@ const mocks = vi.hoisted(() => ({
   metrics: vi.fn(),
 }));
 vi.mock("@/lib/team", () => ({ requireMerqoTeam: mocks.team }));
-vi.mock("@/lib/products", () => ({ listLiveProducts: mocks.products }));
+vi.mock("@/lib/products", () => ({
+  listLiveProducts: mocks.products,
+  listPushOnlyProducts: vi.fn().mockResolvedValue([]),
+}));
 vi.mock("@/lib/admin", () => ({ listVendorGrants: mocks.grants }));
 vi.mock("@/lib/support", () => ({ listOpenSupportMessages: mocks.support }));
 vi.mock("@/lib/metrics-client", () => ({ fetchProductMetrics: mocks.metrics }));
