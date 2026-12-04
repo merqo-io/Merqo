@@ -132,4 +132,49 @@ describe("TenantHealthSection", () => {
       ],
     );
   });
+
+  it("keeps the grant email's case when merging a push-only match", async () => {
+    listVendorGrantsMock.mockResolvedValue([
+      {
+        email: "Mixed@X.sg",
+        kits: [{ slug: "qkit", name: "qkit", status: "active" }],
+      },
+    ]);
+    loadEmailsWithSyncRowMock.mockResolvedValue(["mixed@x.sg"]);
+    getTenantHealthMock.mockResolvedValue([]);
+
+    render(
+      await TenantHealthSection({
+        products: PRODUCTS,
+        pushOnlyProducts: [PRINTKIT],
+      }),
+    );
+
+    expect(getTenantHealthMock).toHaveBeenCalledWith(
+      [...PRODUCTS, PRINTKIT],
+      [{ email: "Mixed@X.sg", kits: ["qkit", "printkit"] }],
+    );
+  });
+
+  it("falls back to grant-only health when the push-only lookup fails", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    loadEmailsWithSyncRowMock.mockRejectedValue(new Error("db down"));
+    getTenantHealthMock.mockResolvedValue([]);
+
+    render(
+      await TenantHealthSection({
+        products: PRODUCTS,
+        pushOnlyProducts: [PRINTKIT],
+      }),
+    );
+
+    expect(getTenantHealthMock).toHaveBeenCalledWith(
+      [...PRODUCTS, PRINTKIT],
+      [{ email: "a@x.sg", kits: ["qkit", "paykit"] }],
+    );
+    expect(
+      screen.getByText("No vendor has incidents or stuck work right now."),
+    ).toBeInTheDocument();
+    errorSpy.mockRestore();
+  });
 });

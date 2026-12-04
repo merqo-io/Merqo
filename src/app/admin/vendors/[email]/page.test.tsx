@@ -250,7 +250,7 @@ describe("VendorDetailPage", () => {
         lastHttpStatus: 200,
         lastAttemptAt: "2026-11-02T00:00:00Z",
         lastSuccessAt: "2026-11-02T00:00:00Z",
-        tier: "full",
+        tier: "paid",
       },
     ]);
     getVendorActivityMock.mockResolvedValue({ ok: false, slug: "x" });
@@ -285,7 +285,7 @@ describe("VendorDetailPage", () => {
         lastHttpStatus: 200,
         lastAttemptAt: "2026-11-02T00:00:00Z",
         lastSuccessAt: "2026-11-02T00:00:00Z",
-        tier: "full",
+        tier: "paid",
       },
     ]);
     getVendorActivityMock.mockResolvedValue({
@@ -312,6 +312,29 @@ describe("VendorDetailPage", () => {
     ).toBeInTheDocument();
     expect(getVendorActivityMock).toHaveBeenCalledTimes(1);
     expect(screen.getByText("No activity yet")).toBeInTheDocument();
+  });
+
+  it("shows no printkit card for a free-tier or skipped printkit sync row", async () => {
+    loadSyncRowsMock.mockResolvedValue([
+      {
+        kitSlug: "printkit",
+        lastStatus: "ok",
+        lastHttpStatus: 200,
+        lastAttemptAt: "2026-11-02T00:00:00Z",
+        lastSuccessAt: "2026-11-02T00:00:00Z",
+        tier: "free",
+      },
+    ]);
+    getVendorActivityMock.mockResolvedValue({ ok: false, slug: "x" });
+    render(
+      await VendorDetailPage({
+        params: Promise.resolve({ email: "vendor@business.sg" }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+    expect(getVendorActivityMock.mock.calls.map(([kit]) => kit.slug)).toEqual([
+      "qkit",
+    ]);
   });
 
   it("does not query printkit when the vendor has no printkit sync row", async () => {

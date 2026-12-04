@@ -10,6 +10,9 @@ export type RegistryRow = {
   provision_secret: string | null;
 };
 
+const REGISTRY_COLUMNS =
+  "slug, name, app_url, metrics_url, metrics_secret, provision_secret";
+
 // Wrapped in React's request-scoped cache() — a page and the syncVendorKits()/
 // provisionVendorKits() it also calls each ask for the live registry, and
 // without this they'd hit merqo.products twice per render.
@@ -17,9 +20,7 @@ export const listLiveProducts = cache(async (): Promise<RegistryRow[]> => {
   const supabase = await createServiceClient();
   const { data, error } = await supabase
     .from("products")
-    .select(
-      "slug, name, app_url, metrics_url, metrics_secret, provision_secret",
-    )
+    .select(REGISTRY_COLUMNS)
     .eq("status", "live");
   if (error) throw new Error(`products read failed: ${error.message}`);
   return (data ?? []) as RegistryRow[];
@@ -32,9 +33,7 @@ export const listEntitlementTargets = cache(
     const supabase = await createServiceClient();
     const { data, error } = await supabase
       .from("products")
-      .select(
-        "slug, name, app_url, metrics_url, metrics_secret, provision_secret",
-      )
+      .select(REGISTRY_COLUMNS)
       .in("status", ["live", "push_only"]);
     if (error) throw new Error(`products read failed: ${error.message}`);
     return (data ?? []) as RegistryRow[];
@@ -47,9 +46,7 @@ export const listPushOnlyProducts = cache(async (): Promise<RegistryRow[]> => {
   const supabase = await createServiceClient();
   const { data, error } = await supabase
     .from("products")
-    .select(
-      "slug, name, app_url, metrics_url, metrics_secret, provision_secret",
-    )
+    .select(REGISTRY_COLUMNS)
     .eq("status", "push_only");
   if (error) throw new Error(`products read failed: ${error.message}`);
   return (data ?? []) as RegistryRow[];

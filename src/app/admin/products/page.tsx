@@ -11,10 +11,18 @@ export const metadata = { title: "Products" };
 
 export default async function AdminProductsPage() {
   await requireMerqoTeam();
-  const [products, pushOnlyProducts] = await Promise.all([
-    listLiveProducts(),
-    listPushOnlyProducts(),
-  ]);
+  const products = await listLiveProducts();
+  // Tenant health is secondary: a failed push-only read must not take down the
+  // per-kit cards, so it degrades to grant-only health.
+  const pushOnlyProducts = await listPushOnlyProducts().catch(
+    (err: unknown) => {
+      console.error(
+        "admin products: push-only registry read failed",
+        err instanceof Error ? err.message : "unknown",
+      );
+      return [];
+    },
+  );
   const results = await Promise.all(
     products.map((p) => fetchProductMetrics(p)),
   );

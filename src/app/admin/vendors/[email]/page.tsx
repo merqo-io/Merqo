@@ -9,6 +9,7 @@ import { Badge } from "@merqo/ui/primitives";
 import { GrantForm } from "../grant-form";
 import { RevokeButton } from "../revoke-button";
 import { listLiveProducts, listPushOnlyProducts } from "@/lib/products";
+import { syncRowGrantsAccess } from "@/lib/entitlements/sync-access";
 import { getVendorActivity } from "@/lib/vendor-activity-client";
 import { loadPlanCatalog } from "@/lib/pricing/catalog";
 import {
@@ -135,8 +136,10 @@ export default async function VendorDetailPage({
       ])
     : [null, null, []];
   // printkit has no grant row (its entitlement derives from the qkit Full
-  // tier), so a push-only kit counts as the vendor's once a sync row exists.
-  const syncedSlugs = new Set((billing?.syncRows ?? []).map((r) => r.kitSlug));
+  // tier), so a push-only kit counts as the vendor's once a sync row grants it.
+  const syncedSlugs = new Set(
+    (billing?.syncRows ?? []).filter(syncRowGrantsAccess).map((r) => r.kitSlug),
+  );
   const [liveProducts, pushOnlyProducts] = await Promise.all([
     listLiveProducts(),
     listPushOnlyProducts(),
