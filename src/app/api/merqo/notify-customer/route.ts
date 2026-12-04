@@ -68,7 +68,7 @@ export async function POST(request: Request): Promise<Response> {
         "notify-customer: claim_customer_by_notify_ref failed",
         error.message,
       );
-      return NextResponse.json({ ok: true, sent: false });
+      return NextResponse.json({ ok: true, sent: false, delivered: false });
     }
     chatId = data;
   } else {
@@ -83,15 +83,15 @@ export async function POST(request: Request): Promise<Response> {
         "notify-customer: find_customer_telegram_by_phone failed",
         error.message,
       );
-      return NextResponse.json({ ok: true, sent: false });
+      return NextResponse.json({ ok: true, sent: false, delivered: false });
     }
     chatId = data;
   }
 
   if (chatId === null) {
-    return NextResponse.json({ ok: true, sent: false });
+    return NextResponse.json({ ok: true, sent: false, delivered: false });
   }
 
-  await sendTelegramMessage(chatId, message);
-  return NextResponse.json({ ok: true, sent: true });
+  const delivered = await sendTelegramMessage(chatId, message);
+  return NextResponse.json({ ok: true, sent: true, delivered });
 }

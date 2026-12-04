@@ -11,7 +11,7 @@ vi.mock("@/lib/rate-limit", async (importOriginal) => ({
   rateLimit: async () => true,
 }));
 
-const sendTelegramMessage = vi.fn().mockResolvedValue(undefined);
+const sendTelegramMessage = vi.fn().mockResolvedValue(true);
 vi.mock("@/lib/telegram", () => ({
   sendTelegramMessage: (...args: unknown[]) => sendTelegramMessage(...args),
 }));
@@ -94,6 +94,28 @@ describe("POST /api/merqo/notify-customer", () => {
         999,
         "Your order is ready!",
       );
+      expect(await res.json()).toEqual({
+        ok: true,
+        sent: true,
+        delivered: true,
+      });
+    });
+
+    it("reports delivered:false when Telegram does not accept the message", async () => {
+      rpc.mockResolvedValue({ data: 999, error: null });
+      sendTelegramMessage.mockResolvedValueOnce(false);
+      const res = await POST(
+        makeRequest({
+          vendor_id: VENDOR_ID,
+          message: "Your order is ready!",
+          notify_ref: "qkit:order-42",
+        }),
+      );
+      expect(await res.json()).toEqual({
+        ok: true,
+        sent: true,
+        delivered: false,
+      });
     });
 
     it("is a silent 200 (no send) when no customer matches the ref", async () => {
@@ -106,6 +128,11 @@ describe("POST /api/merqo/notify-customer", () => {
         }),
       );
       expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({
+        ok: true,
+        sent: false,
+        delivered: false,
+      });
       expect(sendTelegramMessage).not.toHaveBeenCalled();
     });
   });
