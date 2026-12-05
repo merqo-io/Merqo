@@ -40,6 +40,18 @@ describe("sendTelegramMessage", () => {
     });
   });
 
+  it("attaches a single inline URL button as reply_markup", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(tgReply(true));
+    vi.stubGlobal("fetch", fetchMock);
+    const button = { text: "Track order", url: "https://qkit.merqo.io/o/1" };
+
+    await sendTelegramMessage(555, "Ready", button);
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).reply_markup).toEqual({
+      inline_keyboard: [[button]],
+    });
+  });
+
   it("no-ops without throwing when TELEGRAM_BOT_TOKEN is unset", async () => {
     delete process.env.TELEGRAM_BOT_TOKEN;
     const fetchMock = vi.fn();

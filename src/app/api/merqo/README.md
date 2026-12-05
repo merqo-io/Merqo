@@ -18,6 +18,8 @@ QKit/LoopKit), for the legal-acceptance gate rather than Telegram.
 
 - `customer-connect-token/` — mints a short-lived Telegram deep-link token
   for one customer-facing event; see its own README.
+- `customer-connect-status/` — read-only `{ connected }` check for a
+  customer's pending Telegram connect; see its own README.
 - `notify-customer/` — fires a Telegram notification for a customer who's
   already connected, once the underlying event happens; see its own
   README.

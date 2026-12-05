@@ -13,6 +13,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 import { POST as notifyCustomer } from "./notify-customer/route";
+import { POST as customerStatus } from "./customer-connect-status/route";
 import { POST as notifyVendor } from "./notify-vendor/route";
 import { POST as legalAccept } from "./legal-accept/route";
 import { POST as customerConnect } from "./customer-connect-token/route";
@@ -130,6 +131,42 @@ describe("free-form string caps on kit routes", () => {
     );
     expect(ref.status).toBe(400);
     expect(phone.status).toBe(400);
+  });
+
+  it("notify-customer rejects an oversized button text and url", async () => {
+    const base = {
+      vendor_id: VENDOR_ID,
+      message: "hi",
+      notify_ref: "ref",
+    };
+    const text = await notifyCustomer(
+      post("notify-customer", {
+        ...base,
+        button: { text: "x".repeat(41), url: "https://qkit.merqo.io/o/1" },
+      }),
+    );
+    const url = await notifyCustomer(
+      post("notify-customer", {
+        ...base,
+        button: {
+          text: "Track",
+          url: `https://qkit.merqo.io/${"p".repeat(2048)}`,
+        },
+      }),
+    );
+    expect(text.status).toBe(400);
+    expect(url.status).toBe(400);
+  });
+
+  it("customer-connect-status rejects an oversized notify_ref", async () => {
+    const res = await customerStatus(
+      post("customer-connect-status", {
+        vendor_id: VENDOR_ID,
+        notify_ref: "x".repeat(129),
+      }),
+    );
+    expect(res.status).toBe(400);
+    expect(from).not.toHaveBeenCalled();
   });
 
   it("legal-accept rejects oversized doc_version and kit_slug", async () => {
