@@ -23,8 +23,11 @@ connected.
   `merqo.find_customer_telegram_by_phone` RPC, which looks up a standing
   linked `telegram_chat_id` for this vendor+phone and clears nothing —
   reusing an existing connection is not a single-use claim. Either mode
-  sends via `@/lib/telegram`'s `sendTelegramMessage` on a match, and
-  returns `{ ok: true, sent: false }` (not an error) on no match.
+  sends via `@/lib/telegram`'s `sendTelegramMessage` on a match and returns
+  `{ ok: true, sent: true, delivered }`, or
+  `{ ok: true, sent: false, delivered: false }` (not an error) on no match.
+  `delivered` means Telegram accepted the message (2xx, `ok: true`); bot
+  messages have no delivery receipts.
 - `route.test.ts` — mocks `@/lib/customer-notify-auth`, `@/lib/telegram`'s
   `sendTelegramMessage`, and `@/lib/supabase/server`'s
   `createServiceClient`'s `.rpc()`; covers the 401 path, both malformed-body

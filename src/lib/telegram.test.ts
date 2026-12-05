@@ -9,13 +9,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const tgReply = (ok: boolean, status = 200) => ({
+  ok: status >= 200 && status < 300,
+  status,
+  json: async () => ({ ok }),
+});
+
 describe("sendTelegramMessage", () => {
   beforeEach(() => {
     process.env.TELEGRAM_BOT_TOKEN = "test-token-123";
   });
 
   it("POSTs to the Telegram sendMessage endpoint with chat_id + text", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    const fetchMock = vi.fn().mockResolvedValue(tgReply(true));
     vi.stubGlobal("fetch", fetchMock);
 
     await sendTelegramMessage(555, "Your order is ready!");
@@ -30,6 +36,7 @@ describe("sendTelegramMessage", () => {
     expect(JSON.parse(init.body)).toEqual({
       chat_id: 555,
       text: "Your order is ready!",
+      link_preview_options: { is_disabled: true },
     });
   });
 
@@ -38,8 +45,23 @@ describe("sendTelegramMessage", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(sendTelegramMessage(555, "hi")).resolves.toBeUndefined();
+    await expect(sendTelegramMessage(555, "hi")).resolves.toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("resolves true when Telegram replies 2xx with ok:true", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(tgReply(true)));
+    await expect(sendTelegramMessage(555, "hi")).resolves.toBe(true);
+  });
+
+  it("resolves false on ok:false in a 2xx body", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(tgReply(false)));
+    await expect(sendTelegramMessage(555, "hi")).resolves.toBe(false);
+  });
+
+  it("resolves false on a non-2xx reply", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(tgReply(true, 403)));
+    await expect(sendTelegramMessage(555, "hi")).resolves.toBe(false);
   });
 
   it("catches a fetch rejection instead of propagating it", async () => {
@@ -47,7 +69,7 @@ describe("sendTelegramMessage", () => {
     vi.stubGlobal("fetch", fetchMock);
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    await expect(sendTelegramMessage(555, "hi")).resolves.toBeUndefined();
+    await expect(sendTelegramMessage(555, "hi")).resolves.toBe(false);
     expect(errorSpy).toHaveBeenCalled();
   });
 });
@@ -74,7 +96,7 @@ it("does not log transport errors that can contain the bot credential", async ()
       ),
   );
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
-  await expect(sendTelegramMessage(555, "hello")).resolves.toBeUndefined();
+  await expect(sendTelegramMessage(555, "hello")).resolves.toBe(false);
   expect(JSON.stringify(log.mock.calls)).not.toContain("test-token-123");
   expect(log).toHaveBeenCalledWith("sendTelegramMessage failed");
   vi.unstubAllEnvs();
@@ -82,7 +104,7 @@ it("does not log transport errors that can contain the bot credential", async ()
 
 it("bounds delivery attempts with an abort signal", async () => {
   vi.stubEnv("TELEGRAM_BOT_TOKEN", "test-token-123");
-  const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+  const fetchMock = vi.fn().mockResolvedValue(tgReply(true));
   vi.stubGlobal("fetch", fetchMock);
   await sendTelegramMessage(555, "hello");
   expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
