@@ -12,6 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Team-only `/admin/print-jobs` page listing recent PrintKit print jobs across vendors with 24h counts, status and vendor filters, and stuck-job highlighting (queued or sent but not printed for over 5 minutes).
 - `notify-customer` responses now include `delivered`, true when the Telegram Bot API accepted the message (`sendTelegramMessage` now returns a boolean). Link previews are disabled on sent messages so Telegram's preview fetch cannot register as a link tap.
 
 ### Changed

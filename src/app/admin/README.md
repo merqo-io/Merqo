@@ -113,6 +113,9 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
   "Check payment" button (reconciles with PayKit and grants once confirmed) and
   Cancel for unpaid ones. Both actions are team-gated and audited
   (`check_plan_order`, `cancel_plan_order`). See `plan-orders/README.md`.
+- `print-jobs/` — sub-route: read-only list of recent PrintKit print jobs across
+  vendors with 24h counts and stuck-job highlighting; linked from the admin
+  nav. See `print-jobs/README.md`.
 - `activity/` — sub-route (`page.tsx` + `page.test.tsx`): `AdminActivityPage`
   server-fetches the most recent 100 `merqo.admin_audit` rows via
   `listAdminAuditEntries()` (`@/lib/admin`) and maps each row to an
