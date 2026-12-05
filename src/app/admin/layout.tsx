@@ -10,6 +10,7 @@ const ADMIN_LINKS = [
   { href: "/admin/vendors", label: "Vendors" },
   { href: "/admin/requests", label: "Requests" },
   { href: "/admin/products", label: "Products" },
+  { href: "/admin/print-jobs", label: "Print jobs" },
 ];
 
 // The shared account menu takes one extra link and a "Switch kits" group, so
