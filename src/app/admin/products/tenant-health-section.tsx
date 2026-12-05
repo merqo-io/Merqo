@@ -3,6 +3,7 @@ import { DataTable, StatusBadge, type DataTableColumn } from "@merqo/ui";
 import { RelativeTime } from "@/components/relative-time";
 import type { RegistryRow } from "@/lib/products";
 import { listVendorGrants } from "@/lib/admin";
+import { loadEmailsWithSyncRow } from "@/lib/entitlements/store";
 import { getTenantHealth, type TenantHealthRow } from "@/lib/tenant-health";
 import { Badge } from "@merqo/ui/primitives";
 import { VENDOR_ACTIVITY_STATUS_CONFIG } from "../vendors/[email]/vendor-activity-status-config";
@@ -52,17 +53,51 @@ function KitCell({ kit }: { kit: TenantHealthRow["perKit"][number] }) {
  */
 export async function TenantHealthSection({
   products,
+  pushOnlyProducts = [],
 }: {
   products: RegistryRow[];
+  /** Push-only kits (printkit): no grants, so a vendor counts as theirs once
+   *  an entitlement sync row exists. */
+  pushOnlyProducts?: RegistryRow[];
 }) {
   const grants = await listVendorGrants();
-  const vendors = grants
-    .map((g) => ({
-      email: g.email,
-      kits: g.kits.filter((k) => k.status === "active").map((k) => k.slug),
-    }))
-    .filter((v) => v.kits.length > 0);
-  const rows = await getTenantHealth(products, vendors);
+  // Keyed by lowercased email so a push-only match merges with the grant row,
+  // while the original-case address is what kits are called with.
+  const byEmail = new Map<string, { email: string; kits: string[] }>(
+    grants.map((g) => [
+      g.email.toLowerCase(),
+      {
+        email: g.email,
+        kits: g.kits.filter((k) => k.status === "active").map((k) => k.slug),
+      },
+    ]),
+  );
+  const pushOnlyEmails = await Promise.all(
+    pushOnlyProducts.map(async (p) => {
+      try {
+        return [p.slug, await loadEmailsWithSyncRow(p.slug)] as const;
+      } catch (err) {
+        console.error(
+          "tenant health: push-only vendor lookup failed",
+          p.slug,
+          err instanceof Error ? err.message : "unknown",
+        );
+        return [p.slug, [] as string[]] as const;
+      }
+    }),
+  );
+  for (const [slug, emails] of pushOnlyEmails) {
+    for (const email of emails) {
+      const existing = byEmail.get(email);
+      byEmail.set(email, {
+        email: existing?.email ?? email,
+        kits: [...(existing?.kits ?? []), slug],
+      });
+    }
+  }
+  const vendors = [...byEmail.values()].filter((v) => v.kits.length > 0);
+  const allProducts = [...products, ...pushOnlyProducts];
+  const rows = await getTenantHealth(allProducts, vendors);
   // eslint-disable-next-line react-hooks/purity -- the wall clock is read once per request on purpose
   const now = Date.now();
 
@@ -89,7 +124,7 @@ export async function TenantHealthSection({
         );
       },
     },
-    ...products.map((p): DataTableColumn<TenantHealthRow> => ({
+    ...allProducts.map((p): DataTableColumn<TenantHealthRow> => ({
       header: p.name,
       cell: (row) => {
         const kit = row.perKit.find((k) => k.slug === p.slug);

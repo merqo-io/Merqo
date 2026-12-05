@@ -3,29 +3,42 @@ import { randomUUID } from "node:crypto";
 const TELEGRAM_API = "https://api.telegram.org";
 
 /**
- * Fire-and-forget: sends a Telegram message to `chatId` via the Bot API's
- * `sendMessage`. Never throws — a missing bot token is a no-op (Telegram
- * notifications are optional infra, never a hard dependency for the
- * calling kit's real event, e.g. `advanceOrder`/`redeemAction`) and a
- * fetch failure is caught and logged rather than propagated. Callers that
- * need the send outcome should not rely on this; it deliberately has no
- * success/failure return value.
+ * Sends a Telegram message to `chatId` via the Bot API's `sendMessage`.
+ * Never throws: a missing bot token or a fetch failure resolves `false`
+ * (Telegram is optional infra, never a hard dependency for the calling
+ * kit's real event). Resolves `true` only when the Bot API replies 2xx
+ * with `ok: true`, i.e. Telegram accepted the message; Telegram has no
+ * delivery receipts for bot messages.
  */
 export async function sendTelegramMessage(
   chatId: number,
   text: string,
-): Promise<void> {
+): Promise<boolean> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
-  if (!token) return;
+  if (!token) return false;
   try {
-    await fetch(`${TELEGRAM_API}/bot${token}/sendMessage`, {
+    const res = await fetch(`${TELEGRAM_API}/bot${token}/sendMessage`, {
       method: "POST",
       signal: AbortSignal.timeout(5000),
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text }),
+      // Stops Telegram's server-side preview fetch from opening links in
+      // `text`, which would register as a customer tap.
+      body: JSON.stringify({
+        chat_id: chatId,
+        text,
+        link_preview_options: { is_disabled: true },
+      }),
     });
+    if (!res.ok) return false;
+    const json: unknown = await res.json().catch(() => null);
+    return (
+      typeof json === "object" &&
+      json !== null &&
+      (json as { ok?: unknown }).ok === true
+    );
   } catch {
     console.error("sendTelegramMessage failed");
+    return false;
   }
 }
 

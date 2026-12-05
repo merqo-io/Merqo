@@ -140,6 +140,7 @@ export function SubscriptionSection({
   subscriptions,
   eventPasses,
   syncRows,
+  pushOnlySlugs = [],
   plans,
   eventTerms,
   passUsage,
@@ -153,6 +154,8 @@ export function SubscriptionSection({
   subscriptions: SubscriptionRow[];
   eventPasses: EventPassRow[];
   syncRows: SyncRow[];
+  /** Kits that take entitlement pushes but have no grant (e.g. printkit). */
+  pushOnlySlugs?: string[];
   plans: SellablePlan[];
   eventTerms: PassTerms | null;
   passUsage: Record<string, EventPassUsageResult>;
@@ -349,6 +352,11 @@ export function SubscriptionSection({
                       </span>
                     )}
                   </p>
+                  {pushOnlySlugs.includes(r.kitSlug) && (
+                    <p className="basis-full text-xs text-muted-foreground">
+                      Included with qkit Full, no grant needed
+                    </p>
+                  )}
                   <p className="text-xs text-muted-foreground">
                     Last try {day(r.lastAttemptAt)}, last success{" "}
                     {r.lastSuccessAt ? day(r.lastSuccessAt) : "never"}

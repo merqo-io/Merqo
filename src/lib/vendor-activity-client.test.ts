@@ -107,4 +107,50 @@ describe("getVendorActivity", () => {
 
     expect(result).toEqual({ ok: false, slug: "qkit" });
   });
+
+  it("accepts a printkit computeVendorActivity payload", async () => {
+    const PRINTKIT_KIT = {
+      slug: "printkit",
+      app_url: "https://printkit.test",
+      metrics_secret: "s9",
+    };
+    const printkitPayload = {
+      active: true,
+      plan: null,
+      status: "stuck" as const,
+      metrics: [
+        { label: "Printers", value: "2" },
+        { label: "Print jobs (30d)", value: "40" },
+        { label: "Failure rate (30d)", value: "23%" },
+      ],
+      lastActivityAt: "2026-10-29T11:00:00.000Z",
+      incidents: [
+        {
+          kind: "print_stuck",
+          count: 2,
+          lastAt: "2026-10-29T11:40:00.000Z",
+        },
+      ],
+      recent: [
+        {
+          kind: "print_stuck",
+          ref: "s2",
+          code: "not_confirmed",
+          at: "2026-10-29T11:40:00.000Z",
+        },
+      ],
+    };
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => printkitPayload,
+    });
+
+    const result = await getVendorActivity(PRINTKIT_KIT, "vendor@business.sg");
+
+    expect(result).toEqual({
+      ok: true,
+      slug: "printkit",
+      data: printkitPayload,
+    });
+  });
 });

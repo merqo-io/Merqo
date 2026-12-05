@@ -46,7 +46,7 @@ const activitySchema = {
  *  degrade-on-anything convention as fetchProductMetrics/checkVendorStatus:
  *  a kit that hasn't implemented this endpoint yet, 404s (vendor never
  *  touched it), or is briefly down all collapse to `ok: false` so the page
- *  just renders no card for that kit rather than an error. */
+ *  shows a "Couldn't load activity" card for that kit rather than an error. */
 export async function getVendorActivity(
   kit: VendorActivitySource,
   email: string,

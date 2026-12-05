@@ -13,15 +13,19 @@ own admin console separately.
 - `page.tsx` — `VendorDetailPage` (`revalidate = 0`). Team-gated
   (`requireMerqoTeam`); 404s via `notFound()` if the email has no grant at
   all. Renders the existing Kits list + Grant form, plus a new Activity
-  section: for every kit slug the vendor is `active` on (from
-  `getVendorGrant`), calls `getVendorActivity()`
-  (`@/lib/vendor-activity-client`) in parallel against the live kit
-  registry (`listLiveProducts`), and renders one `VendorActivityCard` per
-  successful result. When the vendor has a merqo account (`findVendorId`) it
+  section. Candidates are the live kits (`listLiveProducts`) the vendor is
+  `active` on, plus the push-only kits (`listPushOnlyProducts`, i.e. PrintKit)
+  the vendor has an entitlement sync row for. PrintKit has no grant row because
+  its entitlement derives from the qkit Full tier, so the sync row is the only
+  per-vendor record of it; the Kit entitlements list notes "Included with qkit
+  Full, no grant needed" on those rows. The page calls `getVendorActivity()`
+  (`@/lib/vendor-activity-client`) in parallel for every candidate and renders
+  one `VendorActivityCard` each; the section shows whenever there is at least
+  one candidate. When the vendor has a merqo account (`findVendorId`) it
   also renders `SubscriptionSection`; `?request=<id>` prefills the grant form
-  from a pending request. A kit with no grant, a kit that 404s/times out, or a
-  kit that hasn't implemented `/api/merqo/vendor-activity` yet all just
-  render no card — never an error state. After the grant lookup succeeds the
+  from a pending request. A kit that 404s/times out or hasn't
+  implemented `/api/merqo/vendor-activity` yet renders a muted "Couldn't load
+  activity" card, never a thrown error. After the grant lookup succeeds the
   page calls `recordAudit(user.id, "view_vendor", null, { email_hash })`,
   where `email_hash` is the first 12 hex chars of sha256 of the lowercased
   email, so the audit trail shows who opened which tenant without a second
@@ -33,8 +37,9 @@ own admin console separately.
 - `page.test.tsx` — also covers the subscription, event pass and push state
   sections, the prefilled request, and a vendor with no merqo account (system date pinned so fixture periods stay deterministic).
   Mocked-dependency coverage: renders a card only for
-  active-status kits (not waitlist), renders no Activity section at all
-  when the vendor has zero active kits, and calls `notFound()` when the
+  active-status kits (not waitlist) plus PrintKit when it has a sync row
+  (including a vendor with no grants at all), renders no Activity section
+  when there are no candidates, and calls `notFound()` when the
   grant doesn't exist. Also asserts a kit card's incident list (with and
   without `incidents`) and that the `view_vendor` audit row is written once
   with the expected hash and never the raw email.
@@ -69,7 +74,8 @@ own admin console separately.
 - A "Payments" panel on `page.tsx` reuses `../../billing/payment-form.tsx` (prefilled with this vendor) and `payment-list.tsx` to record and list this vendor's payments through `listVendorPayments`.
 - `trial-section.tsx`, `trial-controls.tsx`, `trial-actions.ts`: the "Free trial" panel (status, days left, PayNow/UEN field that re-runs the match, "Check first order now", and "Override and start trial" with a required reason) and its zod-validated, team-gated actions. `trial-actions.test.ts` and `trial-section.dom.test.tsx` cover them.
 - `vendor-activity-card.tsx` — `VendorActivityCard({ slug, result, now })`.
-  Renders nothing when `!result.ok` or the kit reports `active: false`;
+  `!result.ok` renders a compact muted card ("Couldn't load activity from
+  <slug>"); a kit reporting `active: false` renders "No activity yet";
   otherwise a `StatusBadge` (skipped entirely when `status` is `null` —
   e.g. LoopKit, which has no per-vendor health concept yet), the kit's `metrics` rows via `@merqo/ui`'s `StatTile`, and a
   relative "last activity" timestamp, with `IncidentList` between them.
