@@ -10,6 +10,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The admin vendor page now shows a PrintKit activity card (data, "No activity yet", or "Couldn't load activity") for vendors with a PrintKit entitlement sync row, and `/admin/products` vendor health includes PrintKit. Activity cards for any kit now render an explicit empty or error state instead of disappearing, and the Kit entitlements list notes that PrintKit is included with qkit Full and needs no grant.
 
+### Added
+
+- `notify-customer` responses now include `delivered`, true when the Telegram Bot API accepted the message (`sendTelegramMessage` now returns a boolean). Link previews are disabled on sent messages so Telegram's preview fetch cannot register as a link tap.
+
 ### Changed
 
 - Brand display casing in user-facing copy: kit names read QKit, PayKit, PrintKit, LoopKit and StockKit, and the umbrella brand reads lowercase "merqo" (headings, aria labels, toasts, admin messages, Telegram replies, copyright). Identifiers, slugs, domains and env vars are unchanged.
