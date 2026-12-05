@@ -4,7 +4,7 @@ Application boundary tests using mocked Supabase and shared UI dependencies. Cov
 
 Profile regressions verify independent simultaneous saves, rejected-save feedback and retry with values retained. Avatar storage cleanup regressions are colocated in src/app/profile/.
 
-`admin-overview-health.test.tsx` renders the overview and products pages with only the registry, grants, support and metrics dependencies mocked, and stubs the products page's tenant-health section.
+`admin-overview-health.test.tsx` renders the overview and products pages with only the registry, push-only and live product lists, grants, support and metrics dependencies mocked, and stubs the products page's tenant-health section. The push-only list is mocked empty, so the overview fixtures carry no push-only kit rows such as PrintKit.
 
 `dashboard-app-page.test.tsx` stubs the dashboard's plan-orders section so the page test needs no plan-order data.
 

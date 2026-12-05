@@ -1,14 +1,19 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { requireMerqoTeamMock, listLiveProductsMock } = vi.hoisted(() => ({
-  requireMerqoTeamMock: vi.fn(),
-  listLiveProductsMock: vi.fn(),
-}));
+const { requireMerqoTeamMock, listLiveProductsMock, listPushOnlyMock } =
+  vi.hoisted(() => ({
+    requireMerqoTeamMock: vi.fn(),
+    listLiveProductsMock: vi.fn(),
+    listPushOnlyMock: vi.fn(),
+  }));
 
 vi.mock("@/lib/team", () => ({ requireMerqoTeam: requireMerqoTeamMock }));
-vi.mock("@/lib/products", () => ({ listLiveProducts: listLiveProductsMock }));
+vi.mock("@/lib/products", () => ({
+  listLiveProducts: listLiveProductsMock,
+  listPushOnlyProducts: listPushOnlyMock,
+}));
 vi.mock("@/lib/metrics-client", () => ({ fetchProductMetrics: vi.fn() }));
 vi.mock("./product-health-card", () => ({ ProductHealthCard: () => null }));
 vi.mock("./tenant-health-section", () => ({ TenantHealthSection: () => null }));
@@ -16,6 +21,10 @@ vi.mock("./tenant-health-section", () => ({ TenantHealthSection: () => null }));
 import AdminProductsPage, { metadata } from "./page";
 
 describe("AdminProductsPage", () => {
+  beforeEach(() => {
+    listPushOnlyMock.mockResolvedValue([]);
+  });
+
   it("renders the shared header and an empty state", async () => {
     requireMerqoTeamMock.mockResolvedValue(undefined);
     listLiveProductsMock.mockResolvedValue([]);
@@ -32,5 +41,19 @@ describe("AdminProductsPage", () => {
         "No live products yet. Kits show up here once they go live.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("still renders when the push-only registry read fails", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    requireMerqoTeamMock.mockResolvedValue(undefined);
+    listLiveProductsMock.mockResolvedValue([]);
+    listPushOnlyMock.mockRejectedValue(new Error("db down"));
+
+    render(await AdminProductsPage());
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Products" }),
+    ).toBeInTheDocument();
+    errorSpy.mockRestore();
   });
 });

@@ -1,8 +1,10 @@
 import { createServiceClient } from "@/lib/supabase/server";
+import { adminEmailsById, readAdminRows } from "@/lib/admin-read";
 import type { Plan } from "@/lib/pricing/catalog";
 import type { EntitlementPayload } from "./contract";
 import type { EventPassInput, SubscriptionInput } from "./derive";
 import type { PauseWindow } from "./lifecycle";
+import { syncRowGrantsAccess } from "./sync-access";
 import { founderUntil, periodEnd } from "./periods";
 
 // Every caller gates with requireMerqoTeam() first (or acts on the signed-in
@@ -170,6 +172,48 @@ export async function loadVendorEventPasses(
     settledCents: r.settled_cents,
     settledAt: r.settled_at,
   }));
+}
+
+/** Upper bound on vendors resolved to emails per push-only kit, so one tenant
+ *  health render cannot fan out into unbounded auth lookups. */
+const MAX_SYNCED_VENDOR_LOOKUPS = 500;
+
+/** Lowercased emails of vendors whose entitlement_sync row for one kit grants
+ *  access. Reads every page, then makes a bounded auth lookup per distinct
+ *  vendor. Lets tenant health find push-only kit users (printkit), who have no
+ *  grant row. */
+export async function loadEmailsWithSyncRow(
+  kitSlug: string,
+): Promise<string[]> {
+  const supabase = await createServiceClient();
+  const rows = await readAdminRows<{
+    vendor_id: string;
+    last_status: SyncRow["lastStatus"];
+    payload: Partial<EntitlementPayload> | null;
+  }>("entitlement sync read", (from, to) =>
+    supabase
+      .from("entitlement_sync")
+      .select("vendor_id, last_status, payload")
+      .eq("kit_slug", kitSlug)
+      .order("vendor_id")
+      .range(from, to),
+  );
+  const ids = [
+    ...new Set(
+      rows
+        .filter((r) =>
+          syncRowGrantsAccess({
+            tier: r.payload?.tier ?? null,
+            lastStatus: r.last_status,
+          }),
+        )
+        .map((r) => r.vendor_id),
+    ),
+  ].slice(0, MAX_SYNCED_VENDOR_LOOKUPS);
+  const emailById = await adminEmailsById(supabase, ids);
+  return [...emailById.values()]
+    .filter((e): e is string => e !== null)
+    .map((e) => e.toLowerCase());
 }
 
 export async function loadSyncRows(vendorId: string): Promise<SyncRow[]> {

@@ -4,10 +4,10 @@ import type { VendorActivityResult } from "@/lib/vendor-activity-client";
 import { VENDOR_ACTIVITY_STATUS_CONFIG } from "./vendor-activity-status-config";
 import { IncidentList } from "./incident-list";
 
-/** One kit's activity summary on the vendor detail page. A kit that
- *  hasn't implemented `/api/merqo/vendor-activity` yet, or is briefly
- *  unreachable, renders nothing here — never a broken-looking card (same
- *  degrade-never-fail convention the metrics pull already follows). */
+/** One kit's activity summary on the vendor detail page. Every candidate kit
+ *  gets a card so a missing one is never ambiguous: a kit that is unreachable
+ *  or hasn't shipped `/api/merqo/vendor-activity` shows a muted "Couldn't
+ *  load" card, and a vendor the kit has never seen shows "No activity yet". */
 export function VendorActivityCard({
   slug,
   result,
@@ -17,7 +17,20 @@ export function VendorActivityCard({
   result: VendorActivityResult;
   now: number;
 }) {
-  if (!result.ok || !result.data.active) return null;
+  if (!result.ok || !result.data.active) {
+    return (
+      <div className="min-w-0 rounded-xl border border-dashed bg-card p-4 shadow-sm">
+        <span className="min-w-0 break-all font-mono text-sm font-semibold">
+          {slug}
+        </span>
+        <p className="mt-3 text-xs text-muted-foreground">
+          {result.ok
+            ? "No activity yet"
+            : `Couldn't load activity from ${slug}`}
+        </p>
+      </div>
+    );
+  }
   const { status, metrics, lastActivityAt, incidents, recent } = result.data;
 
   return (

@@ -2,12 +2,17 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { listVendorGrantsMock, getTenantHealthMock } = vi.hoisted(() => ({
-  listVendorGrantsMock: vi.fn(),
-  getTenantHealthMock: vi.fn(),
-}));
+const { listVendorGrantsMock, getTenantHealthMock, loadEmailsWithSyncRowMock } =
+  vi.hoisted(() => ({
+    listVendorGrantsMock: vi.fn(),
+    getTenantHealthMock: vi.fn(),
+    loadEmailsWithSyncRowMock: vi.fn(),
+  }));
 
 vi.mock("@/lib/admin", () => ({ listVendorGrants: listVendorGrantsMock }));
+vi.mock("@/lib/entitlements/store", () => ({
+  loadEmailsWithSyncRow: loadEmailsWithSyncRowMock,
+}));
 vi.mock("@/lib/tenant-health", () => ({
   getTenantHealth: getTenantHealthMock,
 }));
@@ -32,6 +37,15 @@ const PRODUCTS = [
     provision_secret: null,
   },
 ];
+
+const PRINTKIT = {
+  slug: "printkit",
+  name: "printkit",
+  app_url: "https://pk.test",
+  metrics_url: null,
+  metrics_secret: null,
+  provision_secret: null,
+};
 
 describe("TenantHealthSection", () => {
   beforeEach(() => {
@@ -96,5 +110,71 @@ describe("TenantHealthSection", () => {
     expect(
       screen.getByText("No vendor has incidents or stuck work right now."),
     ).toBeInTheDocument();
+  });
+
+  it("adds a push-only kit to vendors with a sync row, grant or not", async () => {
+    loadEmailsWithSyncRowMock.mockResolvedValue(["a@x.sg", "print@x.sg"]);
+    getTenantHealthMock.mockResolvedValue([]);
+
+    render(
+      await TenantHealthSection({
+        products: PRODUCTS,
+        pushOnlyProducts: [PRINTKIT],
+      }),
+    );
+
+    expect(loadEmailsWithSyncRowMock).toHaveBeenCalledWith("printkit");
+    expect(getTenantHealthMock).toHaveBeenCalledWith(
+      [...PRODUCTS, PRINTKIT],
+      [
+        { email: "a@x.sg", kits: ["qkit", "paykit", "printkit"] },
+        { email: "print@x.sg", kits: ["printkit"] },
+      ],
+    );
+  });
+
+  it("keeps the grant email's case when merging a push-only match", async () => {
+    listVendorGrantsMock.mockResolvedValue([
+      {
+        email: "Mixed@X.sg",
+        kits: [{ slug: "qkit", name: "qkit", status: "active" }],
+      },
+    ]);
+    loadEmailsWithSyncRowMock.mockResolvedValue(["mixed@x.sg"]);
+    getTenantHealthMock.mockResolvedValue([]);
+
+    render(
+      await TenantHealthSection({
+        products: PRODUCTS,
+        pushOnlyProducts: [PRINTKIT],
+      }),
+    );
+
+    expect(getTenantHealthMock).toHaveBeenCalledWith(
+      [...PRODUCTS, PRINTKIT],
+      [{ email: "Mixed@X.sg", kits: ["qkit", "printkit"] }],
+    );
+  });
+
+  it("falls back to grant-only health when the push-only lookup fails", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    loadEmailsWithSyncRowMock.mockRejectedValue(new Error("db down"));
+    getTenantHealthMock.mockResolvedValue([]);
+
+    render(
+      await TenantHealthSection({
+        products: PRODUCTS,
+        pushOnlyProducts: [PRINTKIT],
+      }),
+    );
+
+    expect(getTenantHealthMock).toHaveBeenCalledWith(
+      [...PRODUCTS, PRINTKIT],
+      [{ email: "a@x.sg", kits: ["qkit", "paykit"] }],
+    );
+    expect(
+      screen.getByText("No vendor has incidents or stuck work right now."),
+    ).toBeInTheDocument();
+    errorSpy.mockRestore();
   });
 });

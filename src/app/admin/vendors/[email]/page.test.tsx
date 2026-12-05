@@ -8,6 +8,8 @@ const {
   getVendorGrantMock,
   listProductsMock,
   listLiveProductsMock,
+  listPushOnlyProductsMock,
+  loadSyncRowsMock,
   getVendorActivityMock,
   recordAuditMock,
   notFoundMock,
@@ -22,6 +24,8 @@ const {
   getVendorGrantMock: vi.fn(),
   listProductsMock: vi.fn(),
   listLiveProductsMock: vi.fn(),
+  listPushOnlyProductsMock: vi.fn(),
+  loadSyncRowsMock: vi.fn(),
   getVendorActivityMock: vi.fn(),
   recordAuditMock: vi.fn(),
   notFoundMock: vi.fn(() => {
@@ -35,7 +39,10 @@ vi.mock("@/lib/admin", () => ({
   listProducts: listProductsMock,
   recordAudit: recordAuditMock,
 }));
-vi.mock("@/lib/products", () => ({ listLiveProducts: listLiveProductsMock }));
+vi.mock("@/lib/products", () => ({
+  listLiveProducts: listLiveProductsMock,
+  listPushOnlyProducts: listPushOnlyProductsMock,
+}));
 vi.mock("@/lib/vendor-activity-client", () => ({
   getVendorActivity: getVendorActivityMock,
 }));
@@ -84,16 +91,7 @@ vi.mock("@/lib/entitlements/store", () => ({
       status: "active",
     },
   ]),
-  loadSyncRows: vi.fn().mockResolvedValue([
-    {
-      kitSlug: "qkit",
-      lastStatus: "failed",
-      lastHttpStatus: 404,
-      lastAttemptAt: "2026-11-02T00:00:00Z",
-      lastSuccessAt: null,
-      tier: "qkit",
-    },
-  ]),
+  loadSyncRows: loadSyncRowsMock,
 }));
 vi.mock("@/lib/pricing/catalog", () => ({
   loadPlanCatalog: vi.fn().mockResolvedValue([
@@ -181,6 +179,23 @@ describe("VendorDetailPage", () => {
     findVendorIdMock.mockResolvedValue("vendor-1");
     countFoundersMock.mockResolvedValue(7);
     getPendingRequestMock.mockResolvedValue(null);
+    listPushOnlyProductsMock.mockResolvedValue([
+      {
+        slug: "printkit",
+        app_url: "https://printkit.test",
+        metrics_secret: "s9",
+      },
+    ]);
+    loadSyncRowsMock.mockResolvedValue([
+      {
+        kitSlug: "qkit",
+        lastStatus: "failed",
+        lastHttpStatus: 404,
+        lastAttemptAt: "2026-11-02T00:00:00Z",
+        lastSuccessAt: null,
+        tier: "qkit",
+      },
+    ]);
     listLiveProductsMock.mockResolvedValue([
       { slug: "qkit", app_url: "https://qkit.test", metrics_secret: "s1" },
       {
@@ -225,6 +240,114 @@ describe("VendorDetailPage", () => {
     expect(
       screen.getByText("No incidents in the last 72 hours"),
     ).toBeInTheDocument();
+  });
+
+  it("adds printkit to the activity candidates when it has a sync row", async () => {
+    loadSyncRowsMock.mockResolvedValue([
+      {
+        kitSlug: "printkit",
+        lastStatus: "ok",
+        lastHttpStatus: 200,
+        lastAttemptAt: "2026-11-02T00:00:00Z",
+        lastSuccessAt: "2026-11-02T00:00:00Z",
+        tier: "paid",
+      },
+    ]);
+    getVendorActivityMock.mockResolvedValue({ ok: false, slug: "x" });
+
+    render(
+      await VendorDetailPage({
+        params: Promise.resolve({ email: "vendor@business.sg" }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+
+    expect(
+      getVendorActivityMock.mock.calls.map(([kit]) => kit.slug).sort(),
+    ).toEqual(["printkit", "qkit"]);
+    expect(
+      screen.getByText("Couldn't load activity from printkit"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Included with qkit Full, no grant needed"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the Activity section for a vendor with only a printkit sync row", async () => {
+    getVendorGrantMock.mockResolvedValue({
+      email: "vendor@business.sg",
+      kits: [],
+    });
+    loadSyncRowsMock.mockResolvedValue([
+      {
+        kitSlug: "printkit",
+        lastStatus: "ok",
+        lastHttpStatus: 200,
+        lastAttemptAt: "2026-11-02T00:00:00Z",
+        lastSuccessAt: "2026-11-02T00:00:00Z",
+        tier: "paid",
+      },
+    ]);
+    getVendorActivityMock.mockResolvedValue({
+      ok: true,
+      slug: "printkit",
+      data: {
+        active: false,
+        plan: null,
+        status: null,
+        metrics: [],
+        lastActivityAt: null,
+      },
+    });
+
+    render(
+      await VendorDetailPage({
+        params: Promise.resolve({ email: "vendor@business.sg" }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+
+    expect(
+      screen.getByRole("heading", { name: "Activity" }),
+    ).toBeInTheDocument();
+    expect(getVendorActivityMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("No activity yet")).toBeInTheDocument();
+  });
+
+  it("shows no printkit card for a free-tier or skipped printkit sync row", async () => {
+    loadSyncRowsMock.mockResolvedValue([
+      {
+        kitSlug: "printkit",
+        lastStatus: "ok",
+        lastHttpStatus: 200,
+        lastAttemptAt: "2026-11-02T00:00:00Z",
+        lastSuccessAt: "2026-11-02T00:00:00Z",
+        tier: "free",
+      },
+    ]);
+    getVendorActivityMock.mockResolvedValue({ ok: false, slug: "x" });
+    render(
+      await VendorDetailPage({
+        params: Promise.resolve({ email: "vendor@business.sg" }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+    expect(getVendorActivityMock.mock.calls.map(([kit]) => kit.slug)).toEqual([
+      "qkit",
+    ]);
+  });
+
+  it("does not query printkit when the vendor has no printkit sync row", async () => {
+    getVendorActivityMock.mockResolvedValue({ ok: false, slug: "x" });
+    render(
+      await VendorDetailPage({
+        params: Promise.resolve({ email: "vendor@business.sg" }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+    expect(getVendorActivityMock.mock.calls.map(([kit]) => kit.slug)).toEqual([
+      "qkit",
+    ]);
   });
 
   it("shows the vendor's payments with a record form", async () => {
