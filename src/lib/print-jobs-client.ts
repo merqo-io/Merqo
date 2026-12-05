@@ -50,7 +50,35 @@ export type PrintJobsFilters = {
 };
 
 export type PrintJobsResult =
-  { ok: true; data: PrintJobsPayload } | { ok: false; reason: string };
+  | { ok: true; data: PrintJobsPayload }
+  | { ok: false; reason: string; kind?: "not_found" };
+
+const HTTP_REASONS: Record<number, string> = {
+  400: "Invalid filter",
+  401: "PrintKit rejected the hub's credentials, check metrics_secret",
+};
+
+function failureResult(
+  kind: "network" | "http" | "parse" | "schema",
+  status: number | null,
+): PrintJobsResult {
+  if (kind === "network")
+    return { ok: false, reason: "PrintKit did not respond" };
+  if (kind !== "http") {
+    return { ok: false, reason: "PrintKit returned an unexpected response" };
+  }
+  if (status === 404) {
+    return {
+      ok: false,
+      kind: "not_found",
+      reason: "No vendor found for that email",
+    };
+  }
+  return {
+    ok: false,
+    reason: HTTP_REASONS[status ?? 0] ?? `PrintKit responded ${status}`,
+  };
+}
 
 /** Recent print jobs across all vendors from printkit. Never throws; any
  *  failure collapses to `ok: false` with a reason the page can show. */
@@ -84,11 +112,5 @@ export async function getPrintJobs(
     opts.timeoutMs ?? 5000,
   );
   if (result.ok) return { ok: true, data: result.data };
-  if (result.kind === "http") {
-    return { ok: false, reason: `PrintKit responded ${result.status}` };
-  }
-  if (result.kind === "network") {
-    return { ok: false, reason: "PrintKit did not respond" };
-  }
-  return { ok: false, reason: "PrintKit returned an unexpected response" };
+  return failureResult(result.kind, result.status);
 }

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { requireMerqoTeam } from "@/lib/team";
 import { PageHeader } from "@merqo/ui";
 import { listPushOnlyProducts } from "@/lib/products";
@@ -5,6 +6,7 @@ import {
   getPrintJobs,
   PRINT_JOB_STATUSES,
   type PrintJobStatus,
+  type PrintJobsResult,
 } from "@/lib/print-jobs-client";
 import { PrintJobsView } from "./print-jobs-view";
 
@@ -25,11 +27,17 @@ export default async function AdminPrintJobsPage({
     (s) => s === params.status,
   );
   const email = params.email?.trim() || undefined;
+  const emailInvalid =
+    email !== undefined &&
+    (email.length > 254 || !z.email().safeParse(email).success);
 
-  const kit = await listPushOnlyProducts()
-    .then((rows) => rows.find((r) => r.slug === "printkit"))
-    .catch(() => undefined);
-  const result = await getPrintJobs(kit, { status, email });
+  let result: PrintJobsResult | null = null;
+  if (!emailInvalid) {
+    const kit = await listPushOnlyProducts()
+      .then((rows) => rows.find((r) => r.slug === "printkit"))
+      .catch(() => undefined);
+    result = await getPrintJobs(kit, { status, email });
+  }
   // eslint-disable-next-line react-hooks/purity -- the wall clock is read once per request on purpose
   const now = Date.now();
 
@@ -44,6 +52,7 @@ export default async function AdminPrintJobsPage({
           result={result}
           status={status}
           email={email}
+          emailInvalid={emailInvalid}
           now={now}
         />
       </div>

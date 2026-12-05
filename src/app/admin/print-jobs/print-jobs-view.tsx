@@ -128,9 +128,19 @@ function PrintJobsBody({
   result,
   now,
 }: {
-  result: PrintJobsResult;
+  result: PrintJobsResult | null;
   now: number;
 }) {
+  if (!result) return null;
+  if (!result.ok && result.kind === "not_found") {
+    return (
+      <EmptyState
+        size="compact"
+        title="No vendor found for that email"
+        description="Check the address or clear the filter."
+      />
+    );
+  }
   if (!result.ok) {
     return (
       <EmptyState
@@ -165,16 +175,18 @@ export function PrintJobsView({
   result,
   status,
   email,
+  emailInvalid,
   now,
 }: {
-  result: PrintJobsResult;
+  result: PrintJobsResult | null;
   status?: PrintJobStatus;
   email?: string;
+  emailInvalid: boolean;
   now: number;
 }) {
   return (
     <div className="flex flex-col gap-6">
-      {result.ok && (
+      {result?.ok && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {PRINT_JOB_STATUSES.map((s) => (
             <StatTile
@@ -188,6 +200,11 @@ export function PrintJobsView({
       )}
 
       <PrintJobsFilters status={status} email={email} />
+      {emailInvalid && (
+        <p role="alert" className="text-sm text-destructive">
+          Enter a valid email
+        </p>
+      )}
 
       <PrintJobsBody result={result} now={now} />
     </div>

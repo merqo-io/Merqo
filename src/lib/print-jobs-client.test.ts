@@ -62,6 +62,26 @@ describe("getPrintJobs", () => {
     expect(r).toEqual({ ok: false, reason: "PrintKit responded 503" });
   });
 
+  it("maps 404 to a not_found result", async () => {
+    mockFetch(new Response("{}", { status: 404 }));
+    expect(await getPrintJobs(kit)).toEqual({
+      ok: false,
+      kind: "not_found",
+      reason: "No vendor found for that email",
+    });
+  });
+
+  it("gives 400 and 401 clear reasons", async () => {
+    mockFetch(new Response("{}", { status: 400 }));
+    expect(await getPrintJobs(kit)).toEqual({
+      ok: false,
+      reason: "Invalid filter",
+    });
+    mockFetch(new Response("{}", { status: 401 }));
+    const r = await getPrintJobs(kit);
+    expect(r.ok === false && r.reason).toMatch(/check metrics_secret/);
+  });
+
   it("rejects a bad shape", async () => {
     mockFetch(Response.json({ jobs: [{ id: 1 }] }));
     const r = await getPrintJobs(kit);

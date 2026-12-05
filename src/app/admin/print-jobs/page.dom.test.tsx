@@ -121,6 +121,30 @@ describe("AdminPrintJobsPage", () => {
     expect(screen.getByText(/metrics secret is missing/)).toBeInTheDocument();
   });
 
+  it("shows a friendly message for an unknown vendor email", async () => {
+    getPrintJobsMock.mockResolvedValue({
+      ok: false,
+      kind: "not_found",
+      reason: "No vendor found for that email",
+    });
+    await renderPage({ email: "nobody@biz.sg" });
+    expect(
+      screen.getByText("No vendor found for that email"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Couldn't load print jobs from printkit"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText("vendor@business.sg"),
+    ).toBeInTheDocument();
+  });
+
+  it("rejects an invalid email without calling printkit", async () => {
+    await renderPage({ email: "not-an-email" });
+    expect(screen.getByText("Enter a valid email")).toBeInTheDocument();
+    expect(getPrintJobsMock).not.toHaveBeenCalled();
+  });
+
   it("shows the empty state", async () => {
     getPrintJobsMock.mockResolvedValue(ok([]));
     await renderPage();
