@@ -26,6 +26,10 @@ connected.
   sends via `@/lib/telegram`'s `sendTelegramMessage` on a match and returns
   `{ ok: true, sent: true, delivered }`, or
   `{ ok: true, sent: false, delivered: false }` (not an error) on no match.
+  An optional `button: { text, url }` (text 1..40 chars, url https or
+  localhost http, max 2048) is sent as an inline URL button
+  (`reply_markup.inline_keyboard`), so the customer gets a "Track order"
+  button instead of a long URL in the text; absent means unchanged.
   `delivered` means Telegram accepted the message (2xx, `ok: true`); bot
   messages have no delivery receipts.
 - `route.test.ts` — mocks `@/lib/customer-notify-auth`, `@/lib/telegram`'s
@@ -50,4 +54,4 @@ point in this ecosystem. Reads `merqo.customers` rows written by
 
 Guarded by guardBearerRoute. message is capped at 4096 characters, Telegram's own limit.
 
-Free-form strings are capped: `notify_ref` at 128 and `phone` at 32 characters (`KIT_ROUTE_MAX` in `src/lib/kit-route-limits.ts`); longer values get a 400.
+Free-form strings are capped: `notify_ref` at 128, `phone` at 32, `button.text` at 40 and `button.url` at 2048 characters (`KIT_ROUTE_MAX` in `src/lib/kit-route-limits.ts`); longer values get a 400.

@@ -137,6 +137,57 @@ describe("POST /api/merqo/notify-customer", () => {
     });
   });
 
+  describe("button", () => {
+    const button = { text: "Track order", url: "https://qkit.merqo.io/o/42" };
+    const body = {
+      vendor_id: VENDOR_ID,
+      message: "Your order is ready!",
+      notify_ref: "qkit:order-42",
+    };
+
+    it("passes the button through to Telegram", async () => {
+      rpc.mockResolvedValue({ data: 999, error: null });
+      const res = await POST(makeRequest({ ...body, button }));
+      expect(res.status).toBe(200);
+      expect(sendTelegramMessage).toHaveBeenCalledWith(
+        999,
+        "Your order is ready!",
+        button,
+      );
+    });
+
+    it("sends no button argument when absent", async () => {
+      rpc.mockResolvedValue({ data: 999, error: null });
+      await POST(makeRequest(body));
+      expect(sendTelegramMessage.mock.calls[0]).toHaveLength(2);
+    });
+
+    it.each([
+      ["http url", { text: "Track", url: "http://qkit.merqo.io/o/42" }],
+      ["non-url", { text: "Track", url: "not a url" }],
+      ["empty text", { text: "", url: "https://qkit.merqo.io/o/42" }],
+      [
+        "long text",
+        { text: "x".repeat(41), url: "https://qkit.merqo.io/o/42" },
+      ],
+    ])("400s on an invalid button (%s)", async (_name, bad) => {
+      const res = await POST(makeRequest({ ...body, button: bad }));
+      expect(res.status).toBe(400);
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("allows http for localhost", async () => {
+      rpc.mockResolvedValue({ data: 999, error: null });
+      const res = await POST(
+        makeRequest({
+          ...body,
+          button: { text: "Track", url: "http://localhost:3000/o/42" },
+        }),
+      );
+      expect(res.status).toBe(200);
+    });
+  });
+
   describe("phone mode", () => {
     it("sends without clearing anything on a match (a standing connection, not single-use)", async () => {
       rpc.mockResolvedValue({ data: 555, error: null });

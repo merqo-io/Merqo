@@ -8,11 +8,13 @@ const TELEGRAM_API = "https://api.telegram.org";
  * (Telegram is optional infra, never a hard dependency for the calling
  * kit's real event). Resolves `true` only when the Bot API replies 2xx
  * with `ok: true`, i.e. Telegram accepted the message; Telegram has no
- * delivery receipts for bot messages.
+ * delivery receipts for bot messages. An optional `button` attaches one
+ * inline URL button under the message.
  */
 export async function sendTelegramMessage(
   chatId: number,
   text: string,
+  button?: { text: string; url: string },
 ): Promise<boolean> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) return false;
@@ -27,6 +29,9 @@ export async function sendTelegramMessage(
         chat_id: chatId,
         text,
         link_preview_options: { is_disabled: true },
+        ...(button && {
+          reply_markup: { inline_keyboard: [[button]] },
+        }),
       }),
     });
     if (!res.ok) return false;
