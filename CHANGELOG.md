@@ -6,13 +6,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `notify-customer` accepts an optional `button: { text, url }` that is sent as a Telegram inline URL button, and a new read-only `POST /api/merqo/customer-connect-status` returns `{ connected }` for a vendor and `notify_ref` without consuming the ref.
+
+## [0.25.0] - 2026-12-06
+
 ### Fixed
 
 - The admin vendor page now shows a PrintKit activity card (data, "No activity yet", or "Couldn't load activity") for vendors with a PrintKit entitlement sync row, and `/admin/products` vendor health includes PrintKit. Activity cards for any kit now render an explicit empty or error state instead of disappearing, and the Kit entitlements list notes that PrintKit is included with qkit Full and needs no grant.
 
 ### Added
 
-- `notify-customer` accepts an optional `button: { text, url }` that is sent as a Telegram inline URL button, and a new read-only `POST /api/merqo/customer-connect-status` returns `{ connected }` for a vendor and `notify_ref` without consuming the ref.
 - Team-only `/admin/print-jobs` page listing recent PrintKit print jobs across vendors with 24h counts, status and vendor filters, and stuck-job highlighting (queued or sent but not printed for over 5 minutes).
 - `notify-customer` responses now include `delivered`, true when the Telegram Bot API accepted the message (`sendTelegramMessage` now returns a boolean). Link previews are disabled on sent messages so Telegram's preview fetch cannot register as a link tap.
 
