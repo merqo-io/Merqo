@@ -1,0 +1,7 @@
+# src/app/admin/print-jobs
+
+Team-gated, read-only list of recent PrintKit print jobs across all vendors, for triaging label printing.
+
+- `page.tsx` gates with `requireMerqoTeam()`, resolves the PrintKit registry row from `listPushOnlyProducts()` (PrintKit is push-only, so `listLiveProducts()` excludes it) and calls `getPrintJobs` with the `status` and `email` search params.
+- `print-jobs-view.tsx` renders the 24h count tiles, the table, and the explicit "Couldn't load print jobs from printkit" (with reason) and "No print jobs match" states. A row is flagged Stuck when it is queued, or sent without `printedAt`, for more than 5 minutes. The table scrolls horizontally inside its container on narrow screens.
+- `print-jobs-filters.tsx` is a plain GET form (status select, vendor email input).
