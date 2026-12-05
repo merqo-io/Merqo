@@ -26,6 +26,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Brand display casing in user-facing copy: kit names read QKit, PayKit, PrintKit, LoopKit and StockKit, and the umbrella brand reads lowercase "merqo" (headings, aria labels, toasts, admin messages, Telegram replies, copyright). Identifiers, slugs, domains and env vars are unchanged.
 - Brand casing in living docs (README, AGENTS.md, DESIGN.md, docs/ and folder READMEs): kit names are PascalCase and the umbrella brand is lowercase "merqo" in prose; identifiers, slugs, domains and env vars are unchanged.
 - Repinned `@merqo/ui` to 0.70.0 (670fdb6), whose `kitDisplayName` helper PascalCases kit labels in the footer, kit metadata and Wordmark.
+- Repinned `@merqo/ui` to 0.73.2 (ab2e6b1). The shared Privacy Policy moves to version 2026-12-06 with a new "Order receipts by email" section and Resend as a sub-processor, so vendors re-accept privacy on their next sign-in.
 
 ## [0.24.0] - 2026-12-02
 
