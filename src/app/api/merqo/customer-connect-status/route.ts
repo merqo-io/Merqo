@@ -13,7 +13,7 @@ const bodySchema = z.object({
 
 /**
  * Read-only check of whether a customer has completed the Telegram connect
- * round for a `notify_ref`. A plain select, never the claim RPC: claiming
+ * round for a `notify_ref`. A read-only RPC, never the claim RPC: claiming
  * clears `pending_notify_ref`, which would break the later ready alert.
  * Only a boolean leaves this route, never chat ids or customer data.
  */
@@ -37,20 +37,17 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const supabase = await createServiceClient();
-  const { data, error } = await supabase
-    .from("customers")
-    .select("id")
-    .eq("vendor_id", parsed.data.vendor_id)
-    .eq("pending_notify_ref", parsed.data.notify_ref)
-    .not("telegram_chat_id", "is", null)
-    .limit(1);
+  const { data, error } = await supabase.rpc("customer_telegram_connected", {
+    p_vendor_id: parsed.data.vendor_id,
+    p_notify_ref: parsed.data.notify_ref,
+  });
   if (error) {
-    console.error("customer-connect-status: select failed", error.message);
+    console.error("customer-connect-status: rpc failed", error.message);
     return NextResponse.json(
       { error: "Could not check status" },
       { status: 500 },
     );
   }
 
-  return NextResponse.json({ connected: (data ?? []).length > 0 });
+  return NextResponse.json({ connected: data === true });
 }
