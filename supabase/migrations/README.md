@@ -198,3 +198,4 @@ lands.
 See the repo root [README.md](../../README.md) for the full repo layout.
 
 - `0052_plan_orders_interval_founder.sql`: adds `plan_orders.interval` (`month` or `year`, default `month`) and `plan_orders.founder` (default false), both set server-side, and widens the one-pending-order unique index to vendor, plan and interval. Apply after `0051`, before the matching merqo deploy: the code selects both columns.
+- `0053_customer_connect_status_rpc.sql`: adds `merqo.customer_telegram_connected(uuid, text)`, a read-only SECURITY DEFINER boolean (service_role only) that `customer-connect-status` calls, because `merqo.customers` has no table grants. Apply before deploying the matching route change; it never clears `pending_notify_ref`.
