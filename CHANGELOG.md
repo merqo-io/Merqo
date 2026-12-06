@@ -10,6 +10,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `notify-customer` accepts an optional `button: { text, url }` that is sent as a Telegram inline URL button, and a new read-only `POST /api/merqo/customer-connect-status` returns `{ connected }` for a vendor and `notify_ref` without consuming the ref.
 
+### Fixed
+
+- `customer-connect-status` now reads through a new `merqo.customer_telegram_connected` RPC (migration `0053`) instead of selecting from `merqo.customers`, which has no table grants and made the route always 500. Apply `0053` before deploying.
+
 ## [0.25.0] - 2026-12-06
 
 ### Fixed

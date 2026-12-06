@@ -8,14 +8,15 @@ A kit asks whether a customer has finished the Telegram connect round for a
 ## Contents
 
 - `route.ts` — `POST(request)`. Guarded by `guardBearerRoute`. Body (Zod):
-  `{ vendor_id: uuid, notify_ref }`; `400` on a bad body. Plain select on
-  `merqo.customers` for a row with that vendor and `pending_notify_ref` and a
+  `{ vendor_id: uuid, notify_ref }`; `400` on a bad body. Calls the
+  `merqo.customer_telegram_connected` RPC (migration `0053`; `customers` has
+  no table grants) for a row with that vendor and `pending_notify_ref` and a
   non-null `telegram_chat_id`. Returns `200 { connected: boolean }` and
   nothing else (no chat id, no customer data). It never calls
   `claim_customer_by_notify_ref`, so the ref survives for the later
   `notify-customer` alert. `500` on a database error.
-- `route.test.ts` — covers 401, bad body, connected true/false, the query
-  filters, that the claim RPC is never called, and the 500 path.
+- `route.test.ts` — covers 401, bad body, connected true/false, the RPC
+  arguments, that the claim RPC is never called, and the 500 path.
 
 ## Connectivity
 
