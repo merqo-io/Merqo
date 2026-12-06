@@ -45,7 +45,8 @@ throttle. `vendor-grants.ts` provides client-safe grant-state helpers.
 
 `customer-notify-auth.ts` verifies the shared bearer secret for inbound Telegram
 and legal endpoints. It authenticates a participating server, not an end user.
-`telegram.ts` generates link tokens and sends notifications best-effort (returning whether Telegram accepted the message) without
+`telegram.ts` generates link tokens and sends notifications best-effort (returning whether Telegram accepted the message; an optional third `button` argument attaches one inline
+URL button) without
 logging credentials. Customer consent and token consumption are database/RPC
 contracts; mocked network tests do not establish those database guarantees.
 
@@ -89,7 +90,7 @@ ateLimit, a Postgres fixed-window counter that fails open or closed per caller. 
 
 `rate-limit.ts` is a thin wrapper that feeds the shared `@merqo/ui/kit-api` limiter a Postgres-backed store: the fixed-window limiter (`rate_limit_hit`, migration `0041`). `clientIp` resolves the caller from `x-vercel-forwarded-for`, then `x-real-ip`, then the last non-empty `x-forwarded-for` hop (never the spoofable first), only a value that parses as an IP address (`net.isIP`) is accepted; anything else, or nothing, becomes `unknown` and shares one bucket at 10x the route's limit. `bearer-guard.ts` fronts the `/api/merqo` routes with a 300/min per-IP cap (`legal-status` is exempt) and logs rejected bearers without the secret. `telegram-limits.ts` holds Telegram's 4096-character message cap. Counter failures fail open.
 
-`kit-route-limits.ts` holds `KIT_ROUTE_MAX`, the length caps the kit bearer routes apply to free-form strings (`kit_slug` 64, `notify_ref` 128, `phone` 32, `doc_version` 64, `user_agent` 512), since the backing columns are unbounded text.
+`kit-route-limits.ts` holds `KIT_ROUTE_MAX`, the length caps the kit bearer routes apply to free-form strings (`kit_slug` 64, `notify_ref` 128, `phone` 32, `doc_version` 64, `user_agent` 512, `button.text` 40, `button.url` 2048), since the backing columns are unbounded text.
 
 `auth-error-copy.ts` holds `authErrorCopy(raw, fallback, code?, reasons?)`, a wrapper over the shared `authErrorMessage` that keeps neutral copy for duplicate signups, logs only a tag and error code for unmapped errors and returns the fallback. It also exports `mapAuthError(error, context, fallback)`, which the login and reset-password pages use: it applies the shared `authErrorMessage` with the neutral duplicate-signup copy and, for an unmapped error, logs only the tag and `error.code` and returns the fallback. It exports `NEUTRAL_EMAIL_EXISTS` and re-exports `weakPasswordMessage` and `errorReasons` from `@merqo/ui`. The password requirements tooltip text comes from `PasswordRequirementsHint` in `@merqo/ui`.
 `pricing/format.ts` maps the stored `qkit` tier to the label Pro; the stored value is unchanged, only its label. The dashboard kit card uses the shared `tierLabel` from `@merqo/ui`.

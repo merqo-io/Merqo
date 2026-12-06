@@ -13,12 +13,32 @@ export const revalidate = 0;
 // connect-token round ever happened for this event) are mutually
 // exclusive lookup modes: exactly one must be present, never both, never
 // neither.
+// Telegram only renders https URL buttons; http is allowed solely for
+// localhost so dev and tests can exercise the path.
+const buttonUrlSchema = z
+  .string()
+  .max(KIT_ROUTE_MAX.buttonUrl)
+  .refine((value) => {
+    if (!URL.canParse(value)) return false;
+    const url = new URL(value);
+    return (
+      url.protocol === "https:" ||
+      (url.protocol === "http:" && url.hostname === "localhost")
+    );
+  }, "button.url must be https");
+
 const bodySchema = z
   .object({
     vendor_id: z.uuid(),
     message: z.string().min(1).max(TELEGRAM_MESSAGE_MAX),
     notify_ref: z.string().min(1).max(KIT_ROUTE_MAX.notifyRef).optional(),
     phone: z.string().min(1).max(KIT_ROUTE_MAX.phone).optional(),
+    button: z
+      .object({
+        text: z.string().min(1).max(KIT_ROUTE_MAX.buttonText),
+        url: buttonUrlSchema,
+      })
+      .optional(),
   })
   .refine(
     (data) => (data.notify_ref !== undefined) !== (data.phone !== undefined),
@@ -50,7 +70,7 @@ export async function POST(request: Request): Promise<Response> {
       { status: 400 },
     );
   }
-  const { vendor_id, message, notify_ref, phone } = parsed.data;
+  const { vendor_id, message, notify_ref, phone, button } = parsed.data;
 
   const supabase = await createServiceClient();
 
@@ -92,6 +112,8 @@ export async function POST(request: Request): Promise<Response> {
     return NextResponse.json({ ok: true, sent: false, delivered: false });
   }
 
-  const delivered = await sendTelegramMessage(chatId, message);
+  const delivered = button
+    ? await sendTelegramMessage(chatId, message, button)
+    : await sendTelegramMessage(chatId, message);
   return NextResponse.json({ ok: true, sent: true, delivered });
 }

@@ -10,4 +10,6 @@ export const KIT_ROUTE_MAX = {
   phone: 32,
   docVersion: 64,
   userAgent: 512,
+  buttonText: 40,
+  buttonUrl: 2048,
 } as const;
