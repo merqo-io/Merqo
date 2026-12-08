@@ -49,6 +49,6 @@ Boundary suites cover admin pagination, team authentication, session/server clie
 
 The plan-action boundary suite no longer uses `starter` as an upgrade target, since that plan is retired.
 
-`kits.test.ts` asserts `PRICING_LINE` is the charging-date line.
+`kits.test.ts` asserts `PRICING_LINE` is the 30-day Pro trial line.
 
 `vendor.test.ts` expects kit tile names in display casing (for example QKit), while slugs stay lowercase.
