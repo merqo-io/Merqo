@@ -86,7 +86,7 @@ describe("WhichPlanPage", () => {
     getUser.mockResolvedValue({ data: { user: null } });
     const { container } = render(await WhichPlanPage());
     expect(
-      screen.getByRole("heading", { level: 2, name: PAID_TERMS_HEADING }),
+      screen.getByRole("heading", { level: 2, name: "Paid plan terms" }),
     ).toBeInTheDocument();
     for (const t of PAID_TERMS) {
       expect(screen.getByText(t)).toBeInTheDocument();

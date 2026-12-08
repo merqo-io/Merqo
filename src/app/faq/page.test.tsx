@@ -74,6 +74,9 @@ describe("FaqRoute", () => {
     expect(text).toContain("30-day Pro trial");
     expect(text).toContain("first 20 vendors");
     expect(text).toContain("recorded by hand");
+    expect(text).toContain("Is there a trial?");
+    expect(text).toContain("What is the founder offer?");
+    expect(text).toContain("Can I pause or miss a payment?");
     expect(text).toContain("7 days' grace after your billing date");
   });
 
