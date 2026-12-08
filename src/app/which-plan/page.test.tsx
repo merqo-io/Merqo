@@ -53,7 +53,9 @@ describe("WhichPlanPage", () => {
       screen.getByRole("heading", { level: 1, name: WHICH_PLAN_TITLE }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/^Charging starts 1 January 2027\./),
+      screen.getByText(
+        /^Try Pro free for 30 days, starting at your first order\./,
+      ),
     ).toBeInTheDocument();
     expect(PLAN_ROWS).toHaveLength(5);
     for (const row of PLAN_ROWS) {

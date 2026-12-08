@@ -63,11 +63,13 @@ describe("FaqRoute", () => {
     expect(FAQ_GROUPS.flatMap((g) => g.rows)).toHaveLength(14);
   });
 
-  it("states the charging date and approved amounts", async () => {
+  it("states the trial and approved amounts", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
     const { container } = render(await FaqRoute());
     const text = container.textContent ?? "";
-    expect(text).toContain("Charging starts 1 January 2027.");
+    expect(text).toContain(
+      "Try Pro free for 30 days, starting at your first order.",
+    );
     expect(text).not.toMatch(/Starter|CSV|free during the pilot/i);
     expect(text).toContain("30-day Pro trial");
     expect(text).toContain("first 20 vendors");

@@ -50,18 +50,18 @@ export const FAQ_GROUPS: FaqGroup[] = [
       },
       {
         q: "Which plan would suit me?",
-        a: "Charging starts 1 January 2027. Free stays free: the whole order flow, including order-ready alerts. Pro is S$19.90 a month or S$199 a year, and an Event Pass is S$14 flat per event for up to 3 consecutive days. The Which plan fits you page at /which-plan suggests a plan for each kind of vendor. Payment is in advance, by PayNow, recorded by hand. Nothing is charged before merqo is registered as a business.",
+        a: "Try Pro free for 30 days, starting at your first order. Free stays free: the whole order flow, including order-ready alerts. Pro is S$19.90 a month or S$199 a year, and an Event Pass is S$14 flat per event for up to 3 consecutive days. The Which plan fits you page at /which-plan suggests a plan for each kind of vendor. Payment is in advance, by PayNow, recorded by hand. Nothing is charged before merqo is registered as a business.",
       },
       {
-        q: "When charging starts, is there a trial?",
+        q: "Is there a trial?",
         a: "Yes. Each business gets one 30-day Pro trial. It starts at your first order, not from sign-up. We may refuse a trial if the same email, PayNow number or UEN has already had one.",
       },
       {
-        q: "When charging starts, what is the founder offer?",
-        a: "The first 20 vendors, or 60 days after charging opens, whichever comes first, get Pro at a founder price that is locked for life while they stay subscribed. The waitlist page shows how many spots are left.",
+        q: "What is the founder offer?",
+        a: "The first 20 vendors, for a limited time, get Pro at a founder price that is locked for life while they stay subscribed. The waitlist page shows how many spots are left.",
       },
       {
-        q: "When charging starts, can I pause or miss a payment?",
+        q: "Can I pause or miss a payment?",
         a: "You can pause for up to 3 months in any 12 months. Your data and your price are kept while paused. After a missed payment you get 7 days' grace after your billing date, then your account moves to Free. Your data is kept.",
       },
     ],

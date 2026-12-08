@@ -99,7 +99,7 @@ describe("WaitlistPage", () => {
     const block = screen
       .getByRole("heading", { name: "Founding merchant offer" })
       .closest("section")!;
-    expect(block).toHaveTextContent("Charging starts 1 January 2027.");
+    expect(block).toHaveTextContent("Try Pro free for 30 days.");
     expect(block).toHaveTextContent("first 20 founding merchants");
     expect(block).toHaveTextContent("locked for life");
     expect(block).toHaveTextContent("Nothing to pay today");

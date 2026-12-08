@@ -52,10 +52,9 @@ export default async function WaitlistPage({
             Founding merchant offer
           </h2>
           <p className="mt-2 text-sm">
-            Charging starts 1 January 2027. Free stays free. The first 20
-            founding merchants, or those who join within 60 days after charging
-            opens if that comes first, get Pro at a founder price that is locked
-            for life while they stay subscribed. Nothing to pay today.
+            Try Pro free for 30 days. Free stays free. The first 20 founding
+            merchants, for a limited time, get Pro at a founder price that is
+            locked for life while they stay subscribed. Nothing to pay today.
           </p>
           {spotsLeft !== null && (
             <p className="mt-2 text-sm font-medium">

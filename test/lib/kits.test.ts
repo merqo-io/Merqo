@@ -64,10 +64,8 @@ describe("kit family config", () => {
     ]);
   });
 
-  it("states one pricing line with the charging date", () => {
-    expect(PRICING_LINE).toBe(
-      "Charging starts 1 January 2027. Free stays free.",
-    );
+  it("states one pricing line with the trial", () => {
+    expect(PRICING_LINE).toBe("Try Pro free for 30 days. Free stays free.");
     for (const k of KITS) {
       expect(k.features.join(" ")).not.toMatch(/pro tier|S\$|\$\d/i);
     }
