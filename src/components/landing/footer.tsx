@@ -7,9 +7,16 @@ import { Wordmark } from "@/components/brand/wordmark";
  * wordmark and strings. merqo is the hub rather than a kit, so it overrides
  * the copyright line and the sign-in label, which otherwise read
  * "a Merqo kit" and "Vendor sign in". The signed-in dashboard and admin
- * shells leave the sign-in link off.
+ * shells leave the sign-in link off. Pages that render `BackToTop` pass
+ * `reserveBackToTop` so the fixed button never covers the footer links.
  */
-export function Footer({ showSignIn = true }: { showSignIn?: boolean }) {
+export function Footer({
+  showSignIn = true,
+  reserveBackToTop = false,
+}: {
+  showSignIn?: boolean;
+  reserveBackToTop?: boolean;
+}) {
   return (
     <SharedFooter
       kitName="merqo"
@@ -18,6 +25,7 @@ export function Footer({ showSignIn = true }: { showSignIn?: boolean }) {
       copyright="© 2026 merqo"
       signInLabel="Sign in →"
       showSignIn={showSignIn}
+      reserveBackToTop={reserveBackToTop}
       faqHref="/faq"
       wordmark={
         <Link
