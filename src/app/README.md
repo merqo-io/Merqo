@@ -72,3 +72,5 @@ Buttons, inputs, labels, selects, switches and tooltips used here, and cn, are i
 Money shows through `formatMoney` and relative times through `Timestamp`, both from `@merqo/ui`; there are no local copies of either.
 
 Badges anywhere under this tree come from `Badge` in `@merqo/ui/primitives` (variants `gold`, `soft-destructive`, `success`, `warning`); `--warning` lives in `globals.css`.
+
+`page.tsx` passes `reserveBackToTop` to `Footer` because it renders `BackToTop`; no other page or layout renders `BackToTop`, so none of them pass it (`@merqo/ui` 0.74.0 reserves the space only when asked).

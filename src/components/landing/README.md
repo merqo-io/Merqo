@@ -57,3 +57,5 @@ Kit status badges (`gold` for pilot completed, `muted` otherwise) use the shared
 `kit-switcher.tsx` announces the selected kit through the shared `LiveRegion`; `waitlist-form.tsx` uses `AsyncSubmitButton`. `kit-journey.tsx` keeps its local press-driven `useTapStack`, which the shared `useScrollPlay` does not cover.
 
 `kit-switcher.tsx`: the `LiveRegion` starts empty and announces the kit only after a selection; `waitlist-form.test.tsx` covers the "Joining…" pending label.
+
+`footer.tsx` forwards `reserveBackToTop` (default false) to the shared `Footer`, which since `@merqo/ui` 0.74.0 reserves bottom space for the fixed `BackToTop` button only when asked. Only the landing page, which renders `BackToTop`, passes it.
