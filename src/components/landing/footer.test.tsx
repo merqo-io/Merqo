@@ -50,4 +50,15 @@ describe("Footer", () => {
       "/about",
     );
   });
+
+  it("reserves BackToTop space only when asked", () => {
+    const { container, rerender } = render(<Footer />);
+    expect(container.querySelector("footer > div")?.className).not.toContain(
+      "pr-20",
+    );
+    rerender(<Footer reserveBackToTop />);
+    expect(container.querySelector("footer > div")?.className).toContain(
+      "pr-20",
+    );
+  });
 });

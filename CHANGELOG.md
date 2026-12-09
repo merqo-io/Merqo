@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Moved `@merqo/ui` to v0.74.0. The shared footer no longer reserves bottom space for `BackToTop` unless asked, so footers on pages without the button are shorter on phones. The landing page, which renders `BackToTop`, passes the new `reserveBackToTop` prop through the footer adapter.
+
 ### Added
 
 - `notify-customer` accepts an optional `button: { text, url }` that is sent as a Telegram inline URL button, and a new read-only `POST /api/merqo/customer-connect-status` returns `{ connected }` for a vendor and `notify_ref` without consuming the ref.
