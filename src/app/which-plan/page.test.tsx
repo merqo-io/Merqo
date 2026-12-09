@@ -53,7 +53,9 @@ describe("WhichPlanPage", () => {
       screen.getByRole("heading", { level: 1, name: WHICH_PLAN_TITLE }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/^Charging starts 1 January 2027\./),
+      screen.getByText(
+        /^Try Pro free for 30 days, starting at your first order\./,
+      ),
     ).toBeInTheDocument();
     expect(PLAN_ROWS).toHaveLength(5);
     for (const row of PLAN_ROWS) {
@@ -84,7 +86,7 @@ describe("WhichPlanPage", () => {
     getUser.mockResolvedValue({ data: { user: null } });
     const { container } = render(await WhichPlanPage());
     expect(
-      screen.getByRole("heading", { level: 2, name: PAID_TERMS_HEADING }),
+      screen.getByRole("heading", { level: 2, name: "Paid plan terms" }),
     ).toBeInTheDocument();
     for (const t of PAID_TERMS) {
       expect(screen.getByText(t)).toBeInTheDocument();

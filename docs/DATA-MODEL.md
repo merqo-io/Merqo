@@ -13,12 +13,11 @@ RLS default-deny; team-membership via `merqo.is_merqo_team()`. `products` +
 `vendor_links` are read/written via the **service-role client** (server-only) so
 the `metrics_secret` never reaches a browser.
 
-**2027 pricing (0050):** charging starts 2027-01-01. `plans` carries Free S$0,
+**2027 pricing (0050):** `plans` carries Free S$0,
 Pro (slug `qkit`) 1990 a month (annual is 10 x monthly, derived in code) and the
 flat Event Pass. `plans.founder_monthly_cents` (QKit only, 1490; annual 14900 via
 x10) is the Founders price; the offer is capped at 20 vendors and closes 60 days
-after `billing_config.billing_opens_at` (set it to 2027-01-01 on `/admin/billing`,
-close 2027-03-02). The Event Pass row is flat: `price_cents = 1400`,
+after `billing_config.billing_opens_at` (set on `/admin/billing`). The Event Pass row is flat: `price_cents = 1400`,
 `duration_days = 3`, enforced by `plans_event_pass_terms` (event_pass rows carry both, other kinds neither).
 `starter` is retired: its subscriptions, scheduled plans and orders moved to
 `qkit` (a duplicate active or pending row is cancelled instead), the plan row is

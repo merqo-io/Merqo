@@ -3,8 +3,8 @@
 ## Purpose
 
 The public `/which-plan` page: suggests a plan for each kind of vendor, reachable
-signed out. It states the approved prices and charging date
-(charging starts 1 January 2027). Kits are named in PascalCase (QKit, PrintKit,
+signed out. It states the approved prices and the 30-day
+free Pro trial. Kits are named in PascalCase (QKit, PrintKit,
 PayKit) and the brand in lowercase "merqo".
 
 ## Contents

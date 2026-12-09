@@ -21,7 +21,7 @@ export const KIT_STATUS_EXPLAINER: Record<KitStatus, string> = {
 };
 
 /** The only pricing statement on the hub's public pages. */
-export const PRICING_LINE = "Charging starts 1 January 2027. Free stays free.";
+export const PRICING_LINE = "Try Pro free for 30 days. Free stays free.";
 
 export type Kit = {
   slug: string;

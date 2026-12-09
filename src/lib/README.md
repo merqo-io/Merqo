@@ -103,6 +103,6 @@ kits.ts also exports KIT_AUTH_ORIGINS, the exact kit origins (from the NEXT_PUBL
 
 Plan kinds no longer include `starter` (retired in `0050`): `subscription-requests.ts`, `pricing/` and `entitlements/` accept only `free`, `kit`, `bundle` and `event_pass` plans.
 
-`kits.ts` `PRICING_LINE` is "Charging starts 1 January 2027. Free stays free."
+`kits.ts` `PRICING_LINE` is "Try Pro free for 30 days. Free stays free."
 
 `signup-enabled.ts` exports `signupEnabled()`, false only when `VERCEL_ENV=preview`; the login page uses it to hide sign-up where Supabase signups are off.
