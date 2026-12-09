@@ -24,4 +24,4 @@ The kit select includes PrintKit, since it is an early-access kit. The consent l
 
 The page title and intro are the shared `PageHeader`.
 
-The founding-offer paragraph states the 2027 charging date, that Free stays free and that nothing is due today.
+The founding-offer paragraph says to try Pro free for 30 days, that Free stays free, that the first 20 founders get a locked-for-life price for a limited time, and that nothing is due today.

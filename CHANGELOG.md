@@ -10,9 +10,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Moved `@merqo/ui` to v0.74.0. The shared footer no longer reserves bottom space for `BackToTop` unless asked, so footers on pages without the button are shorter on phones. The landing page, which renders `BackToTop`, passes the new `reserveBackToTop` prop through the footer adapter.
 
+## [0.26.0] - 2026-12-08
+
 ### Added
 
 - `notify-customer` accepts an optional `button: { text, url }` that is sent as a Telegram inline URL button, and a new read-only `POST /api/merqo/customer-connect-status` returns `{ connected }` for a vendor and `notify_ref` without consuming the ref.
+
+### Changed
+
+- Public copy (home pricing line, FAQ, waitlist, which-plan) no longer states a charging start date and now says "Try Pro free for 30 days"; the founder offer is described as "for a limited time".
 
 ### Fixed
 

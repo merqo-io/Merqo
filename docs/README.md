@@ -19,4 +19,4 @@ DEPLOY.md step 7 covers PrintKit: after migration `0042` adds its `push_only` ro
 
 Shared UI primitives (button, input, label, select, switch, tooltip, badge) and `cn` now come from `@merqo/ui/primitives`; Badge comes from there too, so no local primitive remains.
 
-`DATA-MODEL.md` describes the 2027 pricing migration (`0050`): Pro at S$19.90 with a founder price column, a flat S$14 Event Pass, and Starter retired; `0051` stores the Event Pass only as `price_cents` and `duration_days`; `0052` records each plan order's interval and founder flag.
+`DATA-MODEL.md` describes the 2027 pricing migration (`0050`): Pro at S$19.90 with a founder price column, a flat S$14 Event Pass, and Starter retired (it lists the pricing data only, with no charging start date); `0051` stores the Event Pass only as `price_cents` and `duration_days`; `0052` records each plan order's interval and founder flag.

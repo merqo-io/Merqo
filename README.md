@@ -7,7 +7,7 @@ House brand + operator console for a modular family of small-business tools
 (stamp-card loyalty), `paykit` (payments), `stockkit` (inventory), and `printkit` (order labels).
 `qkit` completed its pilot in Sep 2026; the other kits are deployed or in early access (see `src/lib/kits.ts`). Landing copy states that each kit runs on its own and does not promise a single account across kits.
 
-Current release: 0.25.0 (see `CHANGELOG.md`). It adds the team-only `/admin/print-jobs` page, a PrintKit activity card on the admin vendor page and PrintKit in `/admin/products` vendor health, a `delivered` flag on `notify-customer` responses, PascalCase kit names in user-facing copy, and a `@merqo/ui` repin to 0.73.2 (privacy policy 2026-12-06). Unreleased: repin to 0.74.0 (footer reserves `BackToTop` space only when asked).
+Current release: 0.26.0 (see `CHANGELOG.md`). Public pricing copy now offers a 30-day Pro trial instead of a charging date. Release 0.25.0 added the team-only `/admin/print-jobs` page, a PrintKit activity card on the admin vendor page and PrintKit in `/admin/products` vendor health, a `delivered` flag on `notify-customer` responses, PascalCase kit names in user-facing copy, and a `@merqo/ui` repin to 0.73.2 (privacy policy 2026-12-06). Unreleased: repin to 0.74.0 (footer reserves `BackToTop` space only when asked).
 
 This app is the public brand landing plus a role-gated operator console:
 
