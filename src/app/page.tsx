@@ -28,7 +28,7 @@ export default async function Home() {
         <Faq />
         <Closing authed={authed} />
       </main>
-      <Footer />
+      <Footer reserveBackToTop />
       <BackToTop />
       {/* Sticky mobile CTA — one persistent action on small screens. */}
       <div className="sticky bottom-0 z-40 border-t bg-background/90 p-3 backdrop-blur sm:hidden">
