@@ -54,9 +54,12 @@ PUBLIC by default, and some schemas (`public`) grant USAGE to PUBLIC, so a
 its owner's rights, whatever the role's grants or read-only mode. Revoking
 from `drift_reader` does not remove a PUBLIC grant. CI therefore lists every
 function the role can execute that is `SECURITY DEFINER` or returns rows or
-sets (outside Supabase-internal schemas) and fails when one appears that is
-not in `scripts/schema-drift-reader-functions-known.txt`. A new entry needs
-review: `revoke execute ... from public` on it, or accept it in that file.
+sets (outside Supabase-internal schemas) and fails if there is any; today the
+list is empty. A failure needs review: `revoke execute ... from public` on the
+function, or a deliberate exception in the workflow.
+Supabase's own `net` (pg_net) and `cron`/`extensions` relations are
+PUBLIC-selectable by platform design; CI prints them with whether the role can
+use their schema, and does not fail on them.
 `default_transaction_read_only` on the role is a default the role can
 override, so treat it as accident protection, not a barrier.
 

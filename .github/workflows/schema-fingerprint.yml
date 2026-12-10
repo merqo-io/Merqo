@@ -79,7 +79,7 @@ jobs:
           cmp expected-fingerprint.csv reader-fingerprint.csv
       # Read-only mode and missing grants do not stop a SECURITY DEFINER function
       # that PUBLIC may execute, so list every such function the role can call and
-      # fail on any not in the reviewed list (docs/SCHEMA-DRIFT.md).
+      # fail if there are any (docs/SCHEMA-DRIFT.md).
       - name: Prove drift_reader reads no rows
         run: |
           READER_URL="postgresql://drift_reader:ci-throwaway@127.0.0.1:54322/postgres"
@@ -97,15 +97,9 @@ jobs:
           psql_local "$READER_URL" -X -q -At -v ON_ERROR_STOP=1 -f /scripts/schema-drift-reader-check.sql             | sort > reader-functions.txt
           echo "Functions drift_reader can execute that could return rows:"
           cat reader-functions.txt
-          if [ -f scripts/schema-drift-reader-functions-known.txt ]; then
-            new=$(comm -13 <(sort scripts/schema-drift-reader-functions-known.txt) reader-functions.txt)
-            if [ -n "$new" ]; then
-              echo "::error::new row-capable function executable by drift_reader (review, then add to scripts/schema-drift-reader-functions-known.txt or revoke PUBLIC execute):"
-              echo "$new"
-              exit 1
-            fi
-          else
-            echo "::notice::no reviewed function list yet; not failing"
+          if [ -s reader-functions.txt ]; then
+            echo "::error::drift_reader can execute row-capable functions; revoke PUBLIC execute on them or review them (docs/SCHEMA-DRIFT.md)"
+            exit 1
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
