@@ -6,9 +6,38 @@ changed on one project only, an object that exists in no repo. It covers
 the `merqo`, `qkit`, `loopkit`, `paykit`, `stockkit` and `printkit`
 schemas, plus policies on `storage.objects`.
 
-Agents never connect to staging or production, so the database side is a
-manual owner step. Automating it needs a read-only database secret in CI,
-which is an open owner decision.
+Agents never connect to staging or production. The workflow does, through a
+read-only role (see "Hosted check"); the manual owner runbook below is the
+fallback.
+
+## Hosted check
+
+The `hosted` job of `schema fingerprint` runs on "Run workflow" and every
+Monday, never on pull requests. After the expected fingerprint is built it
+fingerprints staging and production as the `drift_reader` role, compares each
+with `drift-compare.mjs` and the known list, and ends red on drift. The `drift
+issue` job then opens (or comments on) one issue labelled `schema-drift` with
+each target's output (object names and hashes only) and the run URL. When every
+configured target is clean it closes that issue. A target whose secret is not
+set is skipped with a notice. A connection or query failure ends the run red
+without touching the issue. Actual CSVs are kept 7 days in the
+`hosted-fingerprint` artifact.
+
+One-time owner setup:
+
+1. In the SQL editor of **each** project, run `scripts/schema-drift-reader-role.sql`
+   (login role, read-only by default, 60s statement timeout, no data grants),
+   then `alter role drift_reader password '<long random value>';`.
+2. Add two repo secrets, each a Supabase **session pooler** URL, because
+   GitHub runners have no IPv6 and the direct host is IPv6-only:
+   `STAGING_DB_READONLY_URL` and `PROD_DB_READONLY_URL`, in the form
+   `postgresql://drift_reader.<project-ref>:<password>@<region>.pooler.supabase.com:5432/postgres`.
+3. Run the "schema fingerprint" workflow once.
+
+Run the workflow again after applying migrations by hand, so the issue
+reflects the new state. The `fingerprint` job proves on every change that
+`drift_reader` sees byte-identical output to `postgres`, and that the role SQL
+is idempotent.
 
 ## Pieces
 
@@ -36,9 +65,10 @@ which is an open owner decision.
   exits 1 on any of them, or 2 on bad usage or an unreadable fingerprint
   (such as duplicate names). `--known` takes a list of accepted drift, one
   `schema,kind,name` per line, where a trailing `*` matches a prefix.
+- `scripts/schema-drift-reader-role.sql`: creates the read-only `drift_reader` role.
 - `scripts/schema-drift-known.txt`: the accepted drift list.
 
-## Owner runbook
+## Owner runbook (manual fallback)
 
 1. GitHub, merqo repo, Actions, "schema fingerprint", Run workflow on
    `main`. When it finishes, download the `expected-fingerprint` artifact

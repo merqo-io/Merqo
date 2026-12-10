@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- The `schema fingerprint` workflow now fingerprints staging and production through a read-only `drift_reader` role, compares them with the expected fingerprint and the known list, fails on drift and keeps one `schema-drift` issue open or closed to match. It needs the owner setup in `docs/SCHEMA-DRIFT.md` (`scripts/schema-drift-reader-role.sql` plus two pooler-URL secrets).
+
 ### Changed
 
 - Moved `@merqo/ui` to v0.74.0. The shared footer no longer reserves bottom space for `BackToTop` unless asked, so footers on pages without the button are shorter on phones. The landing page, which renders `BackToTop`, passes the new `reserveBackToTop` prop through the footer adapter.
