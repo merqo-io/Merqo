@@ -105,7 +105,9 @@ jobs:
           STAGING_URL: ${{ secrets.STAGING_DB_READONLY_URL }}
           PROD_URL: ${{ secrets.PROD_DB_READONLY_URL }}
         run: |
-          status=none
+          configured=0
+          drift=0
+          failed=0
           for target in staging prod; do
             case "$target" in
               staging) url="$STAGING_URL"; secret=STAGING_DB_READONLY_URL ;;
@@ -115,12 +117,15 @@ jobs:
               echo "::notice::$secret is not set; skipping $target"
               continue
             fi
-            [ "$status" = none ] && status=clean
-            if ! docker run --rm -e DB_URL="$url" -v "$PWD/scripts:/scripts" postgres:17.6-alpine \
+            configured=1
+            # Passed to docker by name so the URL stays out of process args.
+            export DB_URL="$url"
+            if ! docker run --rm -e DB_URL -v "$PWD/scripts:/scripts" postgres:17.6-alpine \
               sh -c 'psql "$DB_URL" -X -q --csv -v ON_ERROR_STOP=1 -f /scripts/schema-fingerprint.sql' \
               > "$target-fingerprint.csv" 2>/dev/null; then
               echo "::error::could not fingerprint $target (connection or query failed)"
-              status=error
+              echo "$target could not be fingerprinted (connection or query failed)." > "drift-$target.txt"
+              failed=1
               continue
             fi
             code=0
@@ -128,13 +133,20 @@ jobs:
               --known scripts/schema-drift-known.txt > "drift-$target.txt" 2>&1 || code=$?
             cat "drift-$target.txt"
             if [ "$code" -eq 1 ]; then
-              [ "$status" = error ] || status=drift
+              drift=1
             elif [ "$code" -ne 0 ]; then
-              status=error
+              failed=1
             fi
           done
+          # Drift wins over errors so the report job still files it when the
+          # other target could not be reached.
+          if [ "$drift" -eq 1 ]; then status=drift
+          elif [ "$failed" -eq 1 ]; then status=error
+          elif [ "$configured" -eq 1 ]; then status=clean
+          else status=none
+          fi
           echo "status=$status" >> "$GITHUB_OUTPUT"
-          if [ "$status" = drift ] || [ "$status" = error ]; then exit 1; fi
+          if [ "$drift" -eq 1 ] || [ "$failed" -eq 1 ]; then exit 1; fi
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
