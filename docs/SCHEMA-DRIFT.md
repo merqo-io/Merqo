@@ -39,6 +39,27 @@ reflects the new state. The `fingerprint` job proves on every change that
 `drift_reader` sees byte-identical output to `postgres`, and that the role SQL
 is idempotent.
 
+## What drift_reader can and cannot see
+
+It sees schema definitions only: the fingerprint reads `pg_catalog` and
+`pg_policies`, which every role can read. It has no table access. The
+`fingerprint` job proves this on every change, as `drift_reader` on a local
+stack with all six kits' migrations: no table, view, materialized view or
+column grants SELECT, and a direct `select` from `merqo.products` is refused
+with permission denied.
+
+One caveat Postgres cannot fix per role. New functions are executable by
+PUBLIC by default, and some schemas (`public`) grant USAGE to PUBLIC, so a
+`SECURITY DEFINER` function there is callable by `drift_reader` and runs with
+its owner's rights, whatever the role's grants or read-only mode. Revoking
+from `drift_reader` does not remove a PUBLIC grant. CI therefore lists every
+function the role can execute that is `SECURITY DEFINER` or returns rows or
+sets (outside Supabase-internal schemas) and fails when one appears that is
+not in `scripts/schema-drift-reader-functions-known.txt`. A new entry needs
+review: `revoke execute ... from public` on it, or accept it in that file.
+`default_transaction_read_only` on the role is a default the role can
+override, so treat it as accident protection, not a barrier.
+
 ## Pieces
 
 - `scripts/schema-fingerprint.sql`: one row per object, `(schema, kind, name, md5)`.
@@ -66,6 +87,7 @@ is idempotent.
   (such as duplicate names). `--known` takes a list of accepted drift, one
   `schema,kind,name` per line, where a trailing `*` matches a prefix.
 - `scripts/schema-drift-reader-role.sql`: creates the read-only `drift_reader` role.
+- `scripts/schema-drift-reader-check.sql`: the CI assertions that the role reads no rows and lists the functions it can execute.
 - `scripts/schema-drift-known.txt`: the accepted drift list.
 
 ## Owner runbook (manual fallback)

@@ -41,7 +41,8 @@ superseded run, but push runs on `main`/`staging` never cancel.
   fingerprint SQL, loads all six repos' migrations into a fresh local Supabase
   stack in staging order and uploads `expected-fingerprint.csv` as an
   artifact for `docs/SCHEMA-DRIFT.md`, and proves the read-only `drift_reader`
-  role sees the same output as `postgres`. Outside PRs, its `hosted` job
+  role sees the same output as `postgres` and reads no table rows (it also lists
+  the row-capable functions PUBLIC lets it execute). Outside PRs, its `hosted` job
   fingerprints staging and production with the `STAGING_DB_READONLY_URL` and
   `PROD_DB_READONLY_URL` secrets (session pooler URLs; an unset one skips that
   target) and compares them with the known-drift list. Its `report` job, the

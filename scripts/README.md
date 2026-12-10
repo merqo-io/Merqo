@@ -28,6 +28,8 @@ Founder-run maintenance scripts, invoked manually.
 - `schema-drift-reader-role.sql` creates the read-only `drift_reader` login role
   the hosted drift job connects as. The owner runs it once per Supabase project
   and sets the password separately (`docs/SCHEMA-DRIFT.md`).
+- `schema-drift-reader-check.sql` is the CI check that `drift_reader` can read no
+  table or column and lists the row-capable functions it can execute.
 - `drift-compare.mjs <expected.csv> <actual.csv> [--known <file>]` lists
   objects missing, extra or changed between two fingerprints and exits 1 on
   any. It exits 2 on bad usage or an unreadable fingerprint, including
