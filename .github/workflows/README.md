@@ -40,7 +40,13 @@ superseded run, but push runs on `main`/`staging` never cancel.
 - `schema-fingerprint.yml`: on demand, weekly and on PRs that touch the
   fingerprint SQL, loads all six repos' migrations into a fresh local Supabase
   stack in staging order and uploads `expected-fingerprint.csv` as an
-  artifact for `docs/SCHEMA-DRIFT.md`. It never connects to a real project.
+  artifact for `docs/SCHEMA-DRIFT.md`, and proves the read-only `drift_reader`
+  role sees the same output as `postgres`. Outside PRs, its `hosted` job
+  fingerprints staging and production with the `STAGING_DB_READONLY_URL` and
+  `PROD_DB_READONLY_URL` secrets (session pooler URLs; an unset one skips that
+  target) and compares them with the known-drift list. Its `report` job, the
+  only one with `issues: write`, opens, updates or closes the `schema-drift`
+  issue. PRs never connect to a real project.
 - `staging-keepalive.yml`: twice a week and on demand, one curl read of
   `merqo.plans` on staging so the free Supabase project does not
   pause. Needs repo variable `STAGING_SUPABASE_URL` and secret
