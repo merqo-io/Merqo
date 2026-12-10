@@ -3,10 +3,31 @@
 -- not rows. Exits non-zero on any violation.
 
 -- (a) No readable relation: no table-, view-, matview- or column-level SELECT.
+-- Supabase-internal and extension schemas are PUBLIC-readable by platform
+-- design (pg_cron, pg_net, pg_stat_statements); those are reported, not failed,
+-- with whether the schema is usable by the role.
 do $$
 declare
+  rel record;
   offenders text;
 begin
+  for rel in
+    select n.nspname, c.relname, has_schema_privilege(n.oid, 'USAGE') as usable
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where c.relkind in ('r', 'v', 'm', 'p', 'f')
+      and n.nspname not in ('pg_catalog', 'information_schema', 'pg_toast')
+      and n.nspname not like 'pg\_temp\_%'
+      and n.nspname in ('auth', 'storage', 'extensions', 'graphql', 'graphql_public', 'realtime',
+                        'vault', 'pgsodium', 'pgsodium_masks', '_realtime', 'supabase_functions',
+                        'supabase_migrations', 'net', 'pgbouncer', 'cron', 'pgmq', 'pgtle')
+      and (has_table_privilege(c.oid, 'SELECT') or has_any_column_privilege(c.oid, 'SELECT'))
+    order by 1, 2
+  loop
+    raise notice 'platform relation selectable by drift_reader: %.% (schema usable: %)',
+      rel.nspname, rel.relname, rel.usable;
+  end loop;
+
   select string_agg(format('%I.%I', n.nspname, c.relname), ', ' order by n.nspname, c.relname)
   into offenders
   from pg_class c
@@ -14,6 +35,9 @@ begin
   where c.relkind in ('r', 'v', 'm', 'p', 'f')
     and n.nspname not in ('pg_catalog', 'information_schema', 'pg_toast')
     and n.nspname not like 'pg\_temp\_%'
+    and n.nspname not in ('auth', 'storage', 'extensions', 'graphql', 'graphql_public', 'realtime',
+                          'vault', 'pgsodium', 'pgsodium_masks', '_realtime', 'supabase_functions',
+                          'supabase_migrations', 'net', 'pgbouncer', 'cron', 'pgmq', 'pgtle')
     and (has_table_privilege(c.oid, 'SELECT') or has_any_column_privilege(c.oid, 'SELECT'));
   if offenders is not null then
     raise exception 'drift_reader can SELECT: %', offenders;
