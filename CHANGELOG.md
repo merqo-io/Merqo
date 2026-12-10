@@ -8,7 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- The `schema fingerprint` workflow now fingerprints staging and production through a read-only `drift_reader` role, compares them with the expected fingerprint and the known list, fails on drift and keeps one `schema-drift` issue open or closed to match. It needs the owner setup in `docs/SCHEMA-DRIFT.md` (`scripts/schema-drift-reader-role.sql` plus two pooler-URL secrets).
+- The `schema fingerprint` workflow now fingerprints staging and production through a read-only `drift_reader` role, compares them with the expected fingerprint and the known list, fails on drift and keeps one `schema-drift` issue open or closed to match. It needs the owner setup in `docs/SCHEMA-DRIFT.md` (`scripts/schema-drift-reader-role.sql` plus two pooler-URL secrets). CI proves `drift_reader` can read no table rows and lists the row-capable functions it can execute.
 
 ### Changed
 
