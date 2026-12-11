@@ -1,6 +1,7 @@
 "use server";
 import { createServerClient } from "@/lib/supabase/server";
 import { rateLimit } from "@/lib/rate-limit";
+import { notifyFounder, supportAlertText } from "@/lib/founder-alert";
 import {
   supportMessageSchema,
   type SupportMessageInput,
@@ -54,5 +55,6 @@ export async function submitSupportMessageAction(
     console.error("submitSupportMessageAction failed", error.message);
     return { success: false, error: "Could not send your message" };
   }
+  await notifyFounder(supportAlertText(parsed.data.category, parsed.data.body));
   return { success: true };
 }

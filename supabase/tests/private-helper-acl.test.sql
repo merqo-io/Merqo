@@ -23,8 +23,6 @@ create trigger sync_customer after insert on merqo.test_private_customer_source
 set local role anon;
 select throws_ok($$ select merqo.upsert_customer('00340000-0000-0000-0000-000000000001', '+6593400001', 'Poisoned') $$,
   '42501', null, 'anonymous customer mutation is denied before its body runs');
-select throws_ok($$ select merqo.notify_founder_telegram('unsolicited') $$,
-  '42501', null, 'anonymous founder notification is denied before Vault access');
 reset role;
 
 set local role authenticated;
@@ -33,8 +31,6 @@ select throws_ok($$ select merqo.upsert_customer('00340000-0000-0000-0000-000000
   '42501', null, 'authenticated vendor cannot mutate another vendor customer');
 select throws_ok($$ select merqo.upsert_customer('00340000-0000-0000-0000-000000000002', '+6593400002', 'Direct') $$,
   '42501', null, 'customer sync is unavailable even for the caller own vendor');
-select throws_ok($$ select merqo.notify_founder_telegram('unsolicited') $$,
-  '42501', null, 'authenticated founder notification is denied');
 select lives_ok($$ insert into merqo.test_private_customer_source values
   ('00340000-0000-0000-0000-000000000002', '+6593400002', 'Trusted trigger') $$,
   'owner trigger can synchronize a customer after execute revocation');
@@ -45,19 +41,11 @@ select results_eq($$ select name from merqo.customers where vendor_id = '0034000
 select is_empty($$ select 1 from merqo.customers where vendor_id = '00340000-0000-0000-0000-000000000001' $$,
   'denied cross-vendor calls left no customer rows');
 
-select ok(not has_function_privilege(role_name, signature, 'EXECUTE'), role_name || ' cannot execute ' || signature)
-from (values ('anon'), ('authenticated'), ('service_role')) roles(role_name)
-cross join (values
-  ('merqo.notify_founder_telegram(text)'),
-  ('merqo.trg_notify_founder_support()'),
-  ('merqo.trg_notify_founder_vendor_feedback()'),
-  ('merqo.trg_notify_founder_hub_feedback()')) functions(signature);
+select hasnt_function('merqo', 'notify_founder_telegram', 'founder pg_net helper is dropped');
 
 set local role service_role;
 select lives_ok($$ select merqo.upsert_customer('00340000-0000-0000-0000-000000000001', '+6593400001', 'Trusted backend') $$,
   'trusted service customer synchronization remains available');
-select throws_ok($$ select merqo.notify_founder_telegram('unsolicited') $$,
-  '42501', null, 'service cannot invoke the trigger-only notification helper');
 reset role;
 
 select * from finish();

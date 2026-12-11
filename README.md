@@ -164,6 +164,7 @@ src/app/profile/            — shared account page (signed-in gate only — rea
                                both the vendor dashboard and the admin console)
 src/app/login/              — email/password sign-in
 src/app/api/telegram/webhook/ — merqo's own Telegram bot's webhook (customer connect)
+src/lib/founder-alert.ts    — founder Telegram alerts for hub feedback and help requests (env MERQO_FOUNDER_TELEGRAM_CHAT_ID); 0054 dropped the old pg_net triggers
 src/app/api/plans/          — bearer-gated, uncached GET /api/plans plan catalog for kit plan pages
 src/app/api/merqo/          — bearer-secret endpoints QKit/LoopKit call INTO merqo
 src/proxy.ts                — Supabase session refresh + route guard (Next 16)

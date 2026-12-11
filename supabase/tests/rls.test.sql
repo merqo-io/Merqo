@@ -68,10 +68,8 @@ values ('00000000-0000-0000-0000-00000000000b', 'Vendor B Stall');
 insert into merqo.vendor_feedback (id, kit_slug, vendor_id, nps, message)
 values ('00000000-0000-0000-0000-000000100001', 'qkit-rlstest', '00000000-0000-0000-0000-00000000000b', 8, 'great kit');
 
--- support_messages/feedback (0007) and the vendor_feedback insert above each
--- fire a 0029 AFTER INSERT trigger calling merqo.notify_founder_telegram();
--- with no Vault secrets set in this test project, that function no-ops
--- rather than raising — these fixture inserts are themselves the proof.
+-- support_messages/feedback (0007) and the vendor_feedback insert above are
+-- plain inserts: the 0029 founder-alert triggers were dropped in 0054.
 insert into merqo.support_messages (id, user_id, category, body)
 values ('00000000-0000-0000-0000-000000110001', '00000000-0000-0000-0000-00000000000b', 'other', 'test help request');
 
@@ -670,16 +668,16 @@ select isnt_empty(
 reset role;
 
 -- ── Founder Telegram alert triggers (0029) ───────────────────────────────────
-select has_trigger('merqo', 'support_messages', 'support_messages_notify_founder',
-  'support_messages has its founder-alert trigger');
-select has_trigger('merqo', 'vendor_feedback', 'vendor_feedback_notify_founder',
-  'vendor_feedback has its founder-alert trigger');
-select has_trigger('merqo', 'feedback', 'feedback_notify_founder',
-  'feedback has its founder-alert trigger');
+select hasnt_trigger('merqo', 'support_messages', 'support_messages_notify_founder',
+  'support_messages has no pg_net founder-alert trigger');
+select hasnt_trigger('merqo', 'vendor_feedback', 'vendor_feedback_notify_founder',
+  'vendor_feedback has no pg_net founder-alert trigger');
+select hasnt_trigger('merqo', 'feedback', 'feedback_notify_founder',
+  'feedback has no pg_net founder-alert trigger');
 select lives_ok(
   $$ insert into merqo.support_messages (user_id, category, body)
      values ('00000000-0000-0000-0000-00000000000b', 'other', 'another test request') $$,
-  'inserting a support_messages row does not raise when Vault secrets are unset');
+  'inserting a support_messages row succeeds without any alert trigger');
 
 -- storage: vendor-avatars is public-read, so it must enforce its own size and
 -- MIME limits (migration 0030), or a signed-in JWT could upload an arbitrary

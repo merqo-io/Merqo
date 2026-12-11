@@ -1,6 +1,7 @@
 "use server";
 import { createServerClient } from "@/lib/supabase/server";
 import { rateLimit } from "@/lib/rate-limit";
+import { notifyFounder, hubFeedbackAlertText } from "@/lib/founder-alert";
 import {
   feedbackSchema,
   type FeedbackInput,
@@ -53,5 +54,8 @@ export async function submitFeedbackAction(
     console.error("submitFeedbackAction failed", error.message);
     return { success: false, error: "Could not send feedback" };
   }
+  await notifyFounder(
+    hubFeedbackAlertText(parsed.data.nps, parsed.data.message),
+  );
   return { success: true };
 }
