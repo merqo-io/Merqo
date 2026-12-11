@@ -57,7 +57,7 @@ pnpm format       # prettier --write
 - File layout: see `docs/FILE-LAYOUT.md` (app router, `src/lib/*`, components, migrations).
 - One shared Supabase project, schema per kit; merqo owns `merqo.*` (`merqo_team`, `products`, `vendor_links`, `vendor_sync_state`, Telegram identity/link tables). RLS default-deny; team membership via `merqo.is_merqo_team()`.
 - `products` + `vendor_links` are read/written via the **service-role client** (server-only) so `metrics_secret` never reaches a browser.
-- kit → merqo HTTP calls (customer/vendor Telegram connect) are gated by the bearer-secret guard `customerNotifySecretOk` (`MERQO_CUSTOMER_SECRET`); every other cross-kit call flows merqo → kit.
+- kit → merqo HTTP calls (customer/vendor Telegram connect) are gated by the bearer-secret guard `customerNotifySecretOk` (`MERQO_CUSTOMER_SECRET`); every other cross-kit call flows merqo → kit. Kits also call `/api/merqo/notify-founder` (same `customerNotifySecretOk` bearer guard) after their `submit_support_message` / `submit_vendor_feedback` RPC succeeds, so the founder's Telegram alert (always sent to `MERQO_FOUNDER_TELEGRAM_CHAT_ID`) survives the removal of the pg_net triggers.
 - Full schema, RPCs, Telegram phases and specs: `docs/DATA-MODEL.md`.
 
 ## Rules (always)

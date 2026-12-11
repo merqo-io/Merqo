@@ -9,9 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - The `schema fingerprint` workflow now fingerprints staging and production through a read-only `drift_reader` role, compares them with the expected fingerprint and the known list, fails on drift and keeps one `schema-drift` issue open or closed to match. It needs the owner setup in `docs/SCHEMA-DRIFT.md` (`scripts/schema-drift-reader-role.sql` plus two pooler-URL secrets). CI proves `drift_reader` can read no table rows and lists the row-capable functions it can execute. It also fails while `drift_reader` can read the pg_net queue and response tables (the founder Telegram bot token is in queued request URLs), unless the repository variable `DRIFT_ACCEPT_PG_NET_READ` is `1`.
+- `POST /api/merqo/notify-founder`: a bearer-secret endpoint kits call after a successful `submit_support_message` or `submit_vendor_feedback` RPC, so kit help requests and feedback still reach the founder's Telegram now that the pg_net triggers are dropped. It inserts nothing and always sends to `MERQO_FOUNDER_TELEGRAM_CHAT_ID`.
 
 ### Changed
 
+- Founder Telegram alerts for hub feedback and help requests are now sent by the server action after the insert, using `MERQO_FOUNDER_TELEGRAM_CHAT_ID`. Migration `0054` drops the `pg_net` triggers, so the bot token no longer passes through `pg_net`'s publicly readable queue. Rotate the bot token and set the new env var (see `docs/DEPLOY.md`). Alerts for submissions made through a kit's own `submit_support_message` or `submit_vendor_feedback` RPC call are no longer sent.
 - Moved `@merqo/ui` to v0.74.0. The shared footer no longer reserves bottom space for `BackToTop` unless asked, so footers on pages without the button are shorter on phones. The landing page, which renders `BackToTop`, passes the new `reserveBackToTop` prop through the footer adapter.
 - Moved `@merqo/ui` to v0.74.1. `DialogContent` and `AlertDialogContent` now default to a `minmax(0,1fr)` grid column, so a wide child can no longer widen a dialog. No API changes.
 

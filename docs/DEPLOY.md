@@ -153,44 +153,30 @@ commit) and apply the migration to production. The flow for every kit is in
      available in this repo's tooling.
   6. Day-2 operations (health check, token rotation, bot ownership) are in
      [TELEGRAM.md](TELEGRAM.md).
-- **Founder Telegram alerts (migration `0029`) — real manual setup, not
-  automated by this repo:**
-  1. Apply `supabase/migrations/0029_founder_telegram_alerts.sql`
-     (`pnpm dlx supabase db push`) — enables `pg_net` + `supabase_vault`
-     and adds the three AFTER INSERT triggers. Safe to deploy before the
-     Vault secrets below are set: `merqo.notify_founder_telegram()` reads
-     `vault.decrypted_secrets` and simply no-ops if either row is missing.
-  2. **Message merqo's own bot first, from your own Telegram account:**
+- **Founder Telegram alerts (app-side) — real manual setup, not automated
+  by this repo:** the server actions behind the Get-help and Feedback sheets
+  send the alert through merqo's own bot after the row is stored. Migration
+  `0054` removes the old `pg_net` triggers from `0029`, so no secret passes
+  through `pg_net`'s publicly readable request queue.
+  1. **Message merqo's own bot first, from your own Telegram account:**
      open `https://t.me/<TELEGRAM_BOT_USERNAME>` and send `/start` (or any
-     message). This step is not optional — Telegram's Bot API refuses to
-     deliver a message to any chat id the bot has never been messaged by
-     (`Forbidden: bot can't initiate conversation with a user`), and
-     `merqo.notify_founder_telegram()` has no way to surface that failure
-     back to you. Getting a chat id from a different bot (the next step)
-     does not satisfy this — it has to be _this_ bot, messaged by you.
-  3. Get your own numeric Telegram chat id — message
-     [@userinfobot](https://t.me/userinfobot) (a separate, unrelated bot;
-     this step is just how you look up the number, it doesn't connect
-     anything) — then, in the Supabase SQL editor, store it plus the
-     **same** bot token already set as merqo's `TELEGRAM_BOT_TOKEN` Vercel
-     env var (reuse the existing bot from the Customer Telegram connect
-     section above — no new bot registration needed):
-     ```sql
-     select vault.create_secret('<TELEGRAM_BOT_TOKEN value>', 'telegram_bot_token');
-     select vault.create_secret('<your numeric chat id>', 'merqo_founder_telegram_chat_id');
-     ```
-     No app-side env var or Vercel deploy is needed for this feature — the
-     trigger runs entirely inside Postgres via `pg_net`.
-  4. Verify by submitting a Feedback or Get-help sheet. A direct helper test is available only to the database owner in the SQL editor after migration `0034`; service and public RPC callers cannot invoke it:
-     ```sql
-     select merqo.notify_founder_telegram('test alert');
-     ```
-     A missing Telegram message despite completing step 2 means the
-     secret names/values in step 3 don't match — `pg_net` requests can be
-     inspected in `net._http_response` for the actual HTTP status
-     (`403`/`Forbidden` specifically means step 2 wasn't actually done).
-  5. Rotate either value later with
-     `select vault.update_secret(id, '<new value>')` (find `id` via
-     `select id, name from vault.secrets where name = '...'`) — never by
-     re-running `create_secret` with the same name, which errors on the
-     unique name constraint.
+     message). Telegram's Bot API refuses to deliver to a chat id the bot has
+     never been messaged by (`Forbidden: bot can't initiate conversation with
+a user`).
+  2. Get your own numeric Telegram chat id — message
+     [@userinfobot](https://t.me/userinfobot) — and set it as the
+     `MERQO_FOUNDER_TELEGRAM_CHAT_ID` Vercel env var (server-only, never
+     `NEXT_PUBLIC_`). Unset or non-numeric means alerts are skipped; the
+     submission itself still succeeds.
+  3. Rotate the bot token (the old one was readable through `pg_net` while
+     requests were queued): @BotFather, `/revoke`, then put the new value in
+     `TELEGRAM_BOT_TOKEN` in Vercel and re-run `setWebhook` (the webhook
+     secret is unchanged).
+  4. After `0054` is applied and the new token is live, delete the Vault
+     secrets in the Supabase SQL editor. Nothing else in this repo reads
+     them: `select vault.delete_secret(id) from vault.secrets where name in
+('telegram_bot_token', 'merqo_founder_telegram_chat_id');`
+  5. Verify by submitting a Feedback or Get-help sheet.
+  6. Submissions that arrive through a kit's own call to the
+     `submit_support_message` / `submit_vendor_feedback` RPCs no longer
+     alert, because only merqo's own server actions send them.

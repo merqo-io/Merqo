@@ -2,11 +2,11 @@
 
 Run the rollback-only pgTAP suites with `supabase test db` against local Supabase. They check database authorization and integrity, which mocked application tests cannot establish. CI's database job applies migrations before running them.
 
-- `rls.test.sql`: table RLS, vendor/team isolation, restricted grants, uniqueness, Telegram consent RPCs, founder triggers, and avatar bucket limits.
+- `rls.test.sql`: table RLS, vendor/team isolation, restricted grants, uniqueness, Telegram consent RPCs, absence of the dropped founder triggers (`0054`), and avatar bucket limits.
 - `metric-emitter.test.sql`: service-only metric emission and trusted trigger access.
 - `vendor-profile-partial-updates.test.sql`: owner-scoped atomic partial profile writes.
 - `vendor-profile-reader-permissions.test.sql`: owner/service profile creation and permitted existing reads.
-- `private-helper-acl.test.sql`: private customer synchronization, owner-trigger continuity, and founder helper denial.
+- `private-helper-acl.test.sql`: private customer synchronization, owner-trigger continuity, and the dropped founder helper.
 - `pricing-catalog.test.sql`: the plan catalog as of `0051` (prices, kit lists, off-sale plans, flat Event Pass `price_cents`, founder price, no starter), plan and subscription CHECKs, the 20-founder cap and the founder floor (a founder needs a `qkit` or `all_access` plan), one active subscription per vendor and plan, and RLS/grants on plans, subscriptions and billing credits.
 - `trials.test.sql`: `0046` idempotent start, blocked on email and PayNow/UEN match, UEN re-check, admin override with a required reason, expiry falling back to no entitlement, the sweep candidates and limit, and RLS/execute grants.
 - `revenue-ledger.test.sql`: `0048` null cap and window by default, amount and method checks, the total and recent-payments functions, vendor erasure keeping payments, and team-only RLS and execute grants.

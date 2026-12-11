@@ -28,6 +28,9 @@ QKit/LoopKit), for the legal-acceptance gate rather than Telegram.
 - `notify-vendor/` — fires a Telegram notification for a vendor who's
   already connected, once the underlying event happens; see its own
   README.
+- `notify-founder/` — sends the founder a Telegram alert for a help
+  request or feedback a kit has already stored through its RPC; see its
+  own README.
 - `legal-accept/` — records a vendor's legal-acceptance in
   `merqo.legal_acceptances`, called by each kit's own accept flow; see
   its own README.
@@ -48,6 +51,7 @@ resolved by `../telegram/webhook/route.ts`'s `/start` handler.
 `notify-customer` reads `merqo.customers` (via the
 `claim_customer_by_notify_ref`/`find_customer_telegram_by_phone` RPCs);
 `notify-vendor` reads `merqo.vendor_telegram` directly. Both notify routes
+(and `notify-founder`, which sends to the env founder chat and reads no table)
 call `@/lib/telegram`'s `sendTelegramMessage`.
 
 ## Parent

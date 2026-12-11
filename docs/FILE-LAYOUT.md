@@ -17,7 +17,7 @@ src/app/api/telegram/webhook/ — merqo's own Telegram bot's webhook (customer +
                                branches on telegram_link_tokens.kind)
 src/app/api/merqo/          — bearer-secret endpoints QKit/LoopKit call INTO merqo
                                (customer-connect-token, notify-customer, vendor-connect-token,
-                               notify-vendor)
+                               notify-vendor, notify-founder)
 src/proxy.ts                — Supabase session refresh + route guard (Next 16)
 src/components/landing/      — landing sections (nav, hero, kit-journey, …)
 src/components/dashboard/    — dashboard widgets (stat cards, kit discovery/preview cards)
