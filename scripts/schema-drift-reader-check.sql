@@ -2,12 +2,21 @@
 -- (the schema-fingerprint workflow). Proves the role sees schema definitions,
 -- not rows. Exits non-zero on any violation.
 
+-- Owner decision on the pg_net tables (docs/SCHEMA-DRIFT.md): the workflow
+-- passes -v accept_pg_net_read=1 only when the owner has accepted that
+-- PUBLIC can read them. Unset or anything else means not accepted.
+\if :{?accept_pg_net_read}
+\else
+\set accept_pg_net_read 0
+\endif
+select set_config('drift.accept_pg_net_read', :'accept_pg_net_read', false) \g /dev/null
+
 -- (a) No readable relation: no table-, view-, matview- or column-level SELECT.
 -- pg_cron and pg_stat_statements relations are PUBLIC-readable by platform
 -- design; those are reported, not failed, with whether the schema is usable by
--- the role. pg_net (schema net) is not excluded: its queue and response tables
--- hold the founder Telegram bot token and alert text, so migration 0054 revokes
--- PUBLIC access and this check fails if the role can read them or use the schema.
+-- the role. pg_net's queue and response tables are reported too but FAIL unless
+-- the owner accepted the risk: the queue holds the founder Telegram bot token
+-- (in the request URL) and the response table holds the alert text.
 do $$
 declare
   rel record;
@@ -22,7 +31,7 @@ begin
       and n.nspname not like 'pg\_temp\_%'
       and n.nspname in ('auth', 'storage', 'extensions', 'graphql', 'graphql_public', 'realtime',
                         'vault', 'pgsodium', 'pgsodium_masks', '_realtime', 'supabase_functions',
-                        'supabase_migrations', 'pgbouncer', 'cron', 'pgmq', 'pgtle')
+                        'supabase_migrations', 'net', 'pgbouncer', 'cron', 'pgmq', 'pgtle')
       and (has_table_privilege(c.oid, 'SELECT') or has_any_column_privilege(c.oid, 'SELECT'))
     order by 1, 2
   loop
@@ -40,11 +49,13 @@ begin
     and n.nspname not in ('auth', 'storage', 'extensions', 'graphql', 'graphql_public', 'realtime',
                           'vault', 'pgsodium', 'pgsodium_masks', '_realtime', 'supabase_functions',
                           'supabase_migrations', 'pgbouncer', 'cron', 'pgmq', 'pgtle')
+    and not (n.nspname = 'net' and current_setting('drift.accept_pg_net_read', true) = '1')
     and (has_table_privilege(c.oid, 'SELECT') or has_any_column_privilege(c.oid, 'SELECT'));
   if offenders is not null then
     raise exception 'drift_reader can SELECT: %', offenders;
   end if;
-  if has_schema_privilege('net', 'USAGE') then
+  if has_schema_privilege('net', 'USAGE')
+     and current_setting('drift.accept_pg_net_read', true) is distinct from '1' then
     raise exception 'drift_reader has USAGE on schema net (pg_net)';
   end if;
 end

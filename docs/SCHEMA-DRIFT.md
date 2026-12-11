@@ -60,11 +60,15 @@ function, or a deliberate exception in the workflow.
 Supabase's own `cron`/`extensions` relations are PUBLIC-selectable by
 platform design; CI prints them with whether the role can use their schema, and
 does not fail on them. The pg_net tables (`net.http_request_queue`,
-`net._http_response`) are not in that list: they hold the founder Telegram bot
-token (in the request URL) and alert text, so migration `0054` revokes PUBLIC,
-`anon` and `authenticated` access to them and PUBLIC USAGE on schema `net`, and
-CI fails if `drift_reader` can read them or use the schema. The fingerprint
-covers only the six kit schemas, so this change does not alter it.
+`net._http_response`) are different: `0029` puts the founder Telegram bot token
+in the request URL, so the queue exposes the token and the response table
+exposes alert text. They are PUBLIC-selectable and owned by a Supabase role
+that `postgres` cannot revoke from (a migration revoke is a no-op), so CI
+fails on them unless the owner accepts the risk by setting the repository
+variable `DRIFT_ACCEPT_PG_NET_READ` to `1`. Accepting leaves the token readable
+by any role that can connect; the alternative is to stop putting the token in a
+`pg_net` URL (for example send the alert from the app) or to rotate the token
+on a schedule.
 `default_transaction_read_only` on the role is a default the role can
 override, so treat it as accident protection, not a barrier.
 

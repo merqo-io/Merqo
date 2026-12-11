@@ -8,7 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- The `schema fingerprint` workflow now fingerprints staging and production through a read-only `drift_reader` role, compares them with the expected fingerprint and the known list, fails on drift and keeps one `schema-drift` issue open or closed to match. It needs the owner setup in `docs/SCHEMA-DRIFT.md` (`scripts/schema-drift-reader-role.sql` plus two pooler-URL secrets). CI proves `drift_reader` can read no table rows and lists the row-capable functions it can execute. Migration `0054` revokes PUBLIC read access to the pg_net queue and response tables (the founder Telegram bot token sits in queued request URLs) and PUBLIC USAGE on schema `net`; the reader check now fails if `drift_reader` can read them.
+- The `schema fingerprint` workflow now fingerprints staging and production through a read-only `drift_reader` role, compares them with the expected fingerprint and the known list, fails on drift and keeps one `schema-drift` issue open or closed to match. It needs the owner setup in `docs/SCHEMA-DRIFT.md` (`scripts/schema-drift-reader-role.sql` plus two pooler-URL secrets). CI proves `drift_reader` can read no table rows and lists the row-capable functions it can execute. It also fails while `drift_reader` can read the pg_net queue and response tables (the founder Telegram bot token is in queued request URLs), unless the repository variable `DRIFT_ACCEPT_PG_NET_READ` is `1`.
 
 ### Changed
 

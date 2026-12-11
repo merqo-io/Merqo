@@ -87,7 +87,7 @@ jobs:
             docker run --rm --network host -v "$PWD/scripts:/scripts" postgres:17.6-alpine               psql "$@"
           }
           # Fails on any table, view, matview or column the role can SELECT.
-          psql_local "$READER_URL" -X -q -v ON_ERROR_STOP=1 -f /scripts/schema-drift-reader-check.sql             -o /dev/null
+          psql_local "$READER_URL" -X -q -v ON_ERROR_STOP=1 -v accept_pg_net_read="$ACCEPT_PG_NET_READ" -f /scripts/schema-drift-reader-check.sql             -o /dev/null
           if out=$(psql_local "$READER_URL" -X -q -c 'select 1 from merqo.products limit 1' 2>&1); then
             echo "::error::drift_reader read merqo.products"
             exit 1
