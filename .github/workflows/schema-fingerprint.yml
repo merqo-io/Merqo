@@ -28,6 +28,8 @@ jobs:
     timeout-minutes: 10
     env:
       DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      # Unset resolves to empty, which the check treats as not accepted.
+      ACCEPT_PG_NET_READ: ${{ vars.DRIFT_ACCEPT_PG_NET_READ }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - name: Check out the kit repos
