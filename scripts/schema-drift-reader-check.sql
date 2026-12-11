@@ -3,9 +3,11 @@
 -- not rows. Exits non-zero on any violation.
 
 -- (a) No readable relation: no table-, view-, matview- or column-level SELECT.
--- Supabase-internal and extension schemas are PUBLIC-readable by platform
--- design (pg_cron, pg_net, pg_stat_statements); those are reported, not failed,
--- with whether the schema is usable by the role.
+-- pg_cron and pg_stat_statements relations are PUBLIC-readable by platform
+-- design; those are reported, not failed, with whether the schema is usable by
+-- the role. pg_net (schema net) is not excluded: its queue and response tables
+-- hold the founder Telegram bot token and alert text, so migration 0054 revokes
+-- PUBLIC access and this check fails if the role can read them or use the schema.
 do $$
 declare
   rel record;
@@ -20,7 +22,7 @@ begin
       and n.nspname not like 'pg\_temp\_%'
       and n.nspname in ('auth', 'storage', 'extensions', 'graphql', 'graphql_public', 'realtime',
                         'vault', 'pgsodium', 'pgsodium_masks', '_realtime', 'supabase_functions',
-                        'supabase_migrations', 'net', 'pgbouncer', 'cron', 'pgmq', 'pgtle')
+                        'supabase_migrations', 'pgbouncer', 'cron', 'pgmq', 'pgtle')
       and (has_table_privilege(c.oid, 'SELECT') or has_any_column_privilege(c.oid, 'SELECT'))
     order by 1, 2
   loop
@@ -37,10 +39,13 @@ begin
     and n.nspname not like 'pg\_temp\_%'
     and n.nspname not in ('auth', 'storage', 'extensions', 'graphql', 'graphql_public', 'realtime',
                           'vault', 'pgsodium', 'pgsodium_masks', '_realtime', 'supabase_functions',
-                          'supabase_migrations', 'net', 'pgbouncer', 'cron', 'pgmq', 'pgtle')
+                          'supabase_migrations', 'pgbouncer', 'cron', 'pgmq', 'pgtle')
     and (has_table_privilege(c.oid, 'SELECT') or has_any_column_privilege(c.oid, 'SELECT'));
   if offenders is not null then
     raise exception 'drift_reader can SELECT: %', offenders;
+  end if;
+  if has_schema_privilege('net', 'USAGE') then
+    raise exception 'drift_reader has USAGE on schema net (pg_net)';
   end if;
 end
 $$;

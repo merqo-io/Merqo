@@ -57,9 +57,14 @@ function the role can execute that is `SECURITY DEFINER` or returns rows or
 sets (outside Supabase-internal schemas) and fails if there is any; today the
 list is empty. A failure needs review: `revoke execute ... from public` on the
 function, or a deliberate exception in the workflow.
-Supabase's own `net` (pg_net) and `cron`/`extensions` relations are
-PUBLIC-selectable by platform design; CI prints them with whether the role can
-use their schema, and does not fail on them.
+Supabase's own `cron`/`extensions` relations are PUBLIC-selectable by
+platform design; CI prints them with whether the role can use their schema, and
+does not fail on them. The pg_net tables (`net.http_request_queue`,
+`net._http_response`) are not in that list: they hold the founder Telegram bot
+token (in the request URL) and alert text, so migration `0054` revokes PUBLIC,
+`anon` and `authenticated` access to them and PUBLIC USAGE on schema `net`, and
+CI fails if `drift_reader` can read them or use the schema. The fingerprint
+covers only the six kit schemas, so this change does not alter it.
 `default_transaction_read_only` on the role is a default the role can
 override, so treat it as accident protection, not a barrier.
 
