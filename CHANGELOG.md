@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Founder Telegram alerts for hub feedback and help requests are now sent by the server action after the insert, using `MERQO_FOUNDER_TELEGRAM_CHAT_ID`. Migration `0054` drops the `pg_net` triggers, so the bot token no longer passes through `pg_net`'s publicly readable queue. Rotate the bot token and set the new env var (see `docs/DEPLOY.md`). Alerts for submissions made through a kit's own `submit_support_message` or `submit_vendor_feedback` RPC call are no longer sent.
 - Moved `@merqo/ui` to v0.74.0. The shared footer no longer reserves bottom space for `BackToTop` unless asked, so footers on pages without the button are shorter on phones. The landing page, which renders `BackToTop`, passes the new `reserveBackToTop` prop through the footer adapter.
 - Moved `@merqo/ui` to v0.74.1. `DialogContent` and `AlertDialogContent` now default to a `minmax(0,1fr)` grid column, so a wide child can no longer widen a dialog. No API changes.
 

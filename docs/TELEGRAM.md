@@ -10,16 +10,15 @@ and Founder Telegram alerts). This file covers running the bot after that.
 
 ## Where the bot's values live
 
-| Value                   | Where                                                      | Used by                           |
-| ----------------------- | ---------------------------------------------------------- | --------------------------------- |
-| Bot token               | Vercel `TELEGRAM_BOT_TOKEN` (merqo, Production only)       | app: replies, customer updates    |
-| Bot token (second copy) | Supabase Vault `telegram_bot_token`                        | `merqo.notify_founder_telegram()` |
-| Bot username            | Vercel `TELEGRAM_BOT_USERNAME` (merqo, Production only)    | connect QR deep links             |
-| Webhook secret          | Vercel `TELEGRAM_WEBHOOK_SECRET` and the `setWebhook` call | `/api/telegram/webhook`           |
-| Founder chat id         | Supabase Vault `merqo_founder_telegram_chat_id`            | founder alerts                    |
+| Value           | Where                                                      | Used by                        |
+| --------------- | ---------------------------------------------------------- | ------------------------------ |
+| Bot token       | Vercel `TELEGRAM_BOT_TOKEN` (merqo, Production only)       | app: replies, customer updates |
+| Bot username    | Vercel `TELEGRAM_BOT_USERNAME` (merqo, Production only)    | connect QR deep links          |
+| Webhook secret  | Vercel `TELEGRAM_WEBHOOK_SECRET` and the `setWebhook` call | `/api/telegram/webhook`        |
+| Founder chat id | Vercel `MERQO_FOUNDER_TELEGRAM_CHAT_ID`                    | founder alerts (app server)    |
 
-The token is stored twice. Any change to it must update **both** copies, or one
-of the two features goes quiet with no error shown.
+The token lives only in Vercel. Rotating it needs a new `TELEGRAM_BOT_TOKEN` and
+a `setWebhook` re-run.
 
 Keep every value in your password manager. Never paste the token into a repo,
 an issue, a chat or a screenshot.

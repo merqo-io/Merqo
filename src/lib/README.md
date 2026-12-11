@@ -45,6 +45,7 @@ throttle. `vendor-grants.ts` provides client-safe grant-state helpers.
 
 `customer-notify-auth.ts` verifies the shared bearer secret for inbound Telegram
 and legal endpoints. It authenticates a participating server, not an end user.
+`founder-alert.ts` sends best-effort founder alerts for new feedback and help requests to `MERQO_FOUNDER_TELEGRAM_CHAT_ID` through `telegram.ts`; it never throws.
 `telegram.ts` generates link tokens and sends notifications best-effort (returning whether Telegram accepted the message; an optional third `button` argument attaches one inline
 URL button) without
 logging credentials. Customer consent and token consumption are database/RPC
