@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `POST /api/merqo/notify-founder`: a bearer-secret endpoint kits call after a successful `submit_support_message` or `submit_vendor_feedback` RPC, so kit help requests and feedback still reach the founder's Telegram now that the pg_net triggers are dropped. It inserts nothing and always sends to `MERQO_FOUNDER_TELEGRAM_CHAT_ID`.
+
 ### Changed
 
 - Founder Telegram alerts for hub feedback and help requests are now sent by the server action after the insert, using `MERQO_FOUNDER_TELEGRAM_CHAT_ID`. Migration `0054` drops the `pg_net` triggers, so the bot token no longer passes through `pg_net`'s publicly readable queue. Rotate the bot token and set the new env var (see `docs/DEPLOY.md`). Alerts for submissions made through a kit's own `submit_support_message` or `submit_vendor_feedback` RPC call are no longer sent.

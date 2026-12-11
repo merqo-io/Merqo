@@ -7,6 +7,7 @@ vi.mock("@/lib/telegram", () => ({
 
 import {
   hubFeedbackAlertText,
+  vendorFeedbackAlertText,
   notifyFounder,
   supportAlertText,
 } from "./founder-alert";
@@ -48,6 +49,12 @@ describe("alert text", () => {
   it("matches the retired trigger wording", () => {
     expect(supportAlertText("bug", "x")).toBe(
       'New help request (merqo), category "bug":\nx',
+    );
+    expect(supportAlertText("bug", "x", "qkit")).toBe(
+      'New help request (qkit), category "bug":\nx',
+    );
+    expect(vendorFeedbackAlertText("qkit", 4, "meh")).toBe(
+      "New feedback on qkit, NPS 4:\nmeh",
     );
     expect(hubFeedbackAlertText(9, "nice")).toBe(
       "New feedback on Merqo hub, NPS 9:\nnice",

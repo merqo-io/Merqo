@@ -23,8 +23,21 @@ export async function notifyFounder(text: string): Promise<boolean> {
   }
 }
 
-export function supportAlertText(category: string, body: string): string {
-  return `New help request (merqo), category "${category}":\n${body}`;
+export function supportAlertText(
+  category: string,
+  body: string,
+  kitSlug = "merqo",
+): string {
+  return `New help request (${kitSlug}), category "${category}":\n${body}`;
+}
+
+export function vendorFeedbackAlertText(
+  kitSlug: string,
+  nps: number,
+  message: string | null | undefined,
+): string {
+  const suffix = message ? ":\n" + message : "";
+  return `New feedback on ${kitSlug}, NPS ${nps}${suffix}`;
 }
 
 export function hubFeedbackAlertText(

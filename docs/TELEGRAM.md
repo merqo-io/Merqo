@@ -3,7 +3,8 @@
 merqo runs one Telegram bot. It sends customer order and reward updates,
 vendor alerts and founder alerts (Feedback and Get-help sheets). No other kit
 holds a bot token; kits call merqo's `/api/merqo/notify-customer` and
-`/api/merqo/notify-vendor` instead.
+`/api/merqo/notify-vendor` instead (and `/api/merqo/notify-founder` for
+founder alerts, below).
 
 First-time setup steps are in [DEPLOY.md](DEPLOY.md) (Customer Telegram connect
 and Founder Telegram alerts). This file covers running the bot after that.
@@ -94,6 +95,35 @@ Without them the app skips every Telegram send (`sendTelegramMessage` returns
 early), so staging works with Telegram off. The customer connect QR answers
 `500` on staging for the same reason; that is expected. To test Telegram on staging,
 register a separate staging bot and point its webhook at `staging.merqo.io`.
+
+## Founder alerts from kits (`notify-founder`)
+
+Merqo's own Feedback and Get-help sheets alert the founder from their server
+actions. A kit that stores a help request or feedback through the
+`submit_support_message` / `submit_vendor_feedback` RPC must then call
+`POST /api/merqo/notify-founder`. The endpoint inserts nothing, never accepts a
+destination (it always sends to `MERQO_FOUNDER_TELEGRAM_CHAT_ID`) and returns
+`200 {"ok":true,"sent":<bool>}` once the body validates, even when the chat id
+is unset. Call it fire-and-forget; a failure must not fail the user's submit.
+
+Headers: `Authorization: Bearer <MERQO_CUSTOMER_SECRET>`,
+`Content-Type: application/json`. Errors: `401` bad secret, `400` invalid
+body, `429` rate limited.
+
+Help request body:
+
+```json
+{ "kind": "support", "kit_slug": "qkit", "category": "bug", "body": "..." }
+```
+
+Feedback body (`message` optional or null):
+
+```json
+{ "kind": "feedback", "kit_slug": "qkit", "nps": 9, "message": "..." }
+```
+
+Limits: `kit_slug` and `category` 1-64 characters, `body` and `message` 1-3000,
+`nps` an integer 0-10. All values are sent as plain text.
 
 ## Limits
 
