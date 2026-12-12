@@ -174,8 +174,14 @@ a user`).
      secret is unchanged).
   4. After `0054` is applied and the new token is live, delete the Vault
      secrets in the Supabase SQL editor. Nothing else in this repo reads
-     them: `select vault.delete_secret(id) from vault.secrets where name in
-('telegram_bot_token', 'merqo_founder_telegram_chat_id');`
+     them, and Vault has no delete function, so remove the rows directly:
+     ```sql
+     delete from vault.secrets
+     where name in ('telegram_bot_token', 'merqo_founder_telegram_chat_id');
+     ```
+     Then confirm with
+     `select name from vault.secrets where name in ('telegram_bot_token', 'merqo_founder_telegram_chat_id');`,
+     which must return 0 rows.
   5. Verify by submitting a Feedback or Get-help sheet.
   6. Submissions that arrive through a kit's own call to the
      `submit_support_message` / `submit_vendor_feedback` RPCs no longer
