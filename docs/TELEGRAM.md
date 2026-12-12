@@ -13,8 +13,8 @@ and Founder Telegram alerts). This file covers running the bot after that.
 
 | Value           | Where                                                      | Used by                        |
 | --------------- | ---------------------------------------------------------- | ------------------------------ |
-| Bot token       | Vercel `TELEGRAM_BOT_TOKEN` (merqo, Production only)       | app: replies, customer updates |
-| Bot username    | Vercel `TELEGRAM_BOT_USERNAME` (merqo, Production only)    | connect QR deep links          |
+| Bot token       | Vercel `TELEGRAM_BOT_TOKEN` (merqo, per environment)       | app: replies, customer updates |
+| Bot username    | Vercel `TELEGRAM_BOT_USERNAME` (merqo, per environment)    | connect QR deep links          |
 | Webhook secret  | Vercel `TELEGRAM_WEBHOOK_SECRET` and the `setWebhook` call | `/api/telegram/webhook`        |
 | Founder chat id | Vercel `MERQO_FOUNDER_TELEGRAM_CHAT_ID`                    | founder alerts (app server)    |
 
@@ -89,12 +89,14 @@ connect QR and needs a new `TELEGRAM_BOT_USERNAME` and a redeploy; avoid it.
 
 ## Staging and previews
 
-A bot has exactly one webhook, so staging and Preview must not use the
-production bot. Keep the three `TELEGRAM_*` Vercel variables Production only.
-Without them the app skips every Telegram send (`sendTelegramMessage` returns
-early), so staging works with Telegram off. The customer connect QR answers
-`500` on staging for the same reason; that is expected. To test Telegram on staging,
-register a separate staging bot and point its webhook at `staging.merqo.io`.
+A bot has exactly one webhook, so each environment has its own bot. Vercel
+Preview (`staging.merqo.io`, staging Supabase project) holds the staging bot's
+`TELEGRAM_*` values and `MERQO_FOUNDER_TELEGRAM_CHAT_ID`; Production
+(`www.merqo.io`) holds the production bot's. Each environment has its own webhook
+secret and its own `setWebhook` call pointing at that environment's
+`/api/telegram/webhook`. Each bot serves customers, vendors and founder alerts.
+If an environment lacks the values, the app skips every Telegram send
+(`sendTelegramMessage` returns early) and the customer connect QR answers `500`.
 
 ## Founder alerts from kits (`notify-founder`)
 

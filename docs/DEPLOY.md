@@ -122,23 +122,29 @@ commit) and apply the migration to production. The flow for every kit is in
   1. Apply `supabase/migrations/0019_customer_telegram.sql`
      (`pnpm dlx supabase db push`) — widens `merqo.customers` and adds
      `merqo.telegram_link_tokens` plus the three Telegram-identity RPCs.
-  2. Register the bot with [@BotFather](https://t.me/BotFather). It is the
-     family's only bot: no kit holds a bot token, kits call merqo's
-     `/api/merqo/notify-customer` and `/api/merqo/notify-vendor`. Note the
-     bot token and the username you set.
-  3. Set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` and
-     `TELEGRAM_WEBHOOK_SECRET` (any random string you choose) in merqo's
-     Vercel env as Sensitive variables, **Production only**. A bot has one
-     webhook, so staging and previews must not share it (see
-     [TELEGRAM.md](TELEGRAM.md)). Set `MERQO_CUSTOMER_SECRET` (any random
-     string you choose) for Production, and a different value for Preview
-     (staging). Then deploy.
+  2. Register one bot per environment with [@BotFather](https://t.me/BotFather):
+     a staging bot and a production bot. Each bot serves customers, vendors
+     and founder alerts. No kit holds a bot token: kits call merqo's
+     `/api/merqo/notify-customer`, `/api/merqo/notify-vendor` and
+     `/api/merqo/notify-founder`. Note each bot's token and username.
+  3. Set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`,
+     `TELEGRAM_WEBHOOK_SECRET` (any random string you choose) and
+     `MERQO_FOUNDER_TELEGRAM_CHAT_ID` in merqo's Vercel env as Sensitive
+     variables: the staging bot's values on **Preview** (`staging.merqo.io`,
+     staging Supabase project, see [STAGING.md](STAGING.md)) and the
+     production bot's values on **Production** (`www.merqo.io`). A bot has one
+     webhook, so each environment needs its own bot and its own webhook
+     secret (see [TELEGRAM.md](TELEGRAM.md)). Set `MERQO_CUSTOMER_SECRET`
+     (any random string you choose) for Production, and a different value for
+     Preview (staging). Then deploy.
   4. Set the **same** `MERQO_CUSTOMER_SECRET` value in the calling kit's
      own Vercel env (QKit first, per its own
      `2026-08-16-customer-telegram-connect.md` plan; LoopKit next) — this
      is a shared-bearer secret, one value known by merqo and every
      participating kit.
-  5. **One-time `setWebhook` call**, after step 3 is live:
+  5. **One-time `setWebhook` call per environment**, after step 3 is live in
+     that environment (staging bot to `staging.merqo.io`, production bot to
+     `www.merqo.io`):
      ```bash
      curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook" \
        -d "url=https://<merqo-domain>/api/telegram/webhook" \
@@ -174,8 +180,14 @@ a user`).
      secret is unchanged).
   4. After `0054` is applied and the new token is live, delete the Vault
      secrets in the Supabase SQL editor. Nothing else in this repo reads
-     them: `select vault.delete_secret(id) from vault.secrets where name in
-('telegram_bot_token', 'merqo_founder_telegram_chat_id');`
+     them, and Vault has no delete function, so remove the rows directly:
+     ```sql
+     delete from vault.secrets
+     where name in ('telegram_bot_token', 'merqo_founder_telegram_chat_id');
+     ```
+     Then confirm with
+     `select name from vault.secrets where name in ('telegram_bot_token', 'merqo_founder_telegram_chat_id');`,
+     which must return 0 rows.
   5. Verify by submitting a Feedback or Get-help sheet.
   6. Submissions that arrive through a kit's own call to the
      `submit_support_message` / `submit_vendor_feedback` RPCs no longer
