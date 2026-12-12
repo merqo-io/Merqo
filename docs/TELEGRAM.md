@@ -14,7 +14,7 @@ and Founder Telegram alerts). This file covers running the bot after that.
 | Value           | Where                                                      | Used by                        |
 | --------------- | ---------------------------------------------------------- | ------------------------------ |
 | Bot token       | Vercel `TELEGRAM_BOT_TOKEN` (merqo, per environment)       | app: replies, customer updates |
-| Bot username    | Vercel `TELEGRAM_BOT_USERNAME` (merqo, Production only)    | connect QR deep links          |
+| Bot username    | Vercel `TELEGRAM_BOT_USERNAME` (merqo, per environment)    | connect QR deep links          |
 | Webhook secret  | Vercel `TELEGRAM_WEBHOOK_SECRET` and the `setWebhook` call | `/api/telegram/webhook`        |
 | Founder chat id | Vercel `MERQO_FOUNDER_TELEGRAM_CHAT_ID`                    | founder alerts (app server)    |
 
