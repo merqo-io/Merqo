@@ -121,3 +121,5 @@ Money shows through `formatMoney` and relative times through `RelativeTime` (`@/
 The grant form parses the price with `parseDollarsToCents` and rejects a blank or malformed price in the browser; `grantSubscriptionAction` still validates `priceCents` as a non-negative integer. Event passes start at `startOfSgDay`.
 
 The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. The mint-event-pass button is the shared `AsyncSubmitButton`; change-plan stays a local small `Button`, because `AsyncSubmitButton` has no size prop and would be taller than the small select beside it.
+
+Small labels use `text-xs`, the 12px floor, not an arbitrary size below it.

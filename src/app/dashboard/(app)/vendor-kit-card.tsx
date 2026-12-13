@@ -87,7 +87,7 @@ export function VendorKitCard({
       )}
 
       {tile.lastVerifiedAt && (
-        <p className="mt-3 text-[0.7rem] text-muted-foreground">
+        <p className="mt-3 text-xs text-muted-foreground">
           Synced <RelativeTime value={tile.lastVerifiedAt} now={now} />
         </p>
       )}
