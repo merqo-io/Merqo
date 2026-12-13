@@ -23,6 +23,8 @@ interface PublicFounders {
   spots_left: number;
   closes_at: string | null;
   open: boolean;
+  monthly_cents: number;
+  annual_cents: number;
 }
 
 export interface PublicPlanCatalog {
@@ -46,7 +48,9 @@ function createAnonClient() {
   );
 }
 
-async function loadPublicFounders(): Promise<PublicFounders | null> {
+async function loadPublicFounders(
+  founderMonthlyCents: number,
+): Promise<PublicFounders | null> {
   try {
     const offer = await loadFounderOffer(Date.now());
     return {
@@ -54,6 +58,8 @@ async function loadPublicFounders(): Promise<PublicFounders | null> {
       spots_left: offer.spotsLeft,
       closes_at: offer.closesAt ? offer.closesAt.toISOString() : null,
       open: offer.open,
+      monthly_cents: founderMonthlyCents,
+      annual_cents: annualCents(founderMonthlyCents),
     };
   } catch (err) {
     console.error("public plans: founder offer unavailable", err);
@@ -71,7 +77,7 @@ export async function loadPublicPlanCatalog(): Promise<PublicPlanCatalog> {
   const { data, error } = await supabase
     .from("plans")
     .select(
-      "slug, kind, monthly_cents, included_kits, active, price_cents, duration_days",
+      "slug, kind, monthly_cents, included_kits, active, price_cents, duration_days, founder_monthly_cents",
     )
     .eq("active", true)
     .order("monthly_cents", { ascending: true })
@@ -94,7 +100,13 @@ export async function loadPublicPlanCatalog(): Promise<PublicPlanCatalog> {
       kits: p.includedKits,
     }));
 
-  const founders = await loadPublicFounders();
+  // The founder price lives on the plan it discounts; no priced plan, no offer.
+  const founderMonthlyCents = active.find(
+    (p) => p.founderMonthlyCents,
+  )?.founderMonthlyCents;
+  const founders = founderMonthlyCents
+    ? await loadPublicFounders(founderMonthlyCents)
+    : null;
 
   return {
     plans,
