@@ -1,4 +1,4 @@
-import { PageHeader } from "@merqo/ui";
+import { PageContainer, PageHeader } from "@merqo/ui";
 import {
   requireVendorSession,
   tilesForLinks,
@@ -86,7 +86,7 @@ export default async function DashboardPage() {
     : new Map<string, VendorMetricsResult>();
 
   return (
-    <>
+    <PageContainer>
       <div data-tour="dashboard-welcome">
         <PageHeader
           eyebrow="Your business"
@@ -203,6 +203,6 @@ export default async function DashboardPage() {
       </section>
 
       <PlanOrdersSection vendorId={user.id} />
-    </>
+    </PageContainer>
   );
 }
