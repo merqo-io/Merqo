@@ -74,3 +74,5 @@ Money shows through `formatMoney` and relative times through `Timestamp`, both f
 Badges anywhere under this tree come from `Badge` in `@merqo/ui/primitives` (variants `gold`, `soft-destructive`, `success`, `warning`); `--warning` lives in `globals.css`.
 
 `page.tsx` passes `reserveBackToTop` to `Footer` because it renders `BackToTop`; no other page or layout renders `BackToTop`, so none of them pass it (`@merqo/ui` 0.74.0 reserves the space only when asked).
+
+Small labels use `text-xs`, the 12px floor, not an arbitrary size below it.
