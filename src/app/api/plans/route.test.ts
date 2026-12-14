@@ -69,6 +69,8 @@ describe("GET /api/plans", () => {
       spots_left: 19,
       closes_at: null,
       open: true,
+      monthly_cents: 1490,
+      annual_cents: 14900,
     };
     loadMock.mockResolvedValue({ ...CATALOG, founders });
     const res = await GET(req("Bearer test-secret"));
