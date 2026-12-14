@@ -16,12 +16,13 @@ placed their first order. Scheduled at 02:00 UTC in `vercel.json`.
 
 ## Trial-end reminder
 
-Vendors whose live trial ends between now+2 days and now+3 days get one email
+Vendors whose live trial ends between now+1 day and now+3 days, and with no active paid subscription, get one email
 (plain text and HTML) saying the trial ends, the account stays on Free with all
 data kept, and nothing is charged (the trial takes no card). It links to
-PayKit's `/dashboard/plan`. `trials.reminder_sent_at` is set only after a
-successful send, so a failed send is retried on the next run while the trial is
-still in the window and a re-run never double-sends. Needs migration `0055`.
+PayKit's `/dashboard/plan`. `trials.reminder_sent_at` is claimed
+atomically before the send, so overlapping or repeated runs never double-send;
+a failed send clears the claim and is retried on the next run while the trial is
+still in the window. Needs migration `0055`.
 
 Env vars (server-only): `RESEND_API_KEY` and `EMAIL_FROM` (for example
 `Merqo <hello@merqo.io>`, a Resend-verified sender). If either is unset the

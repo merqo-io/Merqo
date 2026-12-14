@@ -4,7 +4,8 @@ const m = vi.hoisted(() => ({
   emailConfigured: vi.fn(),
   sendEmail: vi.fn(),
   load: vi.fn(),
-  mark: vi.fn(),
+  claim: vi.fn(),
+  release: vi.fn(),
 }));
 vi.mock("@/lib/email/resend", () => ({
   emailConfigured: m.emailConfigured,
@@ -12,7 +13,8 @@ vi.mock("@/lib/email/resend", () => ({
 }));
 vi.mock("./trial-store", () => ({
   loadTrialsDueReminder: m.load,
-  markTrialReminderSent: m.mark,
+  claimTrialReminder: m.claim,
+  releaseTrialReminder: m.release,
 }));
 
 import { runTrialReminders } from "./trial-reminder";
@@ -25,30 +27,49 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   m.emailConfigured.mockReturnValue(true);
   m.sendEmail.mockResolvedValue(undefined);
-  m.mark.mockResolvedValue(undefined);
+  m.claim.mockResolvedValue(true);
+  m.release.mockResolvedValue(undefined);
   m.load.mockResolvedValue([
     { trialId: "t1", email: "a@b.sg", endsAt: "2027-01-03T20:00:00Z" },
   ]);
 });
 
 describe("runTrialReminders", () => {
-  it("queries the now+2d to now+3d window", async () => {
+  it("queries the now+1d to now+3d window", async () => {
     await runTrialReminders(NOW);
     const [from, to] = m.load.mock.calls[0];
-    expect(from.getTime()).toBe(NOW + 2 * DAY);
+    expect(from.getTime()).toBe(NOW + DAY);
     expect(to.getTime()).toBe(NOW + 3 * DAY);
   });
 
-  it("sends then marks the trial", async () => {
+  it("claims the trial, then sends", async () => {
     const r = await runTrialReminders(NOW);
+    expect(m.claim).toHaveBeenCalledWith("t1");
     expect(m.sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: "a@b.sg",
         subject: "Your Merqo Pro trial ends in 3 days",
       }),
     );
-    expect(m.mark).toHaveBeenCalledWith("t1");
+    expect(m.claim.mock.invocationCallOrder[0]).toBeLessThan(
+      m.sendEmail.mock.invocationCallOrder[0],
+    );
+    expect(m.release).not.toHaveBeenCalled();
     expect(r).toEqual({ due: 1, sent: 1, failed: 0 });
+  });
+
+  it("does not send when another run already claimed the trial", async () => {
+    m.claim.mockResolvedValue(false);
+    const r = await runTrialReminders(NOW);
+    expect(m.sendEmail).not.toHaveBeenCalled();
+    expect(r).toEqual({ due: 1, sent: 0, failed: 0 });
+  });
+
+  it("counts a claim error as failed and sends nothing", async () => {
+    m.claim.mockRejectedValue(new Error("db down"));
+    const r = await runTrialReminders(NOW);
+    expect(m.sendEmail).not.toHaveBeenCalled();
+    expect(r).toEqual({ due: 1, sent: 0, failed: 1 });
   });
 
   it("skips when email is not configured", async () => {
@@ -58,10 +79,17 @@ describe("runTrialReminders", () => {
     expect(m.load).not.toHaveBeenCalled();
   });
 
-  it("leaves the row unmarked when the send fails", async () => {
+  it("releases the claim when the send fails", async () => {
     m.sendEmail.mockRejectedValue(new Error("resend 500"));
     const r = await runTrialReminders(NOW);
-    expect(m.mark).not.toHaveBeenCalled();
+    expect(m.release).toHaveBeenCalledWith("t1");
+    expect(r).toEqual({ due: 1, sent: 0, failed: 1 });
+  });
+
+  it("survives a failed release", async () => {
+    m.sendEmail.mockRejectedValue(new Error("resend 500"));
+    m.release.mockRejectedValue(new Error("db down"));
+    const r = await runTrialReminders(NOW);
     expect(r).toEqual({ due: 1, sent: 0, failed: 1 });
   });
 
