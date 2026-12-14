@@ -1,5 +1,6 @@
 export const TRIAL_DAYS = 30;
 export const TRIAL_LOOKUPS_PER_RUN = 25;
+export const TRIAL_REMINDER_DAYS = 3;
 
 const DAY_MS = 86_400_000;
 const GMAIL_DOMAINS = new Set(["gmail.com", "googlemail.com"]);

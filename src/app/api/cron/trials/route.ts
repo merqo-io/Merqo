@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { runTrialReminders } from "@/lib/entitlements/trial-reminder";
 import { runTrialSweep } from "@/lib/entitlements/trial-start";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ function authorized(request: Request): boolean {
 }
 
 /** Daily Vercel cron: start trials for qkit vendors whose first order has
- *  happened since the last run. */
+ *  happened since the last run, then email vendors whose trial ends in 3 days. */
 export async function GET(request: Request): Promise<Response> {
   if (!authorized(request)) {
     return NextResponse.json(
@@ -24,7 +25,13 @@ export async function GET(request: Request): Promise<Response> {
     );
   }
   try {
-    return NextResponse.json(await runTrialSweep(), { headers: NO_STORE });
+    const sweep = await runTrialSweep();
+    // A reminder failure must not turn a finished trial sweep into a 500.
+    const reminders = await runTrialReminders().catch((err) => {
+      console.error("trial reminders failed", err);
+      return { error: "Reminders failed" };
+    });
+    return NextResponse.json({ ...sweep, reminders }, { headers: NO_STORE });
   } catch (err) {
     console.error("trials cron failed", err);
     return NextResponse.json(
