@@ -109,3 +109,5 @@ Money shows through `formatMoney` and relative times through `RelativeTime` (`@/
 The kit card outline is a `ring-1 ring-foreground/5` token ring, and its badges are the shared `Badge` (`gold` for a paid plan, `success` for active).
 
 The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. `loading.tsx` uses `Skeleton` and the shared `ListSkeleton`.
+
+Small labels use `text-xs`, the 12px floor, not an arbitrary size below it.

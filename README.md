@@ -310,3 +310,5 @@ Admin pages use a shared header pattern and per-route titles (see `src/app/admin
 Admin and Telegram user-facing copy uses plain sentences, "Could not" wording and no em dashes.
 
 The CI readme-freshness check ignores CHANGELOG.md files, so a changelog entry alone does not need a README edit.
+
+No text is set below the `text-xs` (12px) floor: no arbitrary `text-[...]` sizes under 12px, and `.tour-example-label` uses 0.75rem.

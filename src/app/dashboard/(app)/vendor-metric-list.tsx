@@ -52,7 +52,7 @@ export function VendorMetricList({
         </div>
       )}
 
-      <p className="mt-2 text-[0.7rem] text-muted-foreground">
+      <p className="mt-2 text-xs text-muted-foreground">
         As of <RelativeTime value={result.data.generated_at} now={now} />
       </p>
     </div>

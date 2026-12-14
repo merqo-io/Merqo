@@ -63,7 +63,7 @@ export function VendorActivityCard({
 
       <IncidentList incidents={incidents} recent={recent} now={now} />
 
-      <p className="mt-3 text-[0.7rem] text-muted-foreground">
+      <p className="mt-3 text-xs text-muted-foreground">
         {lastActivityAt ? (
           <>
             Last activity <RelativeTime value={lastActivityAt} now={now} />
