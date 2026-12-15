@@ -47,7 +47,7 @@ throttle. `vendor-grants.ts` provides client-safe grant-state helpers.
 and legal endpoints. It authenticates a participating server, not an end user.
 `founder-alert.ts` sends best-effort founder alerts for new feedback and help requests to `MERQO_FOUNDER_TELEGRAM_CHAT_ID` through `telegram.ts`; it never throws. Its alert builders also serve the `notify-founder` route, so kit alerts carry the kit slug.
 
-`email/` sends transactional email through Resend (`RESEND_API_KEY`, `EMAIL_FROM`); today only the trial-end reminder uses it.
+`email/` sends transactional email through Resend (`RESEND_API_KEY`, `RESEND_FROM`); today only the trial-end reminder uses it.
 `telegram.ts` generates link tokens and sends notifications best-effort (returning whether Telegram accepted the message; an optional third `button` argument attaches one inline
 URL button) without
 logging credentials. Customer consent and token consumption are database/RPC

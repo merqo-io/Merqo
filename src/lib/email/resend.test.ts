@@ -6,7 +6,7 @@ const mail = { to: "a@b.sg", subject: "s", text: "t", html: "<p>t</p>" };
 describe("resend", () => {
   beforeEach(() => {
     vi.stubEnv("RESEND_API_KEY", "re_key");
-    vi.stubEnv("EMAIL_FROM", "Merqo <hello@merqo.io>");
+    vi.stubEnv("RESEND_FROM", "Merqo <hello@merqo.io>");
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -15,7 +15,7 @@ describe("resend", () => {
 
   it("reports whether both env vars are set", () => {
     expect(emailConfigured()).toBe(true);
-    vi.stubEnv("EMAIL_FROM", "");
+    vi.stubEnv("RESEND_FROM", "");
     expect(emailConfigured()).toBe(false);
   });
 

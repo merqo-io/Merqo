@@ -24,7 +24,7 @@ atomically before the send, so overlapping or repeated runs never double-send;
 a failed send clears the claim and is retried on the next run while the trial is
 still in the window. Needs migration `0055`.
 
-Env vars (server-only): `RESEND_API_KEY` and `EMAIL_FROM` (for example
+Env vars (server-only): `RESEND_API_KEY` and `RESEND_FROM` (for example
 `Merqo <hello@merqo.io>`, a Resend-verified sender). If either is unset the
 reminders are skipped and the result shows `skipped: "email_not_configured"`.
 

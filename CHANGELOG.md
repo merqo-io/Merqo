@@ -22,6 +22,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Moved `@merqo/ui` to v0.74.0. The shared footer no longer reserves bottom space for `BackToTop` unless asked, so footers on pages without the button are shorter on phones. The landing page, which renders `BackToTop`, passes the new `reserveBackToTop` prop through the footer adapter.
 - Moved `@merqo/ui` to v0.74.1. `DialogContent` and `AlertDialogContent` now default to a `minmax(0,1fr)` grid column, so a wide child can no longer widen a dialog. No API changes.
 
+## [0.26.1] - 2026-12-15
+
+### Changed
+
+- The trial-end reminder email now reads its sender from `RESEND_FROM` instead of `EMAIL_FROM`, the name qkit already uses, so one shared Vercel variable covers both. `RESEND_API_KEY` is unchanged.
+
 ## [0.26.0] - 2026-12-08
 
 ### Added
