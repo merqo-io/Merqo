@@ -129,3 +129,46 @@ export async function markTrialChecked(vendorId: string): Promise<void> {
     );
   if (error) console.error("trial check: record failed", error.message);
 }
+
+export interface TrialReminderDue {
+  trialId: string;
+  email: string;
+  endsAt: string;
+}
+
+export async function loadTrialsDueReminder(
+  from: Date,
+  to: Date,
+): Promise<TrialReminderDue[]> {
+  const supabase = await createServiceClient();
+  const { data, error } = await supabase.rpc("trials_due_reminder", {
+    p_from: from.toISOString(),
+    p_to: to.toISOString(),
+  });
+  if (error) throw new Error(`trial reminders: ${error.message}`);
+  return (
+    (data ?? []) as { trial_id: string; email: string; ends_at: string }[]
+  ).map((r) => ({ trialId: r.trial_id, email: r.email, endsAt: r.ends_at }));
+}
+
+/** True only for the caller that flips reminder_sent_at from null, so two overlapping runs cannot both send. */
+export async function claimTrialReminder(trialId: string): Promise<boolean> {
+  const supabase = await createServiceClient();
+  const { data, error } = await supabase
+    .from("trials")
+    .update({ reminder_sent_at: new Date().toISOString() })
+    .eq("id", trialId)
+    .is("reminder_sent_at", null)
+    .select("id");
+  if (error) throw new Error(`trial reminder claim: ${error.message}`);
+  return (data ?? []).length > 0;
+}
+
+export async function releaseTrialReminder(trialId: string): Promise<void> {
+  const supabase = await createServiceClient();
+  const { error } = await supabase
+    .from("trials")
+    .update({ reminder_sent_at: null })
+    .eq("id", trialId);
+  if (error) throw new Error(`trial reminder release: ${error.message}`);
+}

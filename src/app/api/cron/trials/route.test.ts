@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const runTrialSweep = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/entitlements/trial-start", () => ({ runTrialSweep }));
+const runTrialReminders = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/entitlements/trial-reminder", () => ({ runTrialReminders }));
 
 import { GET } from "./route";
 
@@ -17,6 +19,7 @@ describe("GET /api/cron/trials", () => {
     vi.clearAllMocks();
     vi.stubEnv("CRON_SECRET", "s3cret");
     runTrialSweep.mockResolvedValue({ checked: 2, started: 1 });
+    runTrialReminders.mockResolvedValue({ due: 1, sent: 1, failed: 0 });
   });
 
   it("rejects a request with no bearer token", async () => {
@@ -38,7 +41,22 @@ describe("GET /api/cron/trials", () => {
   it("runs the sweep for the right secret", async () => {
     const res = await call("Bearer s3cret");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ checked: 2, started: 1 });
+    expect(await res.json()).toEqual({
+      checked: 2,
+      started: 1,
+      reminders: { due: 1, sent: 1, failed: 0 },
+    });
+  });
+
+  it("still returns the sweep when reminders throw", async () => {
+    runTrialReminders.mockRejectedValue(new Error("boom"));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const res = await call("Bearer s3cret");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      started: 1,
+      reminders: { error: "Reminders failed" },
+    });
   });
 
   it("reports a failed sweep as 500", async () => {
