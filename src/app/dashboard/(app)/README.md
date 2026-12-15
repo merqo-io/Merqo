@@ -94,7 +94,7 @@ The layout reads preferences with the authenticated user ID and uses the session
 
 ## Loading skeleton
 
-`loading.tsx` is a `role="status"` region with `aria-busy`, an `sr-only` label and a reduced-motion fallback.
+`loading.tsx` is a `role="status"` region with `aria-busy`, an `sr-only` label and a reduced-motion fallback. `page.tsx` and `loading.tsx` both wrap their content in `PageContainer` from `@merqo/ui` at the default `full` width, so the skeleton and the page line up. The `(app)` layout already caps the page at `max-w-7xl`, and `src/app/dashboard/page-width.test.ts` fails on any literal `max-w-*` class in these files.
 
 Buttons, inputs, labels, selects, switches and tooltips used here, and cn, are imported from `@merqo/ui/primitives`; there are no local copies.
 
