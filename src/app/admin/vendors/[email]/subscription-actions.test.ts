@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   grantSubscription: vi.fn(),
   cancelSubscription: vi.fn(),
   endSubscriptionNow: vi.fn(),
-  founderEligible: vi.fn(),
+  loadFounderPricing: vi.fn(),
   loadVendorSubscriptions: vi.fn(),
   mintEventPass: vi.fn(),
   cancelEventPass: vi.fn(),
@@ -43,12 +43,9 @@ vi.mock("@/lib/entitlements/store", () => {
     settleEventPass: mocks.settleEventPass,
   };
 });
-vi.mock("@/lib/plan-orders/service", async () => {
-  const actual = await vi.importActual<
-    typeof import("@/lib/plan-orders/service")
-  >("@/lib/plan-orders/service");
-  return { ...actual, founderEligible: mocks.founderEligible };
-});
+vi.mock("@/lib/entitlements/founder-pricing", () => ({
+  loadFounderPricing: mocks.loadFounderPricing,
+}));
 vi.mock("@/lib/event-pass-usage-client", () => ({
   getEventPassUsage: mocks.getEventPassUsage,
 }));
@@ -112,7 +109,7 @@ beforeEach(() => {
   mocks.grantSubscription.mockResolvedValue("sub-1");
   mocks.cancelSubscription.mockResolvedValue(true);
   mocks.endSubscriptionNow.mockResolvedValue(true);
-  mocks.founderEligible.mockResolvedValue(false);
+  mocks.loadFounderPricing.mockResolvedValue(null);
   mocks.loadVendorSubscriptions.mockResolvedValue([]);
   mocks.mintEventPass.mockResolvedValue("pass-1");
   mocks.cancelEventPass.mockResolvedValue(true);
@@ -302,7 +299,7 @@ describe("grantSubscriptionAction", () => {
   });
 
   it("quotes the founder price when the offer is open for this vendor", async () => {
-    mocks.founderEligible.mockResolvedValue(true);
+    mocks.loadFounderPricing.mockResolvedValue("new");
     await grantSubscriptionAction(grant);
     expect(mocks.grantSubscription).toHaveBeenLastCalledWith(
       expect.objectContaining({ priceCents: 1490, founder: true }),
@@ -314,19 +311,15 @@ describe("grantSubscriptionAction", () => {
   });
 
   it("falls back to the catalog price when founders are closed or full", async () => {
-    mocks.founderEligible.mockResolvedValue(false);
+    mocks.loadFounderPricing.mockResolvedValue(null);
     await grantSubscriptionAction(grant);
     expect(mocks.grantSubscription).toHaveBeenLastCalledWith(
       expect.objectContaining({ priceCents: 1990, founder: false }),
     );
   });
 
-  it("ignores a tampered client price and founder flag", async () => {
-    await grantSubscriptionAction({
-      ...grant,
-      priceCents: 1,
-      founder: true,
-    } as never);
+  it("ignores a tampered client price", async () => {
+    await grantSubscriptionAction({ ...grant, priceCents: 1 } as never);
     expect(mocks.grantSubscription).toHaveBeenCalledWith(
       expect.objectContaining({ priceCents: 1990, founder: false }),
     );
@@ -335,6 +328,37 @@ describe("grantSubscriptionAction", () => {
       "grant_subscription",
       "sub-1",
       expect.objectContaining({ price_cents: 1990, founder: false }),
+    );
+  });
+
+  it("rejects forcing founder on when founder pricing does not apply", async () => {
+    expect(
+      await grantSubscriptionAction({ ...grant, founder: true }),
+    ).toMatchObject({ success: false });
+    expect(mocks.grantSubscription).not.toHaveBeenCalled();
+  });
+
+  it("lets the admin opt out of founder pricing even when it applies", async () => {
+    mocks.loadFounderPricing.mockResolvedValue("new");
+    await grantSubscriptionAction({ ...grant, founder: false });
+    expect(mocks.grantSubscription).toHaveBeenCalledWith(
+      expect.objectContaining({ priceCents: 1990, founder: false }),
+    );
+  });
+
+  it("allows an explicit founder grant monthly or yearly when it applies", async () => {
+    mocks.loadFounderPricing.mockResolvedValue("new");
+    await grantSubscriptionAction({ ...grant, founder: true });
+    expect(mocks.grantSubscription).toHaveBeenLastCalledWith(
+      expect.objectContaining({ priceCents: 1490, founder: true }),
+    );
+  });
+
+  it("renews a founder's own plan at the founder price and keeps the flag", async () => {
+    mocks.loadFounderPricing.mockResolvedValue("renewal");
+    await grantSubscriptionAction({ ...grant, interval: "year" });
+    expect(mocks.grantSubscription).toHaveBeenCalledWith(
+      expect.objectContaining({ priceCents: 14900, founder: true }),
     );
   });
 

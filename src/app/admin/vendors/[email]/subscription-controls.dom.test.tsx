@@ -47,6 +47,7 @@ function grantForm(
       plans={plans}
       today="2026-11-02"
       founderSlotsLeft={5}
+      founderPlans={[]}
       current={[]}
       request={null}
       {...overrides}
@@ -54,7 +55,7 @@ function grantForm(
   );
 }
 
-it("submits today's dates and the first plan by default, with no price or founder", async () => {
+it("submits today's dates and the first plan by default, with no price and founder off", async () => {
   const user = userEvent.setup();
   render(grantForm());
   expect(screen.queryByLabelText("Price charged (S$)")).toBeNull();
@@ -66,6 +67,7 @@ it("submits today's dates and the first plan by default, with no price or founde
     interval: "month",
     periodStart: "2026-11-02",
     renewalAnchor: "2026-11-02",
+    founder: false,
     replaceCurrent: true,
     requestId: undefined,
   });
@@ -102,6 +104,33 @@ it("prefills the plan from a request and sends its id", async () => {
   expect(actions.grantSubscriptionAction).toHaveBeenCalledWith(
     expect.objectContaining({ planSlug: "all_access", requestId: "req-1" }),
   );
+});
+
+it("defaults the founder switch on when it applies and sends the choice", async () => {
+  const user = userEvent.setup();
+  render(grantForm({ founderPlans: ["qkit"] }));
+  const toggle = screen.getByRole("switch", { name: "Grant as founder" });
+  expect(toggle).toBeChecked();
+  await user.click(screen.getByRole("button", { name: "Save subscription" }));
+  await waitFor(() =>
+    expect(actions.grantSubscriptionAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ founder: true }),
+    ),
+  );
+  await user.click(toggle);
+  await user.click(screen.getByRole("button", { name: "Save subscription" }));
+  await waitFor(() =>
+    expect(actions.grantSubscriptionAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ founder: false }),
+    ),
+  );
+});
+
+it("keeps the founder switch off and locked when it does not apply", () => {
+  render(grantForm());
+  const toggle = screen.getByRole("switch", { name: "Grant as founder" });
+  expect(toggle).not.toBeChecked();
+  expect(toggle).toBeDisabled();
 });
 
 it("keeps a hand-edited renewal anchor and states that the price comes from the catalog", async () => {
@@ -210,6 +239,7 @@ it("confirms before refunding and ending a subscription now", async () => {
     screen.getByRole("button", { name: "Refund and end Pro now for v@x.com" }),
   );
   expect(actions.refundEndSubscriptionAction).not.toHaveBeenCalled();
+  await user.type(screen.getByLabelText("Reason (optional)"), "double charge");
   await user.click(
     screen.getByRole("button", { name: "Refund and end now", hidden: false }),
   );
@@ -217,6 +247,7 @@ it("confirms before refunding and ending a subscription now", async () => {
     expect(actions.refundEndSubscriptionAction).toHaveBeenCalledWith({
       email: "v@x.com",
       subscriptionId: "sub-1",
+      reason: "double charge",
     }),
   );
 });

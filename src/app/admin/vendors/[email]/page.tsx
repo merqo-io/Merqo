@@ -23,6 +23,8 @@ import {
 import { getPendingRequest } from "@/lib/subscription-requests";
 import { VendorActivityCard } from "./vendor-activity-card";
 import { getEventPassUsage } from "@/lib/event-pass-usage-client";
+import { loadFounderOffer } from "@/lib/entitlements/founder-offer";
+import { founderPricingFor } from "@/lib/entitlements/founder-pricing";
 import { SubscriptionSection } from "./subscription-section";
 import { TrialSection } from "./trial-section";
 import { loadVendorTrial } from "@/lib/entitlements/trial-store";
@@ -50,6 +52,7 @@ async function loadBilling(vendorId: string, requestId: string | undefined) {
     founderNumber,
     catalog,
     request,
+    founderOffer,
   ] = await Promise.all([
     loadVendorSubscriptions(vendorId),
     loadVendorEventPasses(vendorId),
@@ -60,6 +63,7 @@ async function loadBilling(vendorId: string, requestId: string | undefined) {
     z.string().uuid().safeParse(requestId).success
       ? getPendingRequest(requestId as string, vendorId)
       : null,
+    loadFounderOffer(Date.now()),
   ]);
   const pass = catalog.find((p) => p.kind === "event_pass" && p.active);
   const nowMs = Date.now();
@@ -90,6 +94,9 @@ async function loadBilling(vendorId: string, requestId: string | undefined) {
     syncRows,
     founderCount,
     founderNumber,
+    founderPlans: catalog
+      .filter((p) => founderPricingFor(p, founderOffer.open, subscriptions))
+      .map((p) => p.slug),
     plans: catalog.filter(
       (p) => p.active && (p.kind === "kit" || p.kind === "bundle"),
     ),

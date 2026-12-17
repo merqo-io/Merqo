@@ -20,7 +20,8 @@ import {
   settleEventPass,
 } from "@/lib/entitlements/store";
 import { eventPassTopUpCents } from "@/lib/pricing/calc";
-import { founderEligible, orderAmountCents } from "@/lib/plan-orders/service";
+import { orderAmountCents } from "@/lib/plan-orders/service";
+import { loadFounderPricing } from "@/lib/entitlements/founder-pricing";
 import { syncVendorEntitlements } from "@/lib/entitlements/push";
 import { closeRequest, getPendingRequest } from "@/lib/subscription-requests";
 
@@ -41,6 +42,7 @@ const grantSchema = z.object({
   interval: z.enum(["month", "year"]),
   periodStart: dateSchema,
   renewalAnchor: dateSchema,
+  founder: z.boolean().optional(),
   replaceCurrent: z.boolean().default(true),
   requestId: uuidSchema.optional(),
 });
@@ -126,6 +128,25 @@ async function cancelSuperseded(
   }
 }
 
+/** Price and founder flag for a grant, decided here and never taken from the
+ *  form; `founder` can only opt out, or opt in where founder pricing applies. */
+async function quoteGrant(
+  vendorId: string,
+  plan: Plan,
+  data: { interval: "month" | "year"; founder?: boolean },
+): Promise<{ founder: boolean; priceCents: number } | { error: string }> {
+  const pricing = await loadFounderPricing(vendorId, plan);
+  const founder = data.founder ?? pricing !== null;
+  if (founder && pricing === null) {
+    return {
+      error: "Founder pricing is not available for this vendor and plan.",
+    };
+  }
+  const priceCents = orderAmountCents(plan, data.interval, founder);
+  if (priceCents === null) return { error: "That plan is not on sale." };
+  return { founder, priceCents };
+}
+
 async function afterChange(vendor: {
   id: string;
   email: string;
@@ -161,11 +182,9 @@ export async function grantSubscriptionAction(
     }
     const plan = await effectivePlan(vendorId, requested, catalog);
     const applied = plan !== requested;
-    const founder = await founderEligible(vendorId, plan);
-    const priceCents = orderAmountCents(plan, data.interval, founder);
-    if (priceCents === null) {
-      return { success: false, error: "That plan is not on sale." };
-    }
+    const quote = await quoteGrant(vendorId, plan, data);
+    if ("error" in quote) return { success: false, error: quote.error };
+    const { founder, priceCents } = quote;
     const subscriptionId = await grantSubscription({
       vendorId,
       plan,

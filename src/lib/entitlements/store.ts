@@ -8,7 +8,11 @@ import { syncRowGrantsAccess } from "./sync-access";
 import { founderUntil, periodEnd } from "./periods";
 import { endSubscriptionNow } from "./subscription-close";
 
-export { cancelSubscription, endSubscriptionNow } from "./subscription-close";
+export {
+  cancelSubscription,
+  closeLapsedCancellations,
+  endSubscriptionNow,
+} from "./subscription-close";
 
 // Every caller gates with requireMerqoTeam() first (or acts on the signed-in
 // vendor's own id); these helpers run through the service client.
@@ -96,12 +100,22 @@ type SubscriptionDbRow = {
   }[];
 };
 
+/** A cancelled-at-period-end row stays 'active' in the database until the
+ *  daily sweep closes it; readers must not see it as active in that gap. */
+function effectiveStatus(r: SubscriptionDbRow): string {
+  return r.status === "active" &&
+    r.cancel_at_period_end &&
+    Date.parse(r.current_period_end) <= Date.now()
+    ? "canceled"
+    : r.status;
+}
+
 function toSubscription(r: SubscriptionDbRow): SubscriptionRow {
   return {
     id: r.id,
     planSlug: r.plan_slug,
     interval: r.interval,
-    status: r.status,
+    status: effectiveStatus(r),
     currentPeriodStart: r.current_period_start,
     currentPeriodEnd: r.current_period_end,
     renewalAnchor: r.renewal_anchor,

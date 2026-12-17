@@ -14,6 +14,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Textarea,
 } from "@merqo/ui/primitives";
 import { ConfirmAdminAction } from "../../confirm-admin-action";
 import {
@@ -41,6 +42,7 @@ export function GrantSubscriptionForm({
   plans,
   today,
   founderSlotsLeft,
+  founderPlans,
   current,
   request,
 }: {
@@ -48,6 +50,7 @@ export function GrantSubscriptionForm({
   plans: SellablePlan[];
   today: string;
   founderSlotsLeft: number;
+  founderPlans: string[];
   current: string[];
   request: RequestPrefill | null;
 }) {
@@ -57,10 +60,13 @@ export function GrantSubscriptionForm({
     prefilled && request ? request.planSlug : (plans[0]?.slug ?? ""),
   );
   const [interval, setInterval] = useState<"month" | "year">("month");
+  const [founderInput, setFounderInput] = useState<boolean | null>(null);
   const [replaceCurrent, setReplaceCurrent] = useState(true);
   const [periodStart, setPeriodStart] = useState(today);
   const [anchorInput, setAnchorInput] = useState<string | null>(null);
 
+  const founderApplies = founderPlans.includes(slug);
+  const founder = founderApplies && (founderInput ?? true);
   const anchor = anchorInput ?? periodStart;
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -73,6 +79,7 @@ export function GrantSubscriptionForm({
         interval,
         periodStart,
         renewalAnchor: anchor,
+        founder,
         replaceCurrent,
         requestId: request?.id,
       });
@@ -136,9 +143,18 @@ export function GrantSubscriptionForm({
           onChange={(e) => setAnchorInput(e.target.value)}
         />
       </div>
-      <p className="self-end text-xs text-muted-foreground sm:col-span-2">
-        The price comes from the plan catalog. Founder pricing applies by itself
-        while the offer is open ({founderSlotsLeft} slots left).
+      <div className="flex items-center gap-3 self-end">
+        <Switch
+          id="sub-founder"
+          checked={founder}
+          onCheckedChange={setFounderInput}
+          disabled={!founderApplies}
+        />
+        <Label htmlFor="sub-founder">Grant as founder</Label>
+      </div>
+      <p className="text-xs text-muted-foreground sm:col-span-2">
+        The price comes from the plan catalog: Founders pricing only when this
+        switch is on and applies ({founderSlotsLeft} slots left).
       </p>
       {current.length > 0 && (
         <div className="flex items-center gap-3 sm:col-span-2">
@@ -215,6 +231,7 @@ export function RefundEndSubscriptionButton({
   subscriptionId: string;
   label: string;
 }) {
+  const [reason, setReason] = useState("");
   return (
     <ConfirmAdminAction
       trigger={
@@ -234,12 +251,25 @@ export function RefundEndSubscriptionButton({
         </>
       }
       description={
-        <>
-          Their kits drop to Free right away. Merqo does not move money: send
-          the refund yourself, this only records it.
-        </>
+        <span className="block space-y-3">
+          <span className="block">
+            Their kits drop to Free right away. Merqo does not move money: send
+            the refund yourself, this only records it.
+          </span>
+          <Label htmlFor="refund-reason" className="block">
+            Reason (optional)
+          </Label>
+          <Textarea
+            id="refund-reason"
+            value={reason}
+            maxLength={200}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </span>
       }
-      action={() => refundEndSubscriptionAction({ email, subscriptionId })}
+      action={() =>
+        refundEndSubscriptionAction({ email, subscriptionId, reason })
+      }
       successMessage={`Ended ${label} for ${email} and recorded the refund`}
       confirmLabel="Refund and end now"
       pendingLabel="Ending…"

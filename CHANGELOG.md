@@ -20,7 +20,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - Admin cancel now keeps the plan until the end of the paid period, then the vendor drops to Free with no 7-day grace; the vendor page shows "Pro until <date>, then Free". Needs migration `0056` (`subscriptions.cancel_at_period_end`). Switching plans still replaces the old plan at once.
-- Granting a subscription from the admin vendor page no longer trusts a price or founder flag from the form: the server quotes the catalog price and decides founder eligibility.
+- Granting a subscription from the admin vendor page no longer trusts a price from the form: the server quotes the catalog price and decides founder eligibility. A "Grant as founder" switch lets the admin opt out; a founder renewing their own plan keeps the founder price.
+- The daily `/api/cron/trials` run also closes subscriptions cancelled at period end once the period is over and reports `canceledAtPeriodEnd`.
 - Text sizes below the 12px floor now use `text-xs`: the feedback list and support message row labels, the vendor activity, kit card and metric list captions, the qkit preview heading, and the tour example label in `globals.css` (0.75rem).
 - `/api/plans` `founders` now carries `monthly_cents` and `annual_cents`, the locked Founders price read from `plans.founder_monthly_cents`.
 - Founder Telegram alerts for hub feedback and help requests are now sent by the server action after the insert, using `MERQO_FOUNDER_TELEGRAM_CHAT_ID`. Migration `0054` drops the `pg_net` triggers, so the bot token no longer passes through `pg_net`'s publicly readable queue. Rotate the bot token and set the new env var (see `docs/DEPLOY.md`). Alerts for submissions made through a kit's own `submit_support_message` or `submit_vendor_feedback` RPC call are no longer sent.

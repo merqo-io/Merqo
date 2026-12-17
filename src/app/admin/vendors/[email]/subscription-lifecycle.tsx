@@ -41,7 +41,6 @@ export function lifecycleBadge(
     return { label: `Paused until ${phase.endsOn}`, variant: "muted" };
   }
   if (phase.kind === "expired" && sub.status === "active") {
-    if (sub.cancelAtPeriodEnd) return { label: "Ended", variant: "muted" };
     return { label: "Lapsed", variant: "soft-destructive" };
   }
   return null;

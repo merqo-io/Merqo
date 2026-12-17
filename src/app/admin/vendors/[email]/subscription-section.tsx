@@ -146,6 +146,7 @@ export function SubscriptionSection({
   eventTerms,
   passUsage,
   founderCount,
+  founderPlans = [],
   founderNumber,
   today,
   request,
@@ -161,6 +162,8 @@ export function SubscriptionSection({
   eventTerms: PassTerms | null;
   passUsage: Record<string, EventPassUsageResult>;
   founderCount: number;
+  /** Plan slugs a grant to this vendor would price as Founders. */
+  founderPlans?: string[];
   founderNumber: number | null;
   today: string;
   request: (RequestPrefill & { kind: string }) | null;
@@ -266,6 +269,7 @@ export function SubscriptionSection({
             plans={plans}
             today={today}
             founderSlotsLeft={slotsLeft}
+            founderPlans={founderPlans}
             current={subscriptions
               .filter((s) => s.status === "active")
               .map((s) => planLabel(s.planSlug))}

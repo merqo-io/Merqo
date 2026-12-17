@@ -14,6 +14,7 @@ import {
   FounderClosedError,
   cancelEventPass,
   cancelSubscription,
+  closeLapsedCancellations,
   countFounders,
   endSubscriptionNow,
   findVendorId,
@@ -38,6 +39,7 @@ function chain(result: Result) {
   for (const m of [
     "select",
     "eq",
+    "lte",
     "order",
     "insert",
     "update",
@@ -320,12 +322,65 @@ describe("cancel and mint", () => {
     const patch = q.update.mock.calls[0][0];
     expect(patch).toMatchObject({ cancel_at_period_end: true });
     expect(patch).not.toHaveProperty("status");
+    expect(q.eq).toHaveBeenCalledWith("cancel_at_period_end", false);
     mocks.from.mockReturnValue(chain({ data: [] }));
     expect(await cancelSubscription("v1", "s1")).toBe(false);
     mocks.from.mockReturnValue(chain({ error: { message: "boom" } }));
     await expect(cancelSubscription("v1", "s1")).rejects.toThrow(
       "cancel subscription",
     );
+  });
+
+  it("closes cancelled rows whose period has ended and counts them", async () => {
+    const q = chain({ data: [{ id: "a" }, { id: "b" }] });
+    mocks.from.mockReturnValue(q);
+    const now = new Date("2026-12-20T00:00:00.000Z");
+    expect(await closeLapsedCancellations(now)).toBe(2);
+    expect(q.update).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "canceled" }),
+    );
+    expect(q.eq).toHaveBeenCalledWith("cancel_at_period_end", true);
+    expect(q.lte).toHaveBeenCalledWith("current_period_end", now.toISOString());
+    mocks.from.mockReturnValue(chain({ error: { message: "boom" } }));
+    await expect(closeLapsedCancellations(now)).rejects.toThrow(
+      "close lapsed cancellations",
+    );
+  });
+
+  it("reports a cancelled row past its period end as canceled before the sweep runs", async () => {
+    const base = {
+      id: "s1",
+      plan_slug: "qkit",
+      interval: "month",
+      status: "active",
+      current_period_start: "2026-01-01T00:00:00Z",
+      renewal_anchor: "2026-01-01T00:00:00Z",
+      locked_price_cents: 1990,
+      included_kits: ["qkit"],
+      source: "admin_manual",
+      founder: false,
+      founder_until: null,
+      scheduled_plan_slug: null,
+    };
+    mocks.from.mockReturnValue(
+      chain({
+        data: [
+          {
+            ...base,
+            current_period_end: "2020-02-01T00:00:00Z",
+            cancel_at_period_end: true,
+          },
+          {
+            ...base,
+            id: "s2",
+            current_period_end: "2099-02-01T00:00:00Z",
+            cancel_at_period_end: true,
+          },
+        ],
+      }),
+    );
+    const subs = await loadVendorSubscriptions("v1");
+    expect(subs.map((s) => s.status)).toEqual(["canceled", "active"]);
   });
 
   it("ends a subscription now only when a row changed", async () => {

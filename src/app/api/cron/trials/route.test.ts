@@ -2,6 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const runTrialSweep = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/entitlements/trial-start", () => ({ runTrialSweep }));
+const closeLapsedCancellations = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/entitlements/subscription-close", () => ({
+  closeLapsedCancellations,
+}));
 const runTrialReminders = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/entitlements/trial-reminder", () => ({ runTrialReminders }));
 
@@ -20,6 +24,7 @@ describe("GET /api/cron/trials", () => {
     vi.stubEnv("CRON_SECRET", "s3cret");
     runTrialSweep.mockResolvedValue({ checked: 2, started: 1 });
     runTrialReminders.mockResolvedValue({ due: 1, sent: 1, failed: 0 });
+    closeLapsedCancellations.mockResolvedValue(3);
   });
 
   it("rejects a request with no bearer token", async () => {
@@ -44,7 +49,19 @@ describe("GET /api/cron/trials", () => {
     expect(await res.json()).toEqual({
       checked: 2,
       started: 1,
+      canceledAtPeriodEnd: 3,
       reminders: { due: 1, sent: 1, failed: 0 },
+    });
+  });
+
+  it("still returns the sweep and reminders when closing cancellations throws", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    closeLapsedCancellations.mockRejectedValue(new Error("boom"));
+    const res = await call("Bearer s3cret");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      canceledAtPeriodEnd: null,
+      reminders: { due: 1 },
     });
   });
 

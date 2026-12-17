@@ -25,7 +25,8 @@ charges anyone; prices and payment stay manual until billing exists.
 - `trial-reminder.ts`, `trial-reminder.test.ts`: `runTrialReminders` emails vendors whose trial ends in 1 to 3 days, claiming `reminder_sent_at` before the send and releasing it if the send fails; skips when Resend env is unset. `trial-store.ts` holds `loadTrialsDueReminder`, `claimTrialReminder` and `releaseTrialReminder`.
 - `periods.ts`: `addMonths`, `periodEnd`, `founderUntil` (UTC calendar months,
   month-end clamped). `periods.test.ts` covers them.
-- `subscription-close.ts`: `cancelSubscription` (sets `cancel_at_period_end`) and `endSubscriptionNow` (sets `status = 'canceled'`), re-exported from `store.ts`; covered by `store.test.ts`.
+- `subscription-close.ts`: `cancelSubscription` (sets `cancel_at_period_end`, false on a repeat cancel), `endSubscriptionNow` (sets `status = 'canceled'`) and `closeLapsedCancellations` (the daily cron flips cancelled rows past their period end to `canceled`), re-exported from `store.ts`; covered by `store.test.ts`. The store loaders already report such a row as `canceled` in the gap before the sweep.
+- `founder-pricing.ts`, `founder-pricing.test.ts`: `founderPricingFor` / `loadFounderPricing` say whether a grant prices as a new Founders spot, a founder renewal (own active founder plan, no free spot needed) or not at all.
 - `store.ts`: service-client reads and writes for subscriptions, event passes,
   push state and the founder count (`FOUNDER_CAP` 20). `mintEventPass` takes an
   optional `id` so plan orders can fix a pass id before minting and find the

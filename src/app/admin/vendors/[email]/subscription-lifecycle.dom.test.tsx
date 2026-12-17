@@ -62,12 +62,11 @@ describe("lifecycleBadge", () => {
     );
   });
 
-  it("shows the scheduled end of a cancelled subscription, then Ended with no grace", () => {
+  it("shows the scheduled end of a cancelled subscription", () => {
     const cancelled = sub({ cancelAtPeriodEnd: true });
     expect(lifecycleBadge(cancelled, END - DAY)?.label).toBe(
       "LoopKit until 2026-12-01, then Free",
     );
-    expect(lifecycleBadge(cancelled, END + DAY)?.label).toBe("Ended");
   });
 
   it("marks a lapsed subscription after the grace week", () => {
