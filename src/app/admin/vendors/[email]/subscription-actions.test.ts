@@ -346,6 +346,18 @@ describe("grantSubscriptionAction", () => {
     );
   });
 
+  it("tells the store to clear founder when granting without it", async () => {
+    await grantSubscriptionAction(grant);
+    expect(mocks.grantSubscription).toHaveBeenLastCalledWith(
+      expect.objectContaining({ clearFounder: true }),
+    );
+    mocks.loadFounderPricing.mockResolvedValue("renewal");
+    await grantSubscriptionAction(grant);
+    expect(mocks.grantSubscription).toHaveBeenLastCalledWith(
+      expect.objectContaining({ clearFounder: false, founder: true }),
+    );
+  });
+
   it("allows an explicit founder grant monthly or yearly when it applies", async () => {
     mocks.loadFounderPricing.mockResolvedValue("new");
     await grantSubscriptionAction({ ...grant, founder: true });

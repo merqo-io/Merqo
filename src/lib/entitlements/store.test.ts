@@ -229,6 +229,25 @@ describe("grantSubscription", () => {
     founder: true,
   };
 
+  // The first query of every grant is the lapsed-cancellation sweep.
+  beforeEach(() => {
+    mocks.from.mockReturnValueOnce(chain({ data: [] }));
+  });
+
+  it("closes lapsed cancellations before looking for the row to renew", async () => {
+    const sweep = chain({ data: [] });
+    mocks.from.mockReset();
+    mocks.from
+      .mockReturnValueOnce(sweep)
+      .mockReturnValueOnce(chain({ data: null }))
+      .mockReturnValueOnce(chain({ data: { id: "new" } }));
+    await grantSubscription({ ...input, founder: false });
+    expect(sweep.update).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "canceled" }),
+    );
+    expect(mocks.from.mock.calls[0][0]).toBe("subscriptions");
+  });
+
   it("inserts a new subscription with the plan's kits and a founder window", async () => {
     const lookup = chain({ data: null });
     const write = chain({ data: { id: "new" } });
@@ -264,6 +283,17 @@ describe("grantSubscription", () => {
       interval: "year",
     });
     expect(write.eq).toHaveBeenCalledWith("id", "existing");
+  });
+
+  it("renews a founder row as a normal subscription when asked to clear founder", async () => {
+    const write = chain({ data: { id: "existing" } });
+    mocks.from
+      .mockReturnValueOnce(chain({ data: { id: "existing" } }))
+      .mockReturnValueOnce(write);
+    await grantSubscription({ ...input, founder: false, clearFounder: true });
+    expect(write.update).toHaveBeenCalledWith(
+      expect.objectContaining({ founder: false, founder_until: null }),
+    );
   });
 
   it("turns the founder cap trigger into FounderCapError", async () => {
@@ -309,7 +339,9 @@ describe("grantSubscription", () => {
       "grant subscription",
     );
 
-    mocks.from.mockReturnValueOnce(chain({ error: { message: "boom" } }));
+    mocks.from
+      .mockReturnValueOnce(chain({ data: [] }))
+      .mockReturnValueOnce(chain({ error: { message: "boom" } }));
     await expect(grantSubscription(input)).rejects.toThrow("subscription read");
   });
 });
@@ -339,6 +371,7 @@ describe("cancel and mint", () => {
     expect(q.update).toHaveBeenCalledWith(
       expect.objectContaining({ status: "canceled" }),
     );
+    expect(q.eq).toHaveBeenCalledWith("status", "active");
     expect(q.eq).toHaveBeenCalledWith("cancel_at_period_end", true);
     expect(q.lte).toHaveBeenCalledWith("current_period_end", now.toISOString());
     mocks.from.mockReturnValue(chain({ error: { message: "boom" } }));

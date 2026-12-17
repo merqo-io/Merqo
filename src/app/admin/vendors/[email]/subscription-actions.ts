@@ -193,6 +193,7 @@ export async function grantSubscriptionAction(
       periodStart: utcDay(data.periodStart),
       renewalAnchor: utcDay(data.renewalAnchor),
       founder,
+      clearFounder: !founder,
     });
     await recordAudit(user.id, "grant_subscription", subscriptionId, {
       email: data.email,

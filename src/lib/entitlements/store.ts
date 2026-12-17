@@ -6,7 +6,10 @@ import type { EventPassInput, SubscriptionInput } from "./derive";
 import type { PauseWindow } from "./lifecycle";
 import { syncRowGrantsAccess } from "./sync-access";
 import { founderUntil, periodEnd } from "./periods";
-import { endSubscriptionNow } from "./subscription-close";
+import {
+  closeLapsedCancellations,
+  endSubscriptionNow,
+} from "./subscription-close";
 
 export {
   cancelSubscription,
@@ -300,6 +303,8 @@ export interface GrantInput {
   periodStart: Date;
   renewalAnchor: Date;
   founder: boolean;
+  /** Renew an existing founder row as a normal subscription. */
+  clearFounder?: boolean;
 }
 
 /** Create the vendor's subscription to a plan, or update the active one in
@@ -318,7 +323,13 @@ export async function grantSubscription(input: GrantInput): Promise<string> {
   const founderFields = input.founder
     ? { founder: true, founder_until: founderUntil(start).toISOString() }
     : {};
+  const founderReset = input.clearFounder
+    ? { founder: false, founder_until: null }
+    : {};
 
+  // A lapsed cancel-scheduled row is still 'active' until the daily sweep and
+  // would be reused here; closing it first lets the grant insert a fresh row.
+  await closeLapsedCancellations();
   const { data: existing, error: readError } = await supabase
     .from("subscriptions")
     .select("id")
@@ -333,6 +344,7 @@ export async function grantSubscription(input: GrantInput): Promise<string> {
         .from("subscriptions")
         .update({
           ...fields,
+          ...founderReset,
           ...founderFields,
           scheduled_plan_slug: null,
           cancel_at_period_end: false,

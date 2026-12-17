@@ -17,8 +17,8 @@ function authorized(request: Request): boolean {
 }
 
 /** Daily Vercel cron: start trials for qkit vendors whose first order has
- *  happened since the last run, then close cancelled subscriptions whose period ended and email vendors
- *  whose trial ends in 3 days. */
+ *  happened since the last run, then close cancelled subscriptions whose
+ *  period ended, then email vendors whose trial ends in 3 days. */
 export async function GET(request: Request): Promise<Response> {
   if (!authorized(request)) {
     return NextResponse.json(
