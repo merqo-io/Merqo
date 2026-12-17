@@ -17,6 +17,8 @@ values
 
 select has_table('merqo', 'subscription_pauses', 'subscription_pauses exists');
 select has_column('merqo', 'subscriptions', 'scheduled_plan_slug', 'subscriptions can hold a scheduled plan');
+select has_column('merqo', 'subscriptions', 'cancel_at_period_end', 'subscriptions can be set to end at period end');
+select is((select cancel_at_period_end from merqo.subscriptions where id = '47aaaaaa-0000-0000-0000-000000000001'), false, 'cancel_at_period_end defaults to false');
 select ok((select relrowsecurity from pg_class where oid = 'merqo.subscription_pauses'::regclass),
   'subscription_pauses has row level security on');
 select ok(not has_function_privilege('authenticated', 'merqo.pause_subscription(uuid, date, date, text, uuid)', 'EXECUTE'),

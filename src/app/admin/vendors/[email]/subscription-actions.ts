@@ -11,6 +11,7 @@ import {
   FounderClosedError,
   cancelEventPass,
   cancelSubscription,
+  endSubscriptionNow,
   findVendorId,
   grantSubscription,
   loadVendorEventPasses,
@@ -18,8 +19,8 @@ import {
   mintEventPass,
   settleEventPass,
 } from "@/lib/entitlements/store";
-import { FOUNDER_PLANS } from "@/lib/entitlements/founder";
-import { annualCents, eventPassTopUpCents } from "@/lib/pricing/calc";
+import { eventPassTopUpCents } from "@/lib/pricing/calc";
+import { founderEligible, orderAmountCents } from "@/lib/plan-orders/service";
 import { syncVendorEntitlements } from "@/lib/entitlements/push";
 import { closeRequest, getPendingRequest } from "@/lib/subscription-requests";
 
@@ -38,12 +39,16 @@ const grantSchema = z.object({
   email: emailSchema,
   planSlug: z.string().min(1),
   interval: z.enum(["month", "year"]),
-  priceCents: z.number().int().min(0),
   periodStart: dateSchema,
   renewalAnchor: dateSchema,
-  founder: z.boolean(),
   replaceCurrent: z.boolean().default(true),
   requestId: uuidSchema.optional(),
+});
+
+const refundSchema = z.object({
+  email: emailSchema,
+  subscriptionId: uuidSchema,
+  reason: z.string().trim().max(200).default(""),
 });
 
 const cancelSchema = z.object({
@@ -64,13 +69,6 @@ const repushSchema = z.object({ email: emailSchema });
 
 function isSellable(plan: Plan): boolean {
   return plan.active && ["kit", "bundle"].includes(plan.kind);
-}
-
-function defaultPriceCents(
-  monthlyCents: number,
-  interval: "month" | "year",
-): number {
-  return interval === "year" ? annualCents(monthlyCents) : monthlyCents;
 }
 
 /** Renewing a subscription that has a downgrade scheduled grants the
@@ -119,7 +117,7 @@ async function cancelSuperseded(
   const subs = await loadVendorSubscriptions(vendorId);
   for (const sub of subs) {
     if (sub.id === keepId || sub.status !== "active") continue;
-    if (await cancelSubscription(vendorId, sub.id)) {
+    if (await endSubscriptionNow(vendorId, sub.id)) {
       await recordAudit(adminId, "cancel_subscription", sub.id, {
         email,
         replaced_by: keepId,
@@ -163,15 +161,11 @@ export async function grantSubscriptionAction(
     }
     const plan = await effectivePlan(vendorId, requested, catalog);
     const applied = plan !== requested;
-    if (data.founder && !FOUNDER_PLANS.includes(plan.slug)) {
-      return {
-        success: false,
-        error: "Founders need a Pro subscription.",
-      };
+    const founder = await founderEligible(vendorId, plan);
+    const priceCents = orderAmountCents(plan, data.interval, founder);
+    if (priceCents === null) {
+      return { success: false, error: "That plan is not on sale." };
     }
-    const priceCents = applied
-      ? defaultPriceCents(plan.monthlyCents, data.interval)
-      : data.priceCents;
     const subscriptionId = await grantSubscription({
       vendorId,
       plan,
@@ -179,14 +173,14 @@ export async function grantSubscriptionAction(
       priceCents,
       periodStart: utcDay(data.periodStart),
       renewalAnchor: utcDay(data.renewalAnchor),
-      founder: data.founder,
+      founder,
     });
     await recordAudit(user.id, "grant_subscription", subscriptionId, {
       email: data.email,
       plan: plan.slug,
       interval: data.interval,
       price_cents: priceCents,
-      founder: data.founder,
+      founder,
       scheduled_change_applied: applied,
     });
     let replaced = true;
@@ -243,6 +237,35 @@ export async function cancelSubscriptionAction(
     return { success: true };
   } catch (err) {
     console.error("cancelSubscriptionAction failed", err);
+    return { success: false, error: GENERIC_ERROR };
+  }
+}
+
+/** Records a refund the owner paid by hand (Merqo moves no money) and ends
+ *  the plan at once, unlike cancel which runs to the end of the paid period. */
+export async function refundEndSubscriptionAction(
+  input: z.input<typeof refundSchema>,
+): Promise<ActionResult> {
+  const { user } = await requireMerqoTeam();
+  const parsed = refundSchema.safeParse(input);
+  if (!parsed.success) return { success: false, error: "Pick a subscription." };
+  const data = parsed.data;
+  try {
+    const vendorId = await findVendorId(data.email);
+    if (
+      !vendorId ||
+      !(await endSubscriptionNow(vendorId, data.subscriptionId))
+    ) {
+      return { success: false, error: "That subscription is already closed." };
+    }
+    await recordAudit(user.id, "refund_end_subscription", data.subscriptionId, {
+      email: data.email,
+      reason: data.reason,
+    });
+    await afterChange({ id: vendorId, email: data.email });
+    return { success: true };
+  } catch (err) {
+    console.error("refundEndSubscriptionAction failed", err);
     return { success: false, error: GENERIC_ERROR };
   }
 }

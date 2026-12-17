@@ -15,6 +15,7 @@ import {
   cancelEventPass,
   cancelSubscription,
   countFounders,
+  endSubscriptionNow,
   findVendorId,
   grantSubscription,
   loadFounderNumber,
@@ -312,18 +313,33 @@ describe("grantSubscription", () => {
 });
 
 describe("cancel and mint", () => {
-  it("cancels a subscription only when a row changed", async () => {
+  it("cancels at period end without touching the status", async () => {
     const q = chain({ data: [{ id: "s1" }] });
     mocks.from.mockReturnValue(q);
     expect(await cancelSubscription("v1", "s1")).toBe(true);
-    expect(q.update).toHaveBeenCalledWith(
-      expect.objectContaining({ status: "canceled" }),
-    );
+    const patch = q.update.mock.calls[0][0];
+    expect(patch).toMatchObject({ cancel_at_period_end: true });
+    expect(patch).not.toHaveProperty("status");
     mocks.from.mockReturnValue(chain({ data: [] }));
     expect(await cancelSubscription("v1", "s1")).toBe(false);
     mocks.from.mockReturnValue(chain({ error: { message: "boom" } }));
     await expect(cancelSubscription("v1", "s1")).rejects.toThrow(
       "cancel subscription",
+    );
+  });
+
+  it("ends a subscription now only when a row changed", async () => {
+    const q = chain({ data: [{ id: "s1" }] });
+    mocks.from.mockReturnValue(q);
+    expect(await endSubscriptionNow("v1", "s1")).toBe(true);
+    expect(q.update).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "canceled" }),
+    );
+    mocks.from.mockReturnValue(chain({ data: [] }));
+    expect(await endSubscriptionNow("v1", "s1")).toBe(false);
+    mocks.from.mockReturnValue(chain({ error: { message: "boom" } }));
+    await expect(endSubscriptionNow("v1", "s1")).rejects.toThrow(
+      "end subscription",
     );
   });
 

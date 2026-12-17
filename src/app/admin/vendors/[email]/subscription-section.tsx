@@ -26,6 +26,7 @@ import {
 import {
   CancelEventPassButton,
   CancelSubscriptionButton,
+  RefundEndSubscriptionButton,
   GrantSubscriptionForm,
   MintEventPassForm,
   RepushButton,
@@ -224,12 +225,21 @@ export function SubscriptionSection({
                     </p>
                   </div>
                   {s.status === "active" && (
-                    <CancelSubscriptionButton
-                      email={email}
-                      subscriptionId={s.id}
-                      label={planLabel(s.planSlug)}
-                      requestId={request?.id}
-                    />
+                    <div className="flex flex-wrap items-center gap-1">
+                      {!s.cancelAtPeriodEnd && (
+                        <CancelSubscriptionButton
+                          email={email}
+                          subscriptionId={s.id}
+                          label={planLabel(s.planSlug)}
+                          requestId={request?.id}
+                        />
+                      )}
+                      <RefundEndSubscriptionButton
+                        email={email}
+                        subscriptionId={s.id}
+                        label={planLabel(s.planSlug)}
+                      />
+                    </div>
                   )}
                   <SubscriptionLifecycle
                     email={email}

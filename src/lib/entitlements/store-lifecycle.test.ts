@@ -73,11 +73,10 @@ beforeEach(() => {
 });
 
 describe("upgradeSubscription", () => {
-  it("inserts the new plan on the same period, then closes the old row", async () => {
+  it("inserts the new plan on the same period, then closes the old row at once", async () => {
     const write = chain({ data: { id: "new" } });
-    mocks.from
-      .mockReturnValueOnce(write)
-      .mockReturnValueOnce(chain({ data: [{ id: "s1" }] }));
+    const close = chain({ data: [{ id: "s1" }] });
+    mocks.from.mockReturnValueOnce(write).mockReturnValueOnce(close);
     const id = await upgradeSubscription({
       vendorId: "v1",
       from,
@@ -85,6 +84,9 @@ describe("upgradeSubscription", () => {
       priceCents: 1990,
     });
     expect(id).toBe("new");
+    expect(close.update).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "canceled" }),
+    );
     expect(write.insert).toHaveBeenCalledWith(
       expect.objectContaining({
         plan_slug: "qkit",

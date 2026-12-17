@@ -20,6 +20,16 @@ export function lifecycleBadge(
   nowMs: number,
 ): { label: string; variant: "soft-destructive" | "muted" } | null {
   const phase = subscriptionPhase(sub, nowMs);
+  if (
+    sub.status === "active" &&
+    sub.cancelAtPeriodEnd &&
+    phase.kind !== "expired"
+  ) {
+    return {
+      label: `${planLabel(sub.planSlug)} until ${sgDayKey(sub.currentPeriodEnd)}, then Free`,
+      variant: "muted",
+    };
+  }
   if (phase.kind === "grace") {
     const days = phase.daysLeft;
     return {
@@ -31,6 +41,7 @@ export function lifecycleBadge(
     return { label: `Paused until ${phase.endsOn}`, variant: "muted" };
   }
   if (phase.kind === "expired" && sub.status === "active") {
+    if (sub.cancelAtPeriodEnd) return { label: "Ended", variant: "muted" };
     return { label: "Lapsed", variant: "soft-destructive" };
   }
   return null;
