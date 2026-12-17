@@ -5,6 +5,9 @@ const mocks = vi.hoisted(() => ({
   maybeSingle: vi.fn(),
   rpc: vi.fn(),
   upsert: vi.fn(),
+  update: vi.fn(),
+  claimSelect: vi.fn(),
+  release: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -12,10 +15,13 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 import {
+  claimTrialReminder,
   loadTrialCandidates,
+  loadTrialsDueReminder,
   loadVendorTrial,
   markTrialChecked,
   overrideTrial,
+  releaseTrialReminder,
   setTrialUen,
   startTrial,
 } from "./trial-store";
@@ -26,6 +32,12 @@ beforeEach(() => {
     from: () => ({
       select: () => ({ eq: () => ({ maybeSingle: mocks.maybeSingle }) }),
       upsert: mocks.upsert,
+      update: (vals: unknown) => ({
+        eq: (col: string, id: string) =>
+          Object.assign(mocks.release(vals, col, id), {
+            is: () => ({ select: mocks.claimSelect }),
+          }),
+      }),
     }),
     rpc: mocks.rpc,
   });
@@ -153,5 +165,63 @@ describe("markTrialChecked", () => {
     await markTrialChecked("v1");
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
+  });
+});
+
+describe("trial reminder store", () => {
+  it("loadTrialsDueReminder maps rows and passes the window", async () => {
+    mocks.rpc.mockResolvedValueOnce({
+      data: [
+        { trial_id: "t1", email: "a@b.sg", ends_at: "2027-01-03T00:00:00Z" },
+      ],
+      error: null,
+    });
+    const from = new Date("2027-01-01T00:00:00Z");
+    const to = new Date("2027-01-03T00:00:00Z");
+    expect(await loadTrialsDueReminder(from, to)).toEqual([
+      { trialId: "t1", email: "a@b.sg", endsAt: "2027-01-03T00:00:00Z" },
+    ]);
+    expect(mocks.rpc).toHaveBeenCalledWith("trials_due_reminder", {
+      p_from: from.toISOString(),
+      p_to: to.toISOString(),
+    });
+  });
+
+  it("claimTrialReminder is true only when a row was updated", async () => {
+    mocks.release.mockReturnValue(Promise.resolve());
+    mocks.claimSelect.mockResolvedValueOnce({
+      data: [{ id: "t1" }],
+      error: null,
+    });
+    expect(await claimTrialReminder("t1")).toBe(true);
+    mocks.claimSelect.mockResolvedValueOnce({ data: [], error: null });
+    expect(await claimTrialReminder("t1")).toBe(false);
+  });
+
+  it("claimTrialReminder throws on error", async () => {
+    mocks.release.mockReturnValue(Promise.resolve());
+    mocks.claimSelect.mockResolvedValueOnce({
+      data: null,
+      error: { message: "e" },
+    });
+    await expect(claimTrialReminder("t1")).rejects.toThrow(
+      "trial reminder claim: e",
+    );
+  });
+
+  it("releaseTrialReminder clears the claim and throws on error", async () => {
+    mocks.release.mockReturnValueOnce(Promise.resolve({ error: null }));
+    await releaseTrialReminder("t1");
+    expect(mocks.release).toHaveBeenCalledWith(
+      { reminder_sent_at: null },
+      "id",
+      "t1",
+    );
+    mocks.release.mockReturnValueOnce(
+      Promise.resolve({ error: { message: "e" } }),
+    );
+    await expect(releaseTrialReminder("t1")).rejects.toThrow(
+      "trial reminder release: e",
+    );
   });
 });
