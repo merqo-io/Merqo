@@ -52,6 +52,35 @@ select is((select count(*)::int from merqo.trial_candidates(25) where email = 't
   'a qkit vendor with no trial is a sweep candidate');
 select is((select count(*)::int from merqo.trial_candidates(0)), 0, 'the sweep limit is honoured');
 
+-- 0055 trials_due_reminder: window, paid-subscriber exclusion, claim marker
+insert into auth.users (id, instance_id, aud, role, email)
+select ('46000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid,
+       '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rem-' || n || '@test.local'
+from generate_series(11, 15) n;
+insert into merqo.trials (vendor_id, email_normalized, status, first_order_at, started_at, ends_at)
+select ('46000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, 'rem' || n || '@x.test', 'active',
+       now() - interval '27 days', now() - interval '27 days', now() + interval '2 days'
+from generate_series(11, 15) n;
+insert into merqo.subscriptions (vendor_id, plan_slug, interval, status, current_period_start, current_period_end, renewal_anchor, locked_price_cents, source)
+values
+  ('46000000-0000-0000-0000-000000000012', 'loopkit', 'month', 'active', now() - interval '10 days', now() + interval '20 days', now() + interval '20 days', 1490, 'admin_manual'),
+  ('46000000-0000-0000-0000-000000000013', 'loopkit', 'month', 'expired', now() - interval '40 days', now() - interval '10 days', now() - interval '10 days', 1490, 'admin_manual'),
+  ('46000000-0000-0000-0000-000000000014', 'loopkit', 'month', 'active', now() - interval '40 days', now() - interval '3 days', now() - interval '3 days', 1490, 'admin_manual');
+
+select is((select count(*)::int from merqo.trials_due_reminder(now() + interval '1 day', now() + interval '3 days') where email = 'rem-11@test.local'), 1,
+  'a trial ending in the window with no subscription is due');
+select is((select count(*)::int from merqo.trials_due_reminder(now() + interval '1 day', now() + interval '3 days') where email = 'rem-12@test.local'), 0,
+  'a vendor with an active paid subscription is not reminded');
+select is((select count(*)::int from merqo.trials_due_reminder(now() + interval '1 day', now() + interval '3 days') where email = 'rem-13@test.local'), 1,
+  'an expired subscription does not exclude the vendor');
+select is((select count(*)::int from merqo.trials_due_reminder(now() + interval '1 day', now() + interval '3 days') where email = 'rem-14@test.local'), 0,
+  'a manual subscription inside its 7-day grace still excludes the vendor');
+select is((select count(*)::int from merqo.trials_due_reminder(now() + interval '3 days', now() + interval '4 days') where email = 'rem-11@test.local'), 0,
+  'a trial outside the window is not due');
+update merqo.trials set reminder_sent_at = now() where vendor_id = '46000000-0000-0000-0000-000000000011';
+select is((select count(*)::int from merqo.trials_due_reminder(now() + interval '1 day', now() + interval '3 days') where email = 'rem-11@test.local'), 0,
+  'a claimed trial is not due again');
+
 set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', '46000000-0000-0000-0000-000000000001', 'role', 'authenticated')::text, true);
 select is((select count(*)::int from merqo.trials), 0, 'a vendor reads no trial rows');

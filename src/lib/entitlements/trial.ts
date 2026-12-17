@@ -1,5 +1,8 @@
 export const TRIAL_DAYS = 30;
 export const TRIAL_LOOKUPS_PER_RUN = 25;
+export const TRIAL_REMINDER_DAYS = 3;
+// Wider than one day so a late or skipped cron run cannot miss a trial.
+export const TRIAL_REMINDER_MIN_DAYS = 1;
 
 const DAY_MS = 86_400_000;
 const GMAIL_DOMAINS = new Set(["gmail.com", "googlemail.com"]);
