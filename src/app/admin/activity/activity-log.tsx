@@ -15,6 +15,7 @@ const ACTION_LABELS: Record<string, string> = {
   view_vendor: "Viewed vendor",
   grant_subscription: "Granted subscription",
   cancel_subscription: "Cancelled subscription",
+  refund_end_subscription: "Refunded and ended subscription",
   mint_event_pass: "Minted event pass",
   cancel_event_pass: "Cancelled event pass",
   repush_entitlements: "Re-pushed entitlements",

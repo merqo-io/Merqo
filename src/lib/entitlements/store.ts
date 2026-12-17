@@ -6,6 +6,16 @@ import type { EventPassInput, SubscriptionInput } from "./derive";
 import type { PauseWindow } from "./lifecycle";
 import { syncRowGrantsAccess } from "./sync-access";
 import { founderUntil, periodEnd } from "./periods";
+import {
+  closeLapsedCancellations,
+  endSubscriptionNow,
+} from "./subscription-close";
+
+export {
+  cancelSubscription,
+  closeLapsedCancellations,
+  endSubscriptionNow,
+} from "./subscription-close";
 
 // Every caller gates with requireMerqoTeam() first (or acts on the signed-in
 // vendor's own id); these helpers run through the service client.
@@ -68,7 +78,7 @@ export interface SyncRow {
 }
 
 const SUBSCRIPTION_COLUMNS =
-  "id, plan_slug, interval, status, current_period_start, current_period_end, renewal_anchor, locked_price_cents, included_kits, source, founder, founder_until, scheduled_plan_slug, subscription_pauses(id, starts_on, ends_on, reason)";
+  "id, plan_slug, interval, status, current_period_start, current_period_end, renewal_anchor, locked_price_cents, included_kits, source, founder, founder_until, scheduled_plan_slug, cancel_at_period_end, subscription_pauses(id, starts_on, ends_on, reason)";
 
 type SubscriptionDbRow = {
   id: string;
@@ -84,6 +94,7 @@ type SubscriptionDbRow = {
   founder: boolean;
   founder_until: string | null;
   scheduled_plan_slug: string | null;
+  cancel_at_period_end: boolean;
   subscription_pauses?: {
     id: string;
     starts_on: string;
@@ -92,12 +103,22 @@ type SubscriptionDbRow = {
   }[];
 };
 
+/** A cancelled-at-period-end row stays 'active' in the database until the
+ *  daily sweep closes it; readers must not see it as active in that gap. */
+function effectiveStatus(r: SubscriptionDbRow): string {
+  return r.status === "active" &&
+    r.cancel_at_period_end &&
+    Date.parse(r.current_period_end) <= Date.now()
+    ? "canceled"
+    : r.status;
+}
+
 function toSubscription(r: SubscriptionDbRow): SubscriptionRow {
   return {
     id: r.id,
     planSlug: r.plan_slug,
     interval: r.interval,
-    status: r.status,
+    status: effectiveStatus(r),
     currentPeriodStart: r.current_period_start,
     currentPeriodEnd: r.current_period_end,
     renewalAnchor: r.renewal_anchor,
@@ -107,6 +128,7 @@ function toSubscription(r: SubscriptionDbRow): SubscriptionRow {
     founder: r.founder,
     founderUntil: r.founder_until,
     scheduledPlanSlug: r.scheduled_plan_slug,
+    cancelAtPeriodEnd: r.cancel_at_period_end,
     pauses: (r.subscription_pauses ?? []).map((p) => ({
       id: p.id,
       startsOn: p.starts_on,
@@ -281,6 +303,8 @@ export interface GrantInput {
   periodStart: Date;
   renewalAnchor: Date;
   founder: boolean;
+  /** Renew an existing founder row as a normal subscription. */
+  clearFounder?: boolean;
 }
 
 /** Create the vendor's subscription to a plan, or update the active one in
@@ -299,7 +323,13 @@ export async function grantSubscription(input: GrantInput): Promise<string> {
   const founderFields = input.founder
     ? { founder: true, founder_until: founderUntil(start).toISOString() }
     : {};
+  const founderReset = input.clearFounder
+    ? { founder: false, founder_until: null }
+    : {};
 
+  // A lapsed cancel-scheduled row is still 'active' until the daily sweep and
+  // would be reused here; closing it first lets the grant insert a fresh row.
+  await closeLapsedCancellations();
   const { data: existing, error: readError } = await supabase
     .from("subscriptions")
     .select("id")
@@ -314,8 +344,10 @@ export async function grantSubscription(input: GrantInput): Promise<string> {
         .from("subscriptions")
         .update({
           ...fields,
+          ...founderReset,
           ...founderFields,
           scheduled_plan_slug: null,
+          cancel_at_period_end: false,
           updated_at: new Date().toISOString(),
         })
         .eq("id", existing.id)
@@ -351,23 +383,6 @@ export async function grantSubscription(input: GrantInput): Promise<string> {
   return data.id as string;
 }
 
-/** Cancel one of the vendor's active subscriptions; false if it was not theirs. */
-export async function cancelSubscription(
-  vendorId: string,
-  subscriptionId: string,
-): Promise<boolean> {
-  const supabase = await createServiceClient();
-  const { data, error } = await supabase
-    .from("subscriptions")
-    .update({ status: "canceled", updated_at: new Date().toISOString() })
-    .eq("id", subscriptionId)
-    .eq("vendor_id", vendorId)
-    .eq("status", "active")
-    .select("id");
-  if (error) throw new Error(`cancel subscription: ${error.message}`);
-  return (data ?? []).length > 0;
-}
-
 /** Move a subscription to a dearer plan now, keeping its period and billing
  *  date: the new row is written first so a failure never leaves the vendor
  *  with no plan. */
@@ -395,7 +410,7 @@ export async function upgradeSubscription(input: {
     .select("id")
     .single();
   if (error) throw new Error(`upgrade subscription: ${error.message}`);
-  if (!(await cancelSubscription(input.vendorId, input.from.id))) {
+  if (!(await endSubscriptionNow(input.vendorId, input.from.id))) {
     throw new Error("upgrade subscription: old plan was already closed");
   }
   return data.id as string;

@@ -13,6 +13,7 @@ export interface SubscriptionInput {
   source: string;
   pauses?: PauseWindow[];
   scheduledPlanSlug?: string | null;
+  cancelAtPeriodEnd?: boolean;
 }
 
 export interface EventPassInput {

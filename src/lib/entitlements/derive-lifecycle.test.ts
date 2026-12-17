@@ -106,3 +106,34 @@ describe("deriveEntitlements grace and pauses", () => {
     expect(run([paused]).printkit.tier).toBe("free");
   });
 });
+
+describe("deriveEntitlements cancel at period end", () => {
+  it("keeps the grant until the period end and pushes that as valid_until", () => {
+    const out = run([sub({ cancelAtPeriodEnd: true })]);
+    expect(out.qkit.tier).toBe("qkit");
+    expect(out.qkit.valid_until).toBe(FUTURE);
+  });
+
+  it("drops to free the moment the period ends, with no admin_manual grace", () => {
+    expect(run([lapsed(0, { cancelAtPeriodEnd: true })]).qkit.tier).toBe(
+      "free",
+    );
+    expect(run([lapsed(1, { cancelAtPeriodEnd: true })]).qkit.tier).toBe(
+      "free",
+    );
+  });
+
+  it("grants nothing while paused", () => {
+    const out = run([
+      sub({
+        cancelAtPeriodEnd: true,
+        pauses: [{ startsOn: "2026-11-05", endsOn: "2026-11-15" }],
+      }),
+    ]);
+    expect(out.qkit.tier).toBe("free");
+  });
+
+  it("an immediately ended (refunded) subscription grants nothing", () => {
+    expect(run([sub({ status: "canceled" })]).qkit.tier).toBe("free");
+  });
+});

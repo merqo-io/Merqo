@@ -52,16 +52,15 @@ own admin console separately.
   and both stored cancel spellings display as "Cancelled"
   (`subscription-labels.ts`, with `subscription-labels.test.ts`).
 - `subscription-controls.tsx`: client controls. `GrantSubscriptionForm` (active
-  plans only, price defaulting from the catalog via `annualCents` for annual,
-  founder switch locked at 0 slots left (turning it on selects the annual interval and ten months of the plan price, S$199 for Pro), a "Replace current plan" switch when an active plan exists, period start and renewal anchor),
-  `CancelSubscriptionButton`, `MintEventPassForm`, `CancelEventPassButton`,
+  plans only; a "Grant as founder" switch (on by default when it applies, locked off otherwise) and no price field; a "Replace current plan" switch when an active plan exists, period start and renewal anchor),
+  `CancelSubscriptionButton` (confirm, then the plan runs to the end of the paid period), `RefundEndSubscriptionButton` (confirm with an optional reason, ends it now and records a refund),
+  `MintEventPassForm`, `CancelEventPassButton`,
   `RepushButton`. Plan names come from `planLabel` (`qkit` shows as Pro). `subscription-controls.dom.test.tsx` covers them.
-- `subscription-actions.ts`: (founder plans come from `FOUNDER_PLANS` in `src/lib/entitlements/founder.ts`) zod-validated, team-gated server actions
-  (`grantSubscriptionAction`, `cancelSubscriptionAction`, `mintEventPassAction`,
+- `subscription-actions.ts`: zod-validated, team-gated server actions
+  (`grantSubscriptionAction`, `cancelSubscriptionAction`, `refundEndSubscriptionAction`, `mintEventPassAction`,
   `cancelEventPassAction`, `repushEntitlementsAction`). Each write is audited,
   pushes the vendor's entitlements to the kits and revalidates; a grant or cancel
-  that carries a `requestId` also resolves that request. A founder grant needs the `qkit` or `all_access` plan ("Founders need a Pro
-  subscription."), and a full founder cap shows "All 20 founder slots are taken." and a closed offer "The founder offer has closed." `subscription-actions.test.ts` covers them.
+  that carries a `requestId` also resolves that request. A grant takes no price: it comes from `orderAmountCents`, and founder pricing from `loadFounderPricing` (`src/lib/entitlements/founder-pricing.ts`), so a tampered form cannot change them. The optional `founder` flag is an opt-out: omitted it follows what applies, `false` always grants at list price and claims no spot, `true` is rejected unless founder pricing applies. A founder renewing their own plan keeps the founder price and flag. Cancel sets `cancel_at_period_end` (Pro until the period end, then Free, no grace). `refundEndSubscriptionAction` ends the plan at once and audits `refund_end_subscription` with a reason; Merqo moves no money. A plan switch ends the old row at once (`endSubscriptionNow`). A full founder cap shows "All 20 founder slots are taken." and a closed offer "The founder offer has closed." `subscription-actions.test.ts` covers them.
 - Event pass settle: for an active pass that has ended, `subscription-section.tsx`
   shows the cups read live from QKit (`getEventPassUsage`, loaded in `page.tsx`),
   the flat price, prepaid and top-up due, with a `SettleEventPassButton`. Usage

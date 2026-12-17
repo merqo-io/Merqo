@@ -145,8 +145,12 @@ vi.mock("./trial-actions", () => ({
   setTrialUenAction: vi.fn(),
   overrideTrialAction: vi.fn(),
 }));
+vi.mock("@/lib/entitlements/founder-offer", () => ({
+  loadFounderOffer: vi.fn().mockResolvedValue({ open: true }),
+}));
 vi.mock("./subscription-actions", () => ({
   settleEventPassAction: vi.fn(),
+  refundEndSubscriptionAction: vi.fn(),
   grantSubscriptionAction: vi.fn(),
   cancelSubscriptionAction: vi.fn(),
   mintEventPassAction: vi.fn(),

@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { closeLapsedCancellations } from "@/lib/entitlements/subscription-close";
 import { runTrialReminders } from "@/lib/entitlements/trial-reminder";
 import { runTrialSweep } from "@/lib/entitlements/trial-start";
 
@@ -16,7 +17,8 @@ function authorized(request: Request): boolean {
 }
 
 /** Daily Vercel cron: start trials for qkit vendors whose first order has
- *  happened since the last run, then email vendors whose trial ends in 3 days. */
+ *  happened since the last run, then close cancelled subscriptions whose
+ *  period ended, then email vendors whose trial ends in 3 days. */
 export async function GET(request: Request): Promise<Response> {
   if (!authorized(request)) {
     return NextResponse.json(
@@ -26,12 +28,22 @@ export async function GET(request: Request): Promise<Response> {
   }
   try {
     const sweep = await runTrialSweep();
+    // Runs before the reminders so a lapsed cancellation is not counted as paid.
+    const canceledAtPeriodEnd = await closeLapsedCancellations().catch(
+      (err) => {
+        console.error("closing lapsed cancellations failed", err);
+        return null;
+      },
+    );
     // A reminder failure must not turn a finished trial sweep into a 500.
     const reminders = await runTrialReminders().catch((err) => {
       console.error("trial reminders failed", err);
       return { error: "Reminders failed" };
     });
-    return NextResponse.json({ ...sweep, reminders }, { headers: NO_STORE });
+    return NextResponse.json(
+      { ...sweep, canceledAtPeriodEnd, reminders },
+      { headers: NO_STORE },
+    );
   } catch (err) {
     console.error("trials cron failed", err);
     return NextResponse.json(

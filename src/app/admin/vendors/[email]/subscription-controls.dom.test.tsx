@@ -7,6 +7,7 @@ import { toast } from "sonner";
 const actions = vi.hoisted(() => ({
   grantSubscriptionAction: vi.fn(),
   cancelSubscriptionAction: vi.fn(),
+  refundEndSubscriptionAction: vi.fn(),
   mintEventPassAction: vi.fn(),
   cancelEventPassAction: vi.fn(),
   repushEntitlementsAction: vi.fn(),
@@ -19,6 +20,7 @@ import {
   CancelSubscriptionButton,
   GrantSubscriptionForm,
   MintEventPassForm,
+  RefundEndSubscriptionButton,
   RepushButton,
 } from "./subscription-controls";
 
@@ -31,6 +33,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   actions.grantSubscriptionAction.mockResolvedValue({ success: true });
   actions.cancelSubscriptionAction.mockResolvedValue({ success: true });
+  actions.refundEndSubscriptionAction.mockResolvedValue({ success: true });
   actions.mintEventPassAction.mockResolvedValue({ success: true });
   actions.cancelEventPassAction.mockResolvedValue({ success: true });
 });
@@ -44,6 +47,7 @@ function grantForm(
       plans={plans}
       today="2026-11-02"
       founderSlotsLeft={5}
+      founderPlans={[]}
       current={[]}
       request={null}
       {...overrides}
@@ -51,17 +55,16 @@ function grantForm(
   );
 }
 
-it("submits the catalog price, today's dates and the first plan by default", async () => {
+it("submits today's dates and the first plan by default, with no price and founder off", async () => {
   const user = userEvent.setup();
   render(grantForm());
-  expect(screen.getByLabelText("Price charged (S$)")).toHaveValue(16);
+  expect(screen.queryByLabelText("Price charged (S$)")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Save subscription" }));
   await waitFor(() => expect(toast.success).toHaveBeenCalled());
   expect(actions.grantSubscriptionAction).toHaveBeenCalledWith({
     email: "v@x.com",
     planSlug: "qkit",
     interval: "month",
-    priceCents: 1600,
     periodStart: "2026-11-02",
     renewalAnchor: "2026-11-02",
     founder: false,
@@ -94,7 +97,6 @@ it("hides the replace switch when the vendor has no active plan", () => {
 it("prefills the plan from a request and sends its id", async () => {
   const user = userEvent.setup();
   render(grantForm({ request: { id: "req-1", planSlug: "all_access" } }));
-  expect(screen.getByLabelText("Price charged (S$)")).toHaveValue(36);
   await user.click(screen.getByRole("button", { name: "Save subscription" }));
   await waitFor(() =>
     expect(actions.grantSubscriptionAction).toHaveBeenCalled(),
@@ -104,58 +106,48 @@ it("prefills the plan from a request and sends its id", async () => {
   );
 });
 
-it("keeps a hand-edited price and renewal anchor, and sends the founder flag", async () => {
+it("defaults the founder switch on when it applies and sends the choice", async () => {
+  const user = userEvent.setup();
+  render(grantForm({ founderPlans: ["qkit"] }));
+  const toggle = screen.getByRole("switch", { name: "Grant as founder" });
+  expect(toggle).toBeChecked();
+  await user.click(screen.getByRole("button", { name: "Save subscription" }));
+  await waitFor(() =>
+    expect(actions.grantSubscriptionAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ founder: true }),
+    ),
+  );
+  await user.click(toggle);
+  await user.click(screen.getByRole("button", { name: "Save subscription" }));
+  await waitFor(() =>
+    expect(actions.grantSubscriptionAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ founder: false }),
+    ),
+  );
+});
+
+it("keeps the founder switch off and locked when it does not apply", () => {
+  render(grantForm());
+  const toggle = screen.getByRole("switch", { name: "Grant as founder" });
+  expect(toggle).not.toBeChecked();
+  expect(toggle).toBeDisabled();
+});
+
+it("keeps a hand-edited renewal anchor and states that the price comes from the catalog", async () => {
   const user = userEvent.setup();
   render(grantForm());
-  await user.click(screen.getByRole("switch"));
-  const price = screen.getByLabelText("Price charged (S$)");
-  await user.clear(price);
-  await user.type(price, "12.5");
+  expect(
+    screen.getByText(/price comes from the plan catalog/),
+  ).toHaveTextContent("5 slots left");
   const anchor = screen.getByLabelText("Renewal date anchor");
   await user.clear(anchor);
   await user.type(anchor, "2027-01-15");
   await user.click(screen.getByRole("button", { name: "Save subscription" }));
   await waitFor(() =>
-    expect(actions.grantSubscriptionAction).toHaveBeenCalled(),
+    expect(actions.grantSubscriptionAction).toHaveBeenCalledWith(
+      expect.objectContaining({ renewalAnchor: "2027-01-15" }),
+    ),
   );
-  expect(actions.grantSubscriptionAction).toHaveBeenCalledWith(
-    expect.objectContaining({
-      priceCents: 1250,
-      renewalAnchor: "2027-01-15",
-      founder: true,
-    }),
-  );
-});
-
-it("defaults a founder to the annual interval and ten months of the plan price", async () => {
-  const user = userEvent.setup();
-  render(grantForm({ plans: [{ slug: "qkit", monthlyCents: 1990 }] }));
-  await user.click(screen.getByRole("switch"));
-  expect(screen.getByLabelText("Price charged (S$)")).toHaveValue(199);
-  await user.click(screen.getByRole("button", { name: "Save subscription" }));
-  await waitFor(() =>
-    expect(actions.grantSubscriptionAction).toHaveBeenCalled(),
-  );
-  expect(actions.grantSubscriptionAction).toHaveBeenCalledWith(
-    expect.objectContaining({
-      founder: true,
-      interval: "year",
-      priceCents: 19900,
-    }),
-  );
-});
-
-it("switches the default price to ten months when billed annually", async () => {
-  const user = userEvent.setup();
-  render(grantForm());
-  await user.click(screen.getByRole("combobox", { name: "Billing interval" }));
-  await user.click(screen.getByRole("option", { name: "Annual (ten months)" }));
-  expect(screen.getByLabelText("Price charged (S$)")).toHaveValue(160);
-});
-
-it("locks the founder switch when no slots are left", () => {
-  render(grantForm({ founderSlotsLeft: 0 }));
-  expect(screen.getByRole("switch")).toBeDisabled();
 });
 
 it("shows the error when granting fails", async () => {
@@ -222,12 +214,40 @@ it("confirms before cancelling a subscription and passes the request id", async 
     screen.getByRole("button", { name: "Cancel Pro for v@x.com" }),
   );
   expect(actions.cancelSubscriptionAction).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Cancel subscription" }));
+  await user.click(
+    screen.getByRole("button", { name: "Cancel at period end" }),
+  );
   await waitFor(() =>
     expect(actions.cancelSubscriptionAction).toHaveBeenCalledWith({
       email: "v@x.com",
       subscriptionId: "sub-1",
       requestId: "req-1",
+    }),
+  );
+});
+
+it("confirms before refunding and ending a subscription now", async () => {
+  const user = userEvent.setup();
+  render(
+    <RefundEndSubscriptionButton
+      email="v@x.com"
+      subscriptionId="sub-1"
+      label="Pro"
+    />,
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Refund and end Pro now for v@x.com" }),
+  );
+  expect(actions.refundEndSubscriptionAction).not.toHaveBeenCalled();
+  await user.type(screen.getByLabelText("Reason (optional)"), "double charge");
+  await user.click(
+    screen.getByRole("button", { name: "Refund and end now", hidden: false }),
+  );
+  await waitFor(() =>
+    expect(actions.refundEndSubscriptionAction).toHaveBeenCalledWith({
+      email: "v@x.com",
+      subscriptionId: "sub-1",
+      reason: "double charge",
     }),
   );
 });

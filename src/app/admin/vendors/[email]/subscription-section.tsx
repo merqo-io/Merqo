@@ -26,6 +26,7 @@ import {
 import {
   CancelEventPassButton,
   CancelSubscriptionButton,
+  RefundEndSubscriptionButton,
   GrantSubscriptionForm,
   MintEventPassForm,
   RepushButton,
@@ -145,6 +146,7 @@ export function SubscriptionSection({
   eventTerms,
   passUsage,
   founderCount,
+  founderPlans = [],
   founderNumber,
   today,
   request,
@@ -160,6 +162,8 @@ export function SubscriptionSection({
   eventTerms: PassTerms | null;
   passUsage: Record<string, EventPassUsageResult>;
   founderCount: number;
+  /** Plan slugs a grant to this vendor would price as Founders. */
+  founderPlans?: string[];
   founderNumber: number | null;
   today: string;
   request: (RequestPrefill & { kind: string }) | null;
@@ -224,12 +228,21 @@ export function SubscriptionSection({
                     </p>
                   </div>
                   {s.status === "active" && (
-                    <CancelSubscriptionButton
-                      email={email}
-                      subscriptionId={s.id}
-                      label={planLabel(s.planSlug)}
-                      requestId={request?.id}
-                    />
+                    <div className="flex flex-wrap items-center gap-1">
+                      {!s.cancelAtPeriodEnd && (
+                        <CancelSubscriptionButton
+                          email={email}
+                          subscriptionId={s.id}
+                          label={planLabel(s.planSlug)}
+                          requestId={request?.id}
+                        />
+                      )}
+                      <RefundEndSubscriptionButton
+                        email={email}
+                        subscriptionId={s.id}
+                        label={planLabel(s.planSlug)}
+                      />
+                    </div>
                   )}
                   <SubscriptionLifecycle
                     email={email}
@@ -256,6 +269,7 @@ export function SubscriptionSection({
             plans={plans}
             today={today}
             founderSlotsLeft={slotsLeft}
+            founderPlans={founderPlans}
             current={subscriptions
               .filter((s) => s.status === "active")
               .map((s) => planLabel(s.planSlug))}
