@@ -7,8 +7,8 @@ import {
 
 describe("groupVendorGrants", () => {
   const names = new Map([
-    ["qkit", "Merqo qkit — Queue"],
-    ["loopkit", "Merqo loopkit — Loyalty"],
+    ["qkit", "QKit"],
+    ["loopkit", "LoopKit"],
   ]);
 
   it("groups multiple kit links under one vendor email", () => {
@@ -29,7 +29,7 @@ describe("groupVendorGrants", () => {
       [{ email: "a@x.com", product_slug: "qkit", status: "active" }],
       names,
     );
-    expect(out[0].kits[0].name).toBe("Merqo qkit — Queue");
+    expect(out[0].kits[0].name).toBe("QKit");
     const unknown = groupVendorGrants(
       [{ email: "a@x.com", product_slug: "ghostkit", status: "active" }],
       names,

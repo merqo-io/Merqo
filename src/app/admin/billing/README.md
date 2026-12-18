@@ -44,3 +44,5 @@ The billing page shows dates with `sgDayKey` and the cap field value with `cents
 The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`.
 
 The Record payment button is the shared `AsyncSubmitButton`, which shows "Recording…" while the payment saves.
+
+The payment method field is the shared `Select`, and the delete button is a red outline `xs` button.

@@ -11,3 +11,5 @@ The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` fro
 The kit badge text is sized in rem so the text-size setting scales it.
 
 Small labels use `text-xs`, the 12px floor, not an arbitrary size below it.
+
+Each per-kit NPS card is titled with the kit display name from `KITS`, falling back to the slug.

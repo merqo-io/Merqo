@@ -22,3 +22,5 @@ Data migrations that need pre-migration rows live in `supabase/migration-checks/
 The latest prepared migrations and fixtures still need local database execution; their presence is not a passing runtime result. Keep fixed pgTAP plans aligned with assertion counts; focused suites using `no_plan()` report their count automatically.
 
 [Repository README](../../README.md)
+
+`pricing-catalog.test.sql` also asserts no `merqo.products.name` contains an em dash (migration 0058).

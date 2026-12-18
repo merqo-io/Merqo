@@ -58,7 +58,10 @@ export function GrantForm({
         className="sm:max-w-xs"
       />
       <Select value={slug} onValueChange={setSlug}>
-        <SelectTrigger aria-label="Kit" className="sm:w-48">
+        <SelectTrigger
+          aria-label="Kit"
+          className="w-full sm:w-auto sm:min-w-40"
+        >
           <SelectValue placeholder="Select a kit" />
         </SelectTrigger>
         <SelectContent>
@@ -72,6 +75,11 @@ export function GrantForm({
       <Button type="submit" disabled={pending || !slug}>
         {pending ? "Granting…" : "Grant access"}
       </Button>
+      {!slug && (
+        <p className="self-center text-xs text-muted-foreground">
+          Pick a kit to grant access.
+        </p>
+      )}
     </form>
   );
 }

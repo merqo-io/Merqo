@@ -8,10 +8,10 @@ export function RevokeButton({ email, slug }: { email: string; slug: string }) {
       trigger={
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="xs"
           aria-label={`Revoke ${slug} from ${email}`}
-          className="text-muted-foreground hover:text-destructive"
+          className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
         >
           Revoke
         </Button>

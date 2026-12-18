@@ -173,3 +173,5 @@ The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` fro
 `product-tile.tsx`: an unreachable product keeps its name as an `h3` with the status badge beside it (outside the heading), and the compact `EmptyState` below says no live metrics.
 
 Small labels use `text-xs`, the 12px floor, not an arbitrary size below it.
+
+Kit names shown in admin dropdowns and tables come from `merqo.products.name`, which migration 0058 sets to the short form (QKit, LoopKit); the admin text uses "Merqo" capitalised.

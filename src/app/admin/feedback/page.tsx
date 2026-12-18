@@ -1,5 +1,6 @@
 import { requireMerqoTeam } from "@/lib/team";
 import { createServerClient } from "@/lib/supabase/server";
+import { KITS } from "@/lib/kits";
 import { NpsCard } from "@/components/nps-card";
 import { EmptyState, PageHeader } from "@merqo/ui";
 import {
@@ -103,7 +104,7 @@ export default async function AdminFeedbackPage() {
         [...byKit.entries()].map(([kitSlug, kitRows]) => (
           <NpsCard
             key={kitSlug}
-            title={kitSlug}
+            title={KITS.find((k) => k.slug === kitSlug)?.name ?? kitSlug}
             scores={kitRows.map((r) => r.nps)}
           />
         ))

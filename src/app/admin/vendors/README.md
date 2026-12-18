@@ -21,3 +21,5 @@ Empty states use the shared `EmptyState size="compact"` from `@merqo/ui`; there 
 Kit status badges in the vendor list use the shared `Badge` (`success` or `muted`).
 
 The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. Its `loading.tsx` uses `Skeleton` and the shared `ListSkeleton`.
+
+The kit and status filters size to their content (full width on mobile); the grant form hints "Pick a kit to grant access." while submit is disabled; the revoke button is a red outline `xs` button.

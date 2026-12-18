@@ -52,3 +52,5 @@ The plan-action boundary suite no longer uses `starter` as an upgrade target, si
 `kits.test.ts` asserts `PRICING_LINE` is the 30-day Pro trial line.
 
 `vendor.test.ts` expects kit tile names in display casing (for example QKit), while slugs stay lowercase.
+
+`vendor-grants.test.ts` fixtures use the short kit names set by migration 0058.

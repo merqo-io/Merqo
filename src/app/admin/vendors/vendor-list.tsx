@@ -49,7 +49,7 @@ export function VendorList({
           value={status}
           onValueChange={(v) => setStatus(v as GrantStatus | "all")}
         >
-          <SelectTrigger aria-label="Status" className="sm:w-40">
+          <SelectTrigger aria-label="Status" className="sm:w-auto sm:min-w-40">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -59,7 +59,7 @@ export function VendorList({
           </SelectContent>
         </Select>
         <Select value={slug} onValueChange={setSlug}>
-          <SelectTrigger aria-label="Kit" className="sm:w-40">
+          <SelectTrigger aria-label="Kit" className="sm:w-auto sm:min-w-40">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
