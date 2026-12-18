@@ -19,3 +19,12 @@ it("shows the pending label and disables the button while joining", async () => 
     await screen.findByRole("button", { name: "Joining…" }),
   ).toBeDisabled();
 });
+
+it("renders the kit select and the opt-in checkbox as form controls", () => {
+  const { container } = render(
+    <WaitlistForm kits={[{ slug: "qkit", name: "qkit" }]} initialSlug="qkit" />,
+  );
+  expect(screen.getByRole("combobox", { name: "Kit" })).toBeInTheDocument();
+  expect(container.querySelector('select[name="slug"]')).toHaveValue("qkit");
+  expect(screen.getByRole("checkbox")).not.toBeChecked();
+});

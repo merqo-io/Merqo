@@ -1,4 +1,4 @@
-import { InfoTooltip, formatMoney } from "@merqo/ui";
+import { ElevatedCard, InfoTooltip, formatMoney } from "@merqo/ui";
 import { RelativeTime } from "@/components/relative-time";
 import type { KitTile } from "@/lib/vendor";
 import type { KitSavings } from "@/lib/savings";
@@ -24,7 +24,7 @@ export function VendorKitCard({
   const paid = Boolean(tile.plan) && tile.plan !== "free";
   return (
     // primary treatment — this is the vendor's own live, active kit, not a pitch
-    <div className="rounded-xl border bg-card p-5 ring-1 ring-foreground/5 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
+    <ElevatedCard className="rounded-xl p-5 shadow-none ring-1 ring-foreground/5 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
       <div className="flex items-center justify-between gap-3">
         <h3 className="font-display text-lg font-bold">{tile.name}</h3>
         <div className="flex items-center gap-1.5">
@@ -91,6 +91,6 @@ export function VendorKitCard({
           Synced <RelativeTime value={tile.lastVerifiedAt} now={now} />
         </p>
       )}
-    </div>
+    </ElevatedCard>
   );
 }

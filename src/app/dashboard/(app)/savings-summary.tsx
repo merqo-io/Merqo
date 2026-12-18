@@ -1,4 +1,4 @@
-import { InfoTooltip, formatMoney } from "@merqo/ui";
+import { ElevatedCard, InfoTooltip, formatMoney } from "@merqo/ui";
 import type { VendorSavings } from "@/lib/savings";
 
 /** Page-level total of the per-card savings estimates — see
@@ -7,7 +7,7 @@ export function SavingsSummary({ totals }: { totals: VendorSavings }) {
   if (totals.perKit.length === 0) return null;
 
   return (
-    <div className="mt-4 rounded-xl border bg-card px-4 py-3 text-sm">
+    <ElevatedCard className="mt-4 rounded-xl px-4 py-3 text-sm">
       <p className="inline-flex flex-wrap items-center gap-1">
         Est.{" "}
         <span className="font-semibold text-foreground">
@@ -37,6 +37,6 @@ export function SavingsSummary({ totals }: { totals: VendorSavings }) {
         </p>
       )}
       <p className="mt-1 text-xs text-muted-foreground">Estimated</p>
-    </div>
+    </ElevatedCard>
   );
 }
