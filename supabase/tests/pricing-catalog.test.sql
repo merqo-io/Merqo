@@ -160,7 +160,7 @@ select is((select count(*)::int from merqo.plans), 7, 'the team reads inactive p
 select cmp_ok((select count(*)::int from merqo.subscriptions), '>=', 20, 'the team reads every subscription');
 reset role;
 
-select is((select count(*)::int from merqo.products where name like '%—%'), 0, 'no kit name contains an em dash');
+select is((select count(*)::int from merqo.products where position(chr(8212) in name) > 0), 0, 'no kit name contains an em dash');
 
 select * from finish();
 rollback;
