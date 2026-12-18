@@ -11,8 +11,15 @@ import { onboardingFunnel } from "@/lib/funnel";
 import { computeTrend, type Trend } from "@/lib/format";
 import { getTenantHealth } from "@/lib/tenant-health";
 import { cn } from "@merqo/ui/primitives";
-import { EmptyState, PageHeader, StatCard, formatMoney } from "@merqo/ui";
+import {
+  ElevatedCard,
+  EmptyState,
+  PageHeader,
+  StatCard,
+  formatMoney,
+} from "@merqo/ui";
 import { TrendIndicator } from "@/components/dashboard/trend-indicator";
+import { PagedList } from "./paged-list";
 import { OnboardingFunnelView } from "./onboarding-funnel";
 import { ProductTile } from "./product-tile";
 import { StatusBanner } from "./status-banner";
@@ -91,7 +98,7 @@ export default async function AdminOverviewPage() {
             Needs attention · {attention}
           </h2>
           {flaggedVendors > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/50 bg-card px-4 py-3 text-sm">
+            <ElevatedCard className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-destructive/50 px-4 py-3 text-sm shadow-none">
               <p>
                 {flaggedVendors} vendor{flaggedVendors === 1 ? "" : "s"} with
                 incidents or stuck work
@@ -102,29 +109,33 @@ export default async function AdminOverviewPage() {
               >
                 View health
               </Link>
-            </div>
+            </ElevatedCard>
           )}
-          {waitlist.map((w) => (
-            <div
-              key={`${w.email}-${w.kit.slug}`}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/50 bg-card px-4 py-3 text-sm"
-            >
-              <div className="min-w-0">
-                <Link
-                  href={`/admin/vendors/${encodeURIComponent(w.email)}`}
-                  className="truncate font-medium hover:underline"
-                >
-                  {w.email}
-                </Link>
-                <p className="font-mono text-xs text-muted-foreground">
-                  waitlisted for {w.kit.slug}
-                </p>
-              </div>
-            </div>
-          ))}
-          {openSupport.map((m) => (
-            <SupportMessageRow key={m.id} message={m} />
-          ))}
+          <PagedList as="div" className="space-y-3" pageSize={5}>
+            {waitlist.map((w) => (
+              <ElevatedCard
+                key={`${w.email}-${w.kit.slug}`}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-primary/50 px-4 py-3 text-sm shadow-none"
+              >
+                <div className="min-w-0">
+                  <Link
+                    href={`/admin/vendors/${encodeURIComponent(w.email)}`}
+                    className="truncate font-medium hover:underline"
+                  >
+                    {w.email}
+                  </Link>
+                  <p className="font-mono text-xs text-muted-foreground">
+                    waitlisted for {w.kit.slug}
+                  </p>
+                </div>
+              </ElevatedCard>
+            ))}
+          </PagedList>
+          <PagedList as="div" className="space-y-3" pageSize={5}>
+            {openSupport.map((m) => (
+              <SupportMessageRow key={m.id} message={m} />
+            ))}
+          </PagedList>
           {totals.pending_upgrade_requests > 0 && (
             <p className="text-sm text-muted-foreground">
               {totals.pending_upgrade_requests} upgrade request

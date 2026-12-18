@@ -1,5 +1,6 @@
-import { EmptyState, formatMoney } from "@merqo/ui";
+import { ElevatedCard, EmptyState, formatMoney } from "@merqo/ui";
 import type { PaymentRow } from "@/lib/entitlements/ledger";
+import { PagedList } from "../paged-list";
 import { DeletePaymentButton } from "./delete-payment-button";
 
 const METHOD_LABELS = {
@@ -27,11 +28,12 @@ export function PaymentList({
     );
   }
   return (
-    <ul className="mt-3 space-y-2">
+    <PagedList className="mt-3 space-y-2">
       {payments.map((p) => (
-        <li
+        <ElevatedCard
+          as="li"
           key={p.id}
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-3.5 text-sm shadow-sm"
+          className="flex flex-wrap items-center justify-between gap-2 p-3.5 text-sm"
         >
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-medium">{formatMoney(p.amountCents)}</span>
@@ -47,8 +49,8 @@ export function PaymentList({
             )}
           </span>
           <DeletePaymentButton id={p.id} email={email} />
-        </li>
+        </ElevatedCard>
       ))}
-    </ul>
+    </PagedList>
   );
 }

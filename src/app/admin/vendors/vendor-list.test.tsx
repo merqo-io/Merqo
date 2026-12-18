@@ -60,3 +60,34 @@ describe("VendorList search", () => {
     expect(screen.getByText("a@business.sg")).toBeInTheDocument();
   });
 });
+
+describe("VendorList paging", () => {
+  const many = Array.from({ length: 45 }, (_, i) => ({
+    email: `v${String(i + 1).padStart(2, "0")}@business.sg`,
+    kits: [{ slug: "qkit", name: "qkit", status: "active" as const }],
+  }));
+
+  it("shows 20 vendors per page and steps through the rest", () => {
+    render(
+      <VendorList grants={many} products={[{ slug: "qkit", name: "qkit" }]} />,
+    );
+    expect(screen.getByText("Page 1 of 3")).toBeInTheDocument();
+    expect(screen.getByText("v20@business.sg")).toBeInTheDocument();
+    expect(screen.queryByText("v21@business.sg")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByText("v21@business.sg")).toBeInTheDocument();
+    expect(screen.getByText("Page 2 of 3")).toBeInTheDocument();
+  });
+
+  it("returns to the first page when the search changes", () => {
+    render(
+      <VendorList grants={many} products={[{ slug: "qkit", name: "qkit" }]} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    fireEvent.change(screen.getByLabelText("Search by email"), {
+      target: { value: "v" },
+    });
+    expect(screen.getByText("Page 1 of 3")).toBeInTheDocument();
+    expect(screen.getByText("v01@business.sg")).toBeInTheDocument();
+  });
+});

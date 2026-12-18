@@ -1,6 +1,8 @@
 import { requireMerqoTeam } from "@/lib/team";
-import { PageHeader } from "@merqo/ui";
+import { PageHeader, Section } from "@merqo/ui";
+import { Badge } from "@merqo/ui/primitives";
 import { listTeamMembers } from "@/lib/admin";
+import { PagedList } from "../paged-list";
 import { AddTeamForm } from "./add-team-form";
 import { RemoveMember } from "./remove-member";
 
@@ -15,22 +17,21 @@ export default async function TeamPage() {
   return (
     <main className="mx-auto max-w-7xl space-y-8 px-5 py-8">
       <PageHeader eyebrow="Admin" title="Team">
-        merqo team members can see the overview, vendors, and this page.
+        Merqo team members can see and manage the whole admin: overview,
+        vendors, requests, products, print jobs, billing, feedback, activity and
+        this page.
       </PageHeader>
 
-      <section>
-        <h2 className="font-display text-lg font-bold">Add a member</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Add by email, the person must have signed in once first.
-        </p>
-        <div className="mt-3">
-          <AddTeamForm />
-        </div>
-      </section>
+      <Section
+        surface="none"
+        title="Add a member"
+        description="Add by email. The person must have signed in once."
+      >
+        <AddTeamForm />
+      </Section>
 
-      <section>
-        <h2 className="font-display text-lg font-bold">Members</h2>
-        <ul className="mt-3 space-y-2">
+      <Section surface="none" title="Members">
+        <PagedList className="space-y-2">
           {team.map((m) => (
             <li
               key={m.user_id}
@@ -40,9 +41,9 @@ export default async function TeamPage() {
               <span className="text-sm">
                 {m.email ?? m.user_id}
                 {m.user_id === user.id && (
-                  <span className="ml-2 text-xs text-muted-foreground">
-                    (you)
-                  </span>
+                  <Badge variant="muted" className="ml-2">
+                    You
+                  </Badge>
                 )}
               </span>
               {m.user_id !== user.id && (
@@ -50,8 +51,8 @@ export default async function TeamPage() {
               )}
             </li>
           ))}
-        </ul>
-      </section>
+        </PagedList>
+      </Section>
     </main>
   );
 }

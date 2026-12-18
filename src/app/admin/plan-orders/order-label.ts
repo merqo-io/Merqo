@@ -10,3 +10,24 @@ export function intervalLabel(
   if (planSlug === "event_pass") return null;
   return interval === "year" ? "yearly" : "monthly";
 }
+
+const PLAN_NAMES: Record<string, string> = { event_pass: "Event Pass" };
+
+/** Readable plan name: known slugs by name, others upper-cased first letter. */
+export function planLabel(planSlug: string): string {
+  const named = PLAN_NAMES[planSlug];
+  if (named) return named;
+  const text = planSlug.replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Order status for display, e.g. "paid_claimed" -> "Paid claimed". */
+export function statusLabel(status: string): string {
+  const text = status.replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** A long grant reference trimmed to its first segment for a compact row. */
+export function shortRef(ref: string): string {
+  return ref.length > 10 ? `${ref.slice(0, 8)}…` : ref;
+}

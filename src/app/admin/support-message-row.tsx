@@ -1,3 +1,4 @@
+import { ElevatedCard } from "@merqo/ui";
 import type { OpenSupportMessage } from "@/lib/support";
 import { ResolveSupportMessageButton } from "./resolve-support-message-button";
 
@@ -14,7 +15,7 @@ export function SupportMessageRow({
   message: OpenSupportMessage;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/50 bg-card px-4 py-3 text-sm">
+    <ElevatedCard className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-primary/50 px-4 py-3 text-sm shadow-none">
       <div className="min-w-0">
         <p className="truncate font-medium">{message.email ?? "Unknown"}</p>
         <p className="truncate text-xs text-muted-foreground">
@@ -25,6 +26,6 @@ export function SupportMessageRow({
         </p>
       </div>
       <ResolveSupportMessageButton id={message.id} />
-    </div>
+    </ElevatedCard>
   );
 }
