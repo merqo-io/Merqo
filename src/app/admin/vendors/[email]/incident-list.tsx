@@ -1,6 +1,6 @@
 import { RelativeTime } from "@/components/relative-time";
 import type { IncidentKind, VendorActivityPayload } from "@merqo/ui/contracts";
-import { Badge } from "@merqo/ui/primitives";
+import { StateBadge } from "./status-badges";
 
 const INCIDENT_LABELS: Record<IncidentKind, string> = {
   payment_callback_failed: "Payment callback failed",
@@ -44,12 +44,7 @@ export function IncidentList({
                 >
                   <span className="flex items-center gap-1.5">
                     {INCIDENT_LABELS[i.kind]}
-                    <Badge
-                      variant="soft-destructive"
-                      className="border-0 px-1.5 py-0"
-                    >
-                      ×{i.count}
-                    </Badge>
+                    <StateBadge tone="danger" label={`×${i.count}`} />
                   </span>
                   <span className="text-xs text-muted-foreground">
                     last <RelativeTime value={i.lastAt} now={now} />

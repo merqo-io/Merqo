@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { SubscriptionRow } from "@/lib/entitlements/store";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
@@ -65,7 +65,7 @@ describe("lifecycleBadge", () => {
   it("shows the scheduled end of a cancelled subscription", () => {
     const cancelled = sub({ cancelAtPeriodEnd: true });
     expect(lifecycleBadge(cancelled, END - DAY)?.label).toBe(
-      "LoopKit until 2026-12-01, then Free",
+      "LoopKit until 1 Dec 2026, then Free",
     );
   });
 
@@ -81,7 +81,7 @@ describe("lifecycleBadge", () => {
     });
     expect(
       lifecycleBadge(paused, Date.parse("2026-11-15T00:00:00Z"))?.label,
-    ).toBe("Paused until 2026-11-20");
+    ).toBe("Paused until 20 Nov 2026");
   });
 });
 
@@ -107,6 +107,10 @@ describe("SubscriptionLifecycle", () => {
 
   it("offers a pause and a plan change with the owed amount hint", () => {
     render(<SubscriptionLifecycle {...props} sub={sub()} />);
+    expect(
+      screen.queryByRole("form", { name: "Pause subscription" }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Schedule a pause" }));
     expect(
       screen.getByRole("form", { name: "Pause subscription" }),
     ).toBeInTheDocument();
@@ -142,7 +146,7 @@ describe("SubscriptionLifecycle", () => {
     );
     expect(screen.getByText(/Changes to LoopKit on/)).toBeInTheDocument();
     expect(
-      screen.getByText(/Pause 2026-11-12 to 2026-11-20/),
+      screen.getByText(/Pause 12 Nov 2026 to 20 Nov 2026/),
     ).toBeInTheDocument();
     expect(screen.queryByText(/2026-10-01/)).toBeNull();
   });

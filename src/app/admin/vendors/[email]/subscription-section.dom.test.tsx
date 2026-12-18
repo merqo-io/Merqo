@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("./subscription-actions", () => ({
   grantSubscriptionAction: vi.fn(),
@@ -111,6 +111,7 @@ describe("event pass settle view", () => {
       ],
       {},
     );
+    fireEvent.click(screen.getByRole("button", { name: "Show 1 past passes" }));
     expect(screen.getByText("Settled")).toBeInTheDocument();
     expect(
       screen.getByText(/top-up S\$4.00 \(S\$14.00 prepaid\)/),
@@ -160,5 +161,60 @@ describe("founder badge", () => {
   it("falls back to plain Founder with no number", () => {
     renderWith([], {}, NOW, { number: null, subscriptions: [founderSub] });
     expect(screen.getByText(/^Founder until/)).toBeInTheDocument();
+  });
+});
+
+describe("past history", () => {
+  const sub = (
+    i: number,
+    over: Partial<SubscriptionRow> = {},
+  ): SubscriptionRow => ({
+    id: `sub-${i}`,
+    planSlug: "qkit",
+    interval: "month",
+    status: "canceled",
+    currentPeriodStart: `2026-0${(i % 9) + 1}-01T00:00:00Z`,
+    currentPeriodEnd: `2026-0${(i % 9) + 1}-28T00:00:00Z`,
+    renewalAnchor: "2026-12-01T00:00:00Z",
+    lockedPriceCents: 1400,
+    includedKits: ["qkit"],
+    source: "admin_manual",
+    founder: false,
+    founderUntil: null,
+    ...over,
+  });
+
+  it("keeps cancelled subscriptions behind a toggle and pages them", () => {
+    const past = Array.from({ length: 10 }, (_, i) => sub(i));
+    renderWith([], {}, NOW, {
+      number: null,
+      subscriptions: [
+        sub(99, {
+          status: "active",
+          currentPeriodStart: "2026-12-01T00:00:00Z",
+          currentPeriodEnd: "2027-01-01T00:00:00Z",
+        }),
+        ...past,
+      ],
+    });
+    expect(screen.getAllByText("Active")).toHaveLength(1);
+    expect(screen.queryByText("Cancelled")).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Show 10 past subscriptions" }),
+    );
+    expect(screen.getAllByText("Cancelled")).toHaveLength(5);
+    expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getAllByText("Cancelled")).toHaveLength(5);
+    expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Hide past subscriptions" }),
+    );
+    expect(screen.queryByText("Cancelled")).not.toBeInTheDocument();
+  });
+
+  it("shows no toggle when nothing is past", () => {
+    renderWith([pass()], { "pass-1": { ok: false } });
+    expect(screen.queryByRole("button", { name: /past/ })).toBeNull();
   });
 });

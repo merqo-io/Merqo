@@ -122,6 +122,11 @@ export function TrialControls({
               destructive={false}
             />
           </div>
+          {reason.trim() === "" && (
+            <p className="text-xs text-muted-foreground">
+              Enter a reason to enable the override.
+            </p>
+          )}
         </div>
       )}
     </div>

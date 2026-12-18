@@ -236,8 +236,8 @@ describe("VendorDetailPage", () => {
       expect.objectContaining({ slug: "qkit" }),
       "vendor@business.sg",
     );
-    // "qkit" appears in the Kits list, the Activity card and the push state row (slug and tier).
-    expect(screen.getAllByText("qkit")).toHaveLength(4);
+    // The push state row shows the kit name and plan label, so the slug appears in the Kits list and the Activity card only.
+    expect(screen.getAllByText("qkit")).toHaveLength(2);
     expect(screen.getByText("42")).toBeInTheDocument();
     expect(screen.getByText("healthy")).toBeInTheDocument();
     // A kit that does not report incidents yet still renders the empty list.
@@ -273,7 +273,7 @@ describe("VendorDetailPage", () => {
       screen.getByText("Couldn't load activity from printkit"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Included with qkit Full, no grant needed"),
+      screen.getByText("Included with Pro, no grant needed"),
     ).toBeInTheDocument();
   });
 
@@ -463,7 +463,7 @@ describe("VendorDetailPage", () => {
 
     expect(
       screen.getByText(
-        "S$16.00 per month. Period 2026-11-01 to 2026-12-01. Ends 2026-12-01; renew by granting again.",
+        "S$16.00 per month. Period 1 Nov 2026 to 1 Dec 2026. Ends 1 Dec 2026; renew by granting again.",
       ),
     ).toBeInTheDocument();
     expect(screen.getAllByText("Lapsed")).toHaveLength(1);
@@ -471,7 +471,7 @@ describe("VendorDetailPage", () => {
       screen.getByRole("switch", { name: /Replace current plan \(.*\)/ }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Founder #07 until 2099-01-01/),
+      screen.getByText(/Founder #07 until 1 Jan 2099/),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/Founder slots left: 13 of 20/),

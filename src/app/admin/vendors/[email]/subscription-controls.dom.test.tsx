@@ -140,7 +140,7 @@ it("keeps a hand-edited renewal anchor and states that the price comes from the 
   expect(
     screen.getByText(/Founder pricing applies only when this is on/),
   ).toHaveTextContent("5 spots left");
-  const anchor = screen.getByLabelText("Renews on");
+  const anchor = screen.getByLabelText("Billing anchor date");
   await user.clear(anchor);
   await user.type(anchor, "2027-01-15");
   await user.click(screen.getByRole("button", { name: "Save subscription" }));

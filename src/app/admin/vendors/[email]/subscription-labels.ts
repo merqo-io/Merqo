@@ -1,10 +1,13 @@
+import { GRACE_DAYS, subscriptionPhase } from "@/lib/entitlements/lifecycle";
+import type { LifecycleInput } from "@/lib/entitlements/lifecycle";
+import { formatDay } from "./format-day";
 import type { SyncRow } from "@/lib/entitlements/store";
 
 /** Subscriptions store "canceled" and event passes "cancelled"; the admin
  *  pages show one spelling for both. */
 export function statusLabel(status: string): string {
   if (status === "canceled" || status === "cancelled") return "Cancelled";
-  return status === "settled" ? "Settled" : status;
+  return status.charAt(0).toUpperCase() + status.slice(1);
 }
 
 /** What went wrong with a kit's last push, from the kind merqo recorded.
@@ -32,15 +35,22 @@ export function syncFailureLabel(
 }
 
 /** The line under a subscription. Only an active one can be renewed by
- *  granting again; a canceled or lapsed one just records its past period. */
+ *  granting again; a cancelled or lapsed one just records its past period; the badge says which. */
 export function subscriptionPeriodLine(
-  s: { status: string; currentPeriodEnd: string },
+  s: LifecycleInput,
   nowMs: number,
   days: { start: string; end: string },
 ): string {
   const range = `${days.start} to ${days.end}`;
-  if (s.status !== "active") return `Cancelled. Period was ${range}.`;
-  if (Date.parse(s.currentPeriodEnd) <= nowMs)
+  if (s.status !== "active") return `Period was ${range}.`;
+  const phase = subscriptionPhase(s, nowMs);
+  if (phase.kind === "grace") {
+    const graceEnd = formatDay(
+      Date.parse(s.currentPeriodEnd) + GRACE_DAYS * 86_400_000,
+    );
+    return `Period ended ${days.end}. In grace until ${graceEnd}; record payment or renew.`;
+  }
+  if (phase.kind === "expired")
     return `Lapsed. Period was ${range}; renew by granting again.`;
   return `Period ${range}. Ends ${days.end}; renew by granting again.`;
 }
