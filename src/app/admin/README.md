@@ -31,6 +31,7 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
   "View health" link to `health/`, which redirects to `products/`; waitlisted vendors, open support messages,
   pending upgrade requests), summary `@merqo/ui` `StatCard`s, `OnboardingFunnelView`, and
   a `ProductTile` grid.
+- `confirm-admin-action.tsx` — adapts admin server-action results to `ConfirmDialog`; `destructive` (default on) paints the confirm button red, `body`, `consequence` and `open`/`onOpenChange` pass through for forms inside the dialog.
 - `confirm-admin-action.dom.test.tsx` — also pins that the page behind an open confirm dialog is hidden from role queries until the action succeeds, which the e2e specs rely on.
 - `page.test.tsx` — mocked-dependency coverage for the overview's flagged-vendor
   count: only active kits are passed to `getTenantHealth`, only `attention` rows

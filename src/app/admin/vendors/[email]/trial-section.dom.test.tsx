@@ -31,7 +31,7 @@ describe("TrialSection", () => {
   it("explains when no trial has started", () => {
     show(null);
     expect(screen.getByText(/No trial yet/)).toBeInTheDocument();
-    expect(screen.getByText("Check first order now")).toBeInTheDocument();
+    expect(screen.getByText("Check first order")).toBeInTheDocument();
     expect(screen.getByText("Override and start trial")).toBeInTheDocument();
   });
 

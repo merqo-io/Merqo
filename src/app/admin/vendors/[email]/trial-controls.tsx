@@ -3,6 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useAsyncAction } from "@/hooks/use-async-action";
 import { Button, Input, Label } from "@merqo/ui/primitives";
+import { ConfirmAdminAction } from "../../confirm-admin-action";
 import {
   checkFirstOrderAction,
   overrideTrialAction,
@@ -42,22 +43,14 @@ export function TrialControls({
     });
   }
 
-  function override(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (pending) return;
-    run(async () => {
-      const res = await overrideTrialAction({
-        email,
-        reason,
-        paynowUen: uenValue,
-      });
-      if (res.success) {
-        toast.success("Trial started");
-        setReason("");
-      } else {
-        toast.error(res.error);
-      }
+  async function override() {
+    const res = await overrideTrialAction({
+      email,
+      reason,
+      paynowUen: uenValue,
     });
+    if (res.success) setReason("");
+    return res;
   }
 
   return (
@@ -88,13 +81,13 @@ export function TrialControls({
             onClick={check}
             disabled={pending}
           >
-            Check first order now
+            Check first order
           </Button>
         </div>
       </div>
 
       {canOverride && (
-        <form onSubmit={override} className="space-y-1.5">
+        <div className="space-y-1.5">
           <Label htmlFor="trial-reason">Override reason</Label>
           <div className="flex flex-wrap gap-2">
             <Input
@@ -103,13 +96,33 @@ export function TrialControls({
               onChange={(e) => setReason(e.target.value)}
               maxLength={500}
               required
-              className="min-w-64 flex-1"
+              className="min-w-0 flex-1 basis-48"
             />
-            <Button type="submit" size="sm" disabled={pending}>
-              Override and start trial
-            </Button>
+            <ConfirmAdminAction
+              trigger={
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={pending || reason.trim() === ""}
+                >
+                  Override and start trial
+                </Button>
+              }
+              title={<>Start a trial for {email}?</>}
+              description={
+                <>
+                  This skips the first-order check and starts their 30-day Pro
+                  trial now.
+                </>
+              }
+              action={override}
+              successMessage="Trial started"
+              confirmLabel="Start trial"
+              pendingLabel="Starting…"
+              destructive={false}
+            />
           </div>
-        </form>
+        </div>
       )}
     </div>
   );

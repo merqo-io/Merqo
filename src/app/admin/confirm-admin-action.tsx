@@ -13,6 +13,12 @@ interface Props {
   successMessage: string;
   confirmLabel: string;
   pendingLabel: string;
+  /** Paints the confirm button red; turn off for actions that lose nothing. */
+  destructive?: boolean;
+  consequence?: ReactNode;
+  body?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -28,6 +34,11 @@ export function ConfirmAdminAction({
   successMessage,
   confirmLabel,
   pendingLabel,
+  destructive = true,
+  consequence,
+  body,
+  open,
+  onOpenChange,
 }: Props) {
   async function onConfirm() {
     const result = await action();
@@ -41,7 +52,11 @@ export function ConfirmAdminAction({
       description={description}
       confirmLabel={confirmLabel}
       pendingLabel={pendingLabel}
-      variant="destructive"
+      variant={destructive ? "destructive" : "default"}
+      consequence={consequence}
+      body={body}
+      open={open}
+      onOpenChange={onOpenChange}
       onConfirm={onConfirm}
     />
   );

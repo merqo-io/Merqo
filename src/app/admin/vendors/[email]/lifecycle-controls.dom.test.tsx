@@ -44,7 +44,7 @@ describe("PauseSubscriptionForm", () => {
     fireEvent.change(screen.getByLabelText("Back on"), {
       target: { value: "2026-11-20" },
     });
-    fireEvent.change(screen.getByLabelText("Reason"), {
+    fireEvent.change(screen.getByLabelText("Reason (optional)"), {
       target: { value: "away" },
     });
     await userEvent.click(button);

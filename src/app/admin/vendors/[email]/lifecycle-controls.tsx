@@ -66,7 +66,7 @@ export function PauseSubscriptionForm({
     <form
       onSubmit={onSubmit}
       aria-label="Pause subscription"
-      className="grid gap-3 sm:grid-cols-4"
+      className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
     >
       <div className="space-y-1.5">
         <Label htmlFor={`pause-start-${subscriptionId}`}>Pause from</Label>
@@ -89,10 +89,13 @@ export function PauseSubscriptionForm({
         />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor={`pause-reason-${subscriptionId}`}>Reason</Label>
+        <Label htmlFor={`pause-reason-${subscriptionId}`}>
+          Reason (optional)
+        </Label>
         <Input
           id={`pause-reason-${subscriptionId}`}
           maxLength={200}
+          placeholder="e.g. Away on holiday"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
@@ -130,6 +133,7 @@ export function EndPauseButton({
       action={() => endPauseAction({ email, pauseId })}
       successMessage={`Ended the pause for ${email}`}
       confirmLabel="End pause"
+      destructive={false}
       pendingLabel="Ending…"
     />
   );
@@ -178,12 +182,13 @@ export function ChangePlanForm({
       aria-label="Change plan"
       className="flex flex-wrap items-end gap-3"
     >
-      <div className="space-y-1.5">
+      <div className="w-full space-y-1.5 sm:w-56">
         <Label htmlFor={`change-plan-${subscriptionId}`}>Change plan</Label>
         <Select value={slug} onValueChange={setSlug}>
           <SelectTrigger
             id={`change-plan-${subscriptionId}`}
             aria-label="New plan"
+            className="w-full"
           >
             <SelectValue />
           </SelectTrigger>
@@ -227,6 +232,7 @@ export function ClearScheduledButton({
       action={() => clearScheduledPlanAction({ email, subscriptionId })}
       successMessage="Scheduled change removed"
       confirmLabel="Drop change"
+      destructive={false}
       pendingLabel="Saving…"
     />
   );

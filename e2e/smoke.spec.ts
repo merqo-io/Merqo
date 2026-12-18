@@ -163,12 +163,12 @@ test.describe("authed areas", () => {
 
     const cancelButton = page
       .getByRole("button", {
-        name: new RegExp(`^Cancel .* for ${vendorEmail}$`),
+        name: new RegExp(`^Cancel .* for ${vendorEmail} at period end$`),
       })
       .first();
     await expect(cancelButton).toBeVisible();
     await cancelButton.click();
-    await confirmDialog(page, "Cancel subscription");
+    await confirmDialog(page, "Cancel at period end");
     await expect(cancelButton).toHaveCount(0);
 
     await page.goto("/admin/activity");
