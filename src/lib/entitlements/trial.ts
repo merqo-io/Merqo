@@ -37,9 +37,9 @@ export function trialDaysLeft(trial: TrialInput, nowMs: number): number {
   return Math.ceil((Date.parse(trial.endsAt) - nowMs) / DAY_MS);
 }
 
-/** UEN as PayKit stores it: no spaces, uppercase. */
-export function normalizePaynowUen(uen: string): string {
-  return uen.replace(/\s+/g, "").toUpperCase();
+/** UEN as PayKit stores it: no spaces, uppercase; null when nothing is left. */
+export function normalizePaynowUen(uen: string): string | null {
+  return uen.replace(/\s+/g, "").toUpperCase() || null;
 }
 
 /** Singapore mobile as 8 digits, or null when it is not one. */

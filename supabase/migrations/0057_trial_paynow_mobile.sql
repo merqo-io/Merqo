@@ -71,11 +71,49 @@ begin
 end;
 $$;
 
+-- Re-check against the stored mobile too, not just the UEN.
+create or replace function merqo.set_trial_uen(p_vendor_id uuid, p_uen text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_row   merqo.trials;
+  v_email text;
+begin
+  select t.email_normalized into v_email
+  from merqo.trials t where t.vendor_id = p_vendor_id;
+  if v_email is null then
+    return null;
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('trial:email:' || v_email));
+  perform pg_advisory_xact_lock(hashtext('trial:uen:' || p_uen));
+
+  update merqo.trials set paynow_uen = p_uen
+  where vendor_id = p_vendor_id
+  returning * into v_row;
+  if not found then
+    return null;
+  end if;
+
+  if v_row.status = 'active'
+     and merqo.trial_already_used(p_vendor_id, v_row.email_normalized, p_uen, v_row.paynow_mobile) then
+    update merqo.trials set status = 'blocked' where id = v_row.id;
+    return 'blocked';
+  end if;
+  return v_row.status;
+end;
+$$;
+
 revoke execute on function
   merqo.trial_already_used(uuid, text, text, text),
-  merqo.start_trial(uuid, text, timestamptz, text, text)
+  merqo.start_trial(uuid, text, timestamptz, text, text),
+  merqo.set_trial_uen(uuid, text)
   from public, anon, authenticated;
 grant execute on function
   merqo.trial_already_used(uuid, text, text, text),
-  merqo.start_trial(uuid, text, timestamptz, text, text)
+  merqo.start_trial(uuid, text, timestamptz, text, text),
+  merqo.set_trial_uen(uuid, text)
   to service_role;

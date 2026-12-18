@@ -76,6 +76,9 @@ describe("normalizePaynowUen", () => {
   it("trims, strips spaces and uppercases", () => {
     expect(normalizePaynowUen("  2019 1234 5a ")).toBe("201912345A");
   });
+  it("returns null for a blank value", () => {
+    expect(normalizePaynowUen("   ")).toBeNull();
+  });
 });
 
 describe("normalizePaynowMobile", () => {

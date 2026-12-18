@@ -101,6 +101,10 @@ select is(merqo.start_trial('46000000-0000-0000-0000-000000000024', 'm24@x.test'
 select is(merqo.start_trial('46000000-0000-0000-0000-000000000025', 'm25@x.test', now(), '201912345A', null),
   'blocked', 'a UEN passed by the sweep path is blocked by an earlier trial');
 
+update merqo.trials set paynow_mobile = '91234567' where vendor_id = '46000000-0000-0000-0000-000000000024';
+select is(merqo.set_trial_uen('46000000-0000-0000-0000-000000000024', 'ZZ99999999'),
+  'blocked', 'set_trial_uen re-checks the stored mobile against other trials');
+
 set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', '46000000-0000-0000-0000-000000000001', 'role', 'authenticated')::text, true);
 select is((select count(*)::int from merqo.trials), 0, 'a vendor reads no trial rows');

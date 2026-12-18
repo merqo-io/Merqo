@@ -16,7 +16,7 @@ const NO_ACCOUNT = "That vendor has no merqo account yet.";
 const emailSchema = z.string().trim().toLowerCase().email();
 const uenSchema = z
   .string()
-  .transform(normalizePaynowUen)
+  .transform((v) => normalizePaynowUen(v) ?? "")
   .pipe(z.string().regex(/^[A-Z0-9]{8,12}$/));
 
 const checkSchema = z.object({
