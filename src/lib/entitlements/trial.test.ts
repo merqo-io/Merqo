@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   isTrialLive,
   normalizeEmail,
+  normalizePaynowMobile,
+  normalizePaynowUen,
   trialDaysLeft,
   TRIAL_DAYS,
 } from "./trial";
@@ -67,5 +69,25 @@ describe("trial state", () => {
 
   it("lasts 30 days", () => {
     expect(TRIAL_DAYS).toBe(30);
+  });
+});
+
+describe("normalizePaynowUen", () => {
+  it("trims, strips spaces and uppercases", () => {
+    expect(normalizePaynowUen("  2019 1234 5a ")).toBe("201912345A");
+  });
+});
+
+describe("normalizePaynowMobile", () => {
+  it("keeps an 8-digit number", () => {
+    expect(normalizePaynowMobile("9123 4567")).toBe("91234567");
+  });
+  it("drops a leading 65 on 10 digits", () => {
+    expect(normalizePaynowMobile("+65 9123 4567")).toBe("91234567");
+  });
+  it("rejects anything that is not 8 digits", () => {
+    expect(normalizePaynowMobile("12345")).toBeNull();
+    expect(normalizePaynowMobile("")).toBeNull();
+    expect(normalizePaynowMobile("123456789012")).toBeNull();
   });
 });

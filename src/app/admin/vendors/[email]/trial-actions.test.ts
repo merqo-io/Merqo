@@ -99,9 +99,13 @@ describe("trial actions", () => {
     mocks.setTrialUen.mockResolvedValue(null);
     const res = await setTrialUenAction({
       email: "v@x.com",
-      paynowUen: "201912345A",
+      paynowUen: "2019 12345a",
     });
-    expect(res.success).toBe(false);
+    expect(mocks.setTrialUen).toHaveBeenCalledWith("vendor-1", "201912345A");
+    expect(res).toEqual({
+      success: false,
+      error: "No trial yet. Use Check first order with the UEN filled in.",
+    });
   });
 
   it("reports a kit that did not report a first order date", async () => {

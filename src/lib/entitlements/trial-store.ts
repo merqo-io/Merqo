@@ -60,6 +60,7 @@ export async function startTrial(input: {
   emailNormalized: string;
   firstOrderAt: string;
   paynowUen: string | null;
+  paynowMobile: string | null;
 }): Promise<string> {
   const supabase = await createServiceClient();
   const { data, error } = await supabase.rpc("start_trial", {
@@ -67,6 +68,7 @@ export async function startTrial(input: {
     p_email: input.emailNormalized,
     p_first_order_at: input.firstOrderAt,
     p_paynow_uen: input.paynowUen,
+    p_paynow_mobile: input.paynowMobile,
   });
   if (error) throw new Error(`trial start: ${error.message}`);
   return data as string;

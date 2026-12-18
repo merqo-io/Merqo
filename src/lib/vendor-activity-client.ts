@@ -13,6 +13,8 @@ type VendorActivitySource = Pick<
 
 export type VendorActivityData = VendorActivityPayload & {
   firstOrderAt?: string | null;
+  /** PayKit's PayNow proxy for the vendor; absent when the kit does not report it. */
+  paynow?: { uen: string | null; mobile: string | null } | null;
 };
 
 export type VendorActivityResult =
@@ -23,7 +25,13 @@ const firstOrderSchema = z.object({
   firstOrderAt: z.string().datetime({ offset: true }).nullable(),
 });
 
-// Kits that have not shipped firstOrderAt yet still validate; a malformed
+const paynowSchema = z.object({
+  paynow: z
+    .object({ uen: z.string().nullable(), mobile: z.string().nullable() })
+    .nullable(),
+});
+
+// Kits that have not shipped firstOrderAt or paynow yet still validate; a malformed
 // value is dropped rather than failing the whole card.
 const activitySchema = {
   safeParse(
@@ -32,11 +40,14 @@ const activitySchema = {
     const base = vendorActivityPayloadSchema.safeParse(input);
     if (!base.success) return { success: false };
     const first = firstOrderSchema.safeParse(input);
+    const paynow = paynowSchema.safeParse(input);
     return {
       success: true,
-      data: first.success
-        ? { ...base.data, firstOrderAt: first.data.firstOrderAt }
-        : base.data,
+      data: {
+        ...base.data,
+        ...(first.success && { firstOrderAt: first.data.firstOrderAt }),
+        ...(paynow.success && { paynow: paynow.data.paynow }),
+      },
     };
   },
 };
