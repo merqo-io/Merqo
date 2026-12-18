@@ -531,7 +531,7 @@ describe("VendorDetailPage", () => {
     expect(getPendingRequestMock).not.toHaveBeenCalled();
   });
 
-  it("explains a vendor with no merqo account instead of billing controls", async () => {
+  it("explains a vendor with no Merqo account instead of billing controls", async () => {
     findVendorIdMock.mockResolvedValue(null);
     render(
       await VendorDetailPage({
@@ -539,7 +539,7 @@ describe("VendorDetailPage", () => {
         searchParams: Promise.resolve({}),
       }),
     );
-    expect(screen.getByText(/no merqo account yet/)).toBeInTheDocument();
+    expect(screen.getByText(/no Merqo account yet/)).toBeInTheDocument();
     expect(screen.queryByText("Subscriptions")).not.toBeInTheDocument();
   });
 

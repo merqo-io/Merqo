@@ -39,7 +39,7 @@ export default async function AdminLayout({
       <div className="contents print:hidden">
         <DashboardNav
           homeHref="/admin"
-          homeLabel="merqo admin home"
+          homeLabel="Merqo admin home"
           badge="Admin"
           // Four links still crowd the bar at md width, so collapse until lg.
           collapseBelow="lg"

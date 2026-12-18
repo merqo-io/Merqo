@@ -64,7 +64,7 @@ describe("AdminFeedbackPage", () => {
     render(await AdminFeedbackPage());
 
     expect(screen.getAllByText("loopkit").length).toBeGreaterThan(0);
-    expect(screen.getByText("paykit")).toBeInTheDocument();
+    expect(screen.getByText("PayKit")).toBeInTheDocument();
     expect(screen.getByText("Great tool")).toBeInTheDocument();
     expect(screen.getByText("Love it")).toBeInTheDocument();
     expect(

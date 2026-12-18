@@ -3,7 +3,15 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useAsyncAction } from "@/hooks/use-async-action";
 import { AsyncSubmitButton } from "@merqo/ui";
-import { Input, Label } from "@merqo/ui/primitives";
+import {
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@merqo/ui/primitives";
 import { recordPaymentAction } from "./payment-actions";
 
 const METHODS = [
@@ -88,18 +96,18 @@ export function PaymentForm({
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="payment-method">Method</Label>
-        <select
-          id="payment-method"
-          value={method}
-          onChange={(e) => setMethod(e.target.value as Method)}
-          className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-        >
-          {METHODS.map((m) => (
-            <option key={m.value} value={m.value}>
-              {m.label}
-            </option>
-          ))}
-        </select>
+        <Select value={method} onValueChange={(v) => setMethod(v as Method)}>
+          <SelectTrigger id="payment-method">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {METHODS.map((m) => (
+              <SelectItem key={m.value} value={m.value}>
+                {m.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="payment-reference">Reference</Label>

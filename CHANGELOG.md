@@ -16,6 +16,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Admin kit names no longer contain em dashes (migration 0058 renames `merqo.products.name` to QKit, LoopKit and so on), the kit dropdowns size to fit, destructive row buttons use the red outline style, payment method and print-job status use the shared Select, feedback cards show kit names, and "Merqo" is capitalised in admin messages.
+
 - Admin vendor page: plan, interval and change-plan dropdowns fill their field, Cancel at period end and Refund and end now are told apart (outline versus red, refund last), the refund reason sits in its own field in the dialog and clears on close, non-destructive confirms (Mark settled, End pause, Drop change, trial override) are no longer red, the grant form groups its switches with the founder note and an explanation when founder is off, and Mark settled explains why it is disabled.
 
 ### Documentation

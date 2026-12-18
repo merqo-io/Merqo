@@ -14,10 +14,10 @@ export function RemoveMember({
       trigger={
         <Button
           type="button"
-          variant="ghost"
-          size="sm"
+          variant="outline"
+          size="xs"
           aria-label={`Remove ${label} from the team`}
-          className="text-muted-foreground hover:text-destructive"
+          className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
         >
           Remove
         </Button>
