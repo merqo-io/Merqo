@@ -52,7 +52,7 @@ own admin console separately.
   and both stored cancel spellings display as "Cancelled"
   (`subscription-labels.ts`, with `subscription-labels.test.ts`).
 - `subscription-controls.tsx`: client controls. `GrantSubscriptionForm` (active
-  plans only; a "Grant as founder" switch (on by default when it applies, locked off otherwise) and no price field; a "Replace current plan" switch when an active plan exists, period start and renewal anchor),
+  plans only; a "Grant as founder" switch (on by default when it applies, locked off otherwise) and no price field; a "Replace current plan" switch when an active plan exists, period start and "Renews on" date; the founder note and a tap tooltip explaining a locked-off switch sit with the switches),
   `CancelSubscriptionButton` (confirm, then the plan runs to the end of the paid period), `RefundEndSubscriptionButton` (confirm with an optional reason, ends it now and records a refund),
   `MintEventPassForm`, `CancelEventPassButton`,
   `RepushButton`. Plan names come from `planLabel` (`qkit` shows as Pro). `subscription-controls.dom.test.tsx` covers them.
@@ -71,7 +71,7 @@ own admin console separately.
   top-up comes from `eventPassTopUpCents`, shared by the section and the action.
   `subscription-section.dom.test.tsx` covers the view.
 - A "Payments" panel on `page.tsx` reuses `../../billing/payment-form.tsx` (prefilled with this vendor) and `payment-list.tsx` to record and list this vendor's payments through `listVendorPayments`.
-- `trial-section.tsx`, `trial-controls.tsx`, `trial-actions.ts`: the "Free trial" panel (status, days left, PayNow/UEN field that re-runs the match, "Check first order now", and "Override and start trial" with a required reason) and its zod-validated, team-gated actions. `trial-actions.test.ts` and `trial-section.dom.test.tsx` cover them.
+- `trial-section.tsx`, `trial-controls.tsx`, `trial-actions.ts`: the "Free trial" panel (status, days left, PayNow/UEN field that re-runs the match, "Check first order", and "Override and start trial" with a required reason) and its zod-validated, team-gated actions. `trial-actions.test.ts` and `trial-section.dom.test.tsx` cover them.
 - `vendor-activity-card.tsx` — `VendorActivityCard({ slug, result, now })`.
   `!result.ok` renders a compact muted card ("Couldn't load activity from
   <slug>"); a kit reporting `active: false` renders "No activity yet";

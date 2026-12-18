@@ -228,7 +228,7 @@ export function SubscriptionSection({
                     </p>
                   </div>
                   {s.status === "active" && (
-                    <div className="flex flex-wrap items-center gap-1">
+                    <div className="flex flex-wrap items-center gap-2">
                       {!s.cancelAtPeriodEnd && (
                         <CancelSubscriptionButton
                           email={email}

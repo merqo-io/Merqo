@@ -1,5 +1,5 @@
 "use client";
-import { AsyncSubmitButton, formatMoney } from "@merqo/ui";
+import { formatMoney, InfoTooltip } from "@merqo/ui";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useAsyncAction } from "@/hooks/use-async-action";
@@ -96,7 +96,7 @@ export function GrantSubscriptionForm({
       <div className="space-y-1.5">
         <Label htmlFor="sub-plan">Plan</Label>
         <Select value={slug} onValueChange={setSlug}>
-          <SelectTrigger id="sub-plan" aria-label="Plan">
+          <SelectTrigger id="sub-plan" aria-label="Plan" className="w-full">
             <SelectValue placeholder="Select a plan" />
           </SelectTrigger>
           <SelectContent>
@@ -114,12 +114,16 @@ export function GrantSubscriptionForm({
           value={interval}
           onValueChange={(v) => setInterval(v as "month" | "year")}
         >
-          <SelectTrigger id="sub-interval" aria-label="Billing interval">
+          <SelectTrigger
+            id="sub-interval"
+            aria-label="Billing interval"
+            className="w-full"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="month">Monthly</SelectItem>
-            <SelectItem value="year">Annual (ten months)</SelectItem>
+            <SelectItem value="year">Yearly (2 months free)</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -134,7 +138,7 @@ export function GrantSubscriptionForm({
         />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="sub-anchor">Renewal date anchor</Label>
+        <Label htmlFor="sub-anchor">Renews on</Label>
         <Input
           id="sub-anchor"
           type="date"
@@ -143,33 +147,50 @@ export function GrantSubscriptionForm({
           onChange={(e) => setAnchorInput(e.target.value)}
         />
       </div>
-      <div className="flex items-center gap-3 self-end">
-        <Switch
-          id="sub-founder"
-          checked={founder}
-          onCheckedChange={setFounderInput}
-          disabled={!founderApplies}
-        />
-        <Label htmlFor="sub-founder">Grant as founder</Label>
-      </div>
-      <p className="text-xs text-muted-foreground sm:col-span-2">
-        The price comes from the plan catalog: Founders pricing only when this
-        switch is on and applies ({founderSlotsLeft} slots left).
-      </p>
-      {current.length > 0 && (
-        <div className="flex items-center gap-3 sm:col-span-2">
-          <Switch
-            id="sub-replace"
-            checked={replaceCurrent}
-            onCheckedChange={setReplaceCurrent}
-          />
-          <Label htmlFor="sub-replace">
-            Replace current plan ({current.join(", ")})
-          </Label>
+      <div className="space-y-3 sm:col-span-2">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-3">
+            <Switch
+              id="sub-founder"
+              checked={founder}
+              onCheckedChange={setFounderInput}
+              disabled={!founderApplies}
+            />
+            <Label htmlFor="sub-founder" className="text-sm">
+              Grant as founder
+            </Label>
+            {!founderApplies && (
+              <InfoTooltip
+                trigger="tap"
+                ariaLabel="Why founder is off"
+                content={
+                  founderSlotsLeft === 0
+                    ? "Founder spots are full"
+                    : "No founder price for this plan"
+                }
+              />
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Founder pricing applies only when this is on and the plan supports
+            it. {founderSlotsLeft} spots left.
+          </p>
         </div>
-      )}
+        {current.length > 0 && (
+          <div className="flex items-center gap-3">
+            <Switch
+              id="sub-replace"
+              checked={replaceCurrent}
+              onCheckedChange={setReplaceCurrent}
+            />
+            <Label htmlFor="sub-replace" className="text-sm">
+              Replace current plan ({current.join(", ")})
+            </Label>
+          </div>
+        )}
+      </div>
       <div className="sm:col-span-2">
-        <Button type="submit" disabled={pending || !slug}>
+        <Button type="submit" size="sm" disabled={pending || !slug}>
           {pending ? "Saving…" : "Save subscription"}
         </Button>
       </div>
@@ -193,12 +214,11 @@ export function CancelSubscriptionButton({
       trigger={
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="xs"
-          aria-label={`Cancel ${label} for ${email}`}
-          className="text-muted-foreground hover:text-destructive"
+          aria-label={`Cancel ${label} for ${email} at period end`}
         >
-          Cancel
+          Cancel at period end
         </Button>
       }
       title={
@@ -232,15 +252,21 @@ export function RefundEndSubscriptionButton({
   label: string;
 }) {
   const [reason, setReason] = useState("");
+  const [open, setOpen] = useState(false);
   return (
     <ConfirmAdminAction
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setReason("");
+      }}
       trigger={
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="xs"
           aria-label={`Refund and end ${label} now for ${email}`}
-          className="text-muted-foreground hover:text-destructive"
+          className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
         >
           Refund and end now
         </Button>
@@ -251,21 +277,24 @@ export function RefundEndSubscriptionButton({
         </>
       }
       description={
-        <span className="block space-y-3">
-          <span className="block">
-            Their kits drop to Free right away. Merqo does not move money: send
-            the refund yourself, this only records it.
-          </span>
-          <Label htmlFor="refund-reason" className="block">
-            Reason (optional)
-          </Label>
+        <>
+          Merqo does not move money: send the refund yourself, this only records
+          it.
+        </>
+      }
+      consequence={<>Their kits drop to Free right away.</>}
+      body={
+        <div className="space-y-1.5">
+          <Label htmlFor="refund-reason">Reason (optional)</Label>
           <Textarea
             id="refund-reason"
+            rows={3}
             value={reason}
             maxLength={200}
+            placeholder="e.g. Refunded S$19.90 by PayNow, ref 1234"
             onChange={(e) => setReason(e.target.value)}
           />
-        </span>
+        </div>
       }
       action={() =>
         refundEndSubscriptionAction({ email, subscriptionId, reason })
@@ -316,9 +345,9 @@ export function MintEventPassForm({
           onChange={(e) => setStartsAt(e.target.value)}
         />
       </div>
-      <AsyncSubmitButton pending={pending} pendingChildren="Minting…">
-        Mint event pass
-      </AsyncSubmitButton>
+      <Button type="submit" size="sm" disabled={pending}>
+        {pending ? "Minting…" : "Mint event pass"}
+      </Button>
       <p className="basis-full text-xs text-muted-foreground">
         Runs {durationDays} days. Mint it after the vendor has prepaid{" "}
         {formatMoney(priceCents)} by PayNow.
@@ -339,12 +368,11 @@ export function CancelEventPassButton({
       trigger={
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="xs"
           aria-label={`Cancel the event pass for ${email}`}
-          className="text-muted-foreground hover:text-destructive"
         >
-          Cancel
+          Cancel pass
         </Button>
       }
       title={<>Cancel this event pass for {email}?</>}
@@ -369,34 +397,44 @@ export function SettleEventPassButton({
   topUpCents: number | null;
 }) {
   return (
-    <ConfirmAdminAction
-      trigger={
-        <Button
-          type="button"
-          variant="outline"
-          size="xs"
-          disabled={disabled}
-          aria-label={`Mark the event pass for ${email} settled`}
-        >
-          Mark settled
-        </Button>
-      }
-      title={<>Mark this event pass settled?</>}
-      description={
-        <>
-          Record the usage now and close the pass.
-          {topUpCents !== null && (
-            <> Top-up due {formatMoney(topUpCents)}.</>
-          )}{" "}
-          Cups are re-read when you confirm, so the final figure may differ.
-          merqo does not charge; collect it yourself.
-        </>
-      }
-      action={() => settleEventPassAction({ email, passId })}
-      successMessage={`Settled the event pass for ${email}`}
-      confirmLabel="Mark settled"
-      pendingLabel="Settling…"
-    />
+    <span className="inline-flex items-center gap-1.5">
+      <ConfirmAdminAction
+        trigger={
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            disabled={disabled}
+            aria-label={`Mark the event pass for ${email} settled`}
+          >
+            Mark settled
+          </Button>
+        }
+        title={<>Mark this event pass settled?</>}
+        description={
+          <>
+            Record the usage now and close the pass.
+            {topUpCents !== null && (
+              <> Top-up due {formatMoney(topUpCents)}.</>
+            )}{" "}
+            Cups are re-read when you confirm, so the final figure may differ.
+            Merqo does not charge; collect it yourself.
+          </>
+        }
+        action={() => settleEventPassAction({ email, passId })}
+        successMessage={`Settled the event pass for ${email}`}
+        confirmLabel="Mark settled"
+        destructive={false}
+        pendingLabel="Settling…"
+      />
+      {disabled && (
+        <InfoTooltip
+          trigger="tap"
+          ariaLabel="Why settle is disabled"
+          content="Usage could not be loaded, so the top-up cannot be worked out."
+        />
+      )}
+    </span>
   );
 }
 

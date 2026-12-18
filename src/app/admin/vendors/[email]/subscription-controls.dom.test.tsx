@@ -22,6 +22,7 @@ import {
   MintEventPassForm,
   RefundEndSubscriptionButton,
   RepushButton,
+  SettleEventPassButton,
 } from "./subscription-controls";
 
 const plans = [
@@ -133,13 +134,13 @@ it("keeps the founder switch off and locked when it does not apply", () => {
   expect(toggle).toBeDisabled();
 });
 
-it("keeps a hand-edited renewal anchor and states that the price comes from the catalog", async () => {
+it("keeps a hand-edited renewal anchor and states that the price comes from the founder pricing note", async () => {
   const user = userEvent.setup();
   render(grantForm());
   expect(
-    screen.getByText(/price comes from the plan catalog/),
-  ).toHaveTextContent("5 slots left");
-  const anchor = screen.getByLabelText("Renewal date anchor");
+    screen.getByText(/Founder pricing applies only when this is on/),
+  ).toHaveTextContent("5 spots left");
+  const anchor = screen.getByLabelText("Renews on");
   await user.clear(anchor);
   await user.type(anchor, "2027-01-15");
   await user.click(screen.getByRole("button", { name: "Save subscription" }));
@@ -211,7 +212,9 @@ it("confirms before cancelling a subscription and passes the request id", async 
     />,
   );
   await user.click(
-    screen.getByRole("button", { name: "Cancel Pro for v@x.com" }),
+    screen.getByRole("button", {
+      name: "Cancel Pro for v@x.com at period end",
+    }),
   );
   expect(actions.cancelSubscriptionAction).not.toHaveBeenCalled();
   await user.click(
@@ -250,6 +253,49 @@ it("confirms before refunding and ending a subscription now", async () => {
       reason: "double charge",
     }),
   );
+});
+
+it("clears the refund reason when the dialog is dismissed", async () => {
+  const user = userEvent.setup();
+  render(
+    <RefundEndSubscriptionButton
+      email="v@x.com"
+      subscriptionId="sub-1"
+      label="Pro"
+    />,
+  );
+  const open = () =>
+    user.click(
+      screen.getByRole("button", {
+        name: "Refund and end Pro now for v@x.com",
+      }),
+    );
+  await open();
+  await user.type(screen.getByLabelText("Reason (optional)"), "oops");
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await open();
+  expect(screen.getByLabelText("Reason (optional)")).toHaveValue("");
+});
+
+it("paints a non-destructive confirm button neutral", async () => {
+  const user = userEvent.setup();
+  render(
+    <>
+      <SettleEventPassButton
+        email="v@x.com"
+        passId="pass-1"
+        disabled={false}
+        topUpCents={null}
+      />
+    </>,
+  );
+  await user.click(
+    screen.getByRole("button", {
+      name: "Mark the event pass for v@x.com settled",
+    }),
+  );
+  const confirm = screen.getByRole("button", { name: "Mark settled" });
+  expect(confirm.className).not.toContain("bg-destructive");
 });
 
 it("confirms before cancelling an event pass", async () => {
