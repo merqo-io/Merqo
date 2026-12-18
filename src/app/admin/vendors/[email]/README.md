@@ -71,7 +71,7 @@ own admin console separately.
   top-up comes from `eventPassTopUpCents`, shared by the section and the action.
   `subscription-section.dom.test.tsx` covers the view.
 - A "Payments" panel on `page.tsx` reuses `../../billing/payment-form.tsx` (prefilled with this vendor) and `payment-list.tsx` to record and list this vendor's payments through `listVendorPayments`.
-- `trial-section.tsx`, `trial-controls.tsx`, `trial-actions.ts`: the "Free trial" panel (status, days left, PayNow/UEN field that re-runs the match, "Check first order", and "Override and start trial" with a required reason) and its zod-validated, team-gated actions. `trial-actions.test.ts` and `trial-section.dom.test.tsx` cover them.
+- `trial-section.tsx`, `trial-controls.tsx`, `trial-actions.ts`: the "Free trial" panel (status, days left, PayNow/UEN field (spaces stripped and uppercased before validation) that re-runs the match, "Check first order", and "Override and start trial" with a required reason) and its zod-validated, team-gated actions. `trial-actions.test.ts` and `trial-section.dom.test.tsx` cover them.
 - `vendor-activity-card.tsx` — `VendorActivityCard({ slug, result, now })`.
   `!result.ok` renders a compact muted card ("Couldn't load activity from
   <slug>"); a kit reporting `active: false` renders "No activity yet";
