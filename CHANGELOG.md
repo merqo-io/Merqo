@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `@merqo/ui` repinned to 0.78.0: `DataTable` column headers wrap at word boundaries instead of mid-word, so the admin Vendor health kit-name headers no longer overflow on mobile.
 - The vendor dashboard and landing page now use `@merqo/ui` `Button`, `Input`, `Select`, `Checkbox`, `Badge` and `ElevatedCard` instead of hand-rolled markup. A kit's metric list and the plan-order status lines show the first few entries with a "Show N more" toggle instead of silently dropping the rest.
 
 ### Added
