@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { DollarSign, ShoppingCart, TrendingUp, Users } from "lucide-react";
 import { requireMerqoTeam } from "@/lib/team";
-import { listLiveProducts } from "@/lib/products";
+import { listLiveProducts, listPushOnlyProducts } from "@/lib/products";
 import { listVendorGrants } from "@/lib/admin";
 import { listOpenSupportMessages } from "@/lib/support";
 import { fetchProductMetrics } from "@/lib/metrics-client";
@@ -30,7 +30,10 @@ const STAT_VALUE_CLASS = "font-display tracking-tight";
 
 function trendTrailing(trend: Trend) {
   return trend.pct === null ? undefined : (
-    <TrendIndicator trend={trend} className="text-xs font-medium" />
+    <span className="flex items-center gap-1 text-xs">
+      <TrendIndicator trend={trend} className="font-medium" />
+      <span className="text-muted-foreground">vs prior 7d</span>
+    </span>
   );
 }
 
@@ -45,18 +48,22 @@ export default async function AdminOverviewPage() {
     listVendorGrants(),
     listOpenSupportMessages(),
   ]);
-  const [results, tenantHealth] = await Promise.all([
+  // Push-only kits (PrintKit) get a card but stay out of the banner and totals so the counts match /admin/products.
+  const pushOnly = await listPushOnlyProducts().catch(() => []);
+  // Metrics run before tenant health: their fan-out of per-vendor kit calls would otherwise inflate durationMs past LAGGING_MS and flag healthy kits as lagging.
+  const [results, pushOnlyResults] = await Promise.all([
     Promise.all(products.map((p) => fetchProductMetrics(p))),
-    getTenantHealth(
-      products,
-      grants
-        .map((g) => ({
-          email: g.email,
-          kits: g.kits.filter((k) => k.status === "active").map((k) => k.slug),
-        }))
-        .filter((v) => v.kits.length > 0),
-    ),
+    Promise.all(pushOnly.map((p) => fetchProductMetrics(p))),
   ]);
+  const tenantHealth = await getTenantHealth(
+    products,
+    grants
+      .map((g) => ({
+        email: g.email,
+        kits: g.kits.filter((k) => k.status === "active").map((k) => k.slug),
+      }))
+      .filter((v) => v.kits.length > 0),
+  );
   const flaggedVendors = tenantHealth.filter(
     (r) => r.worst === "attention",
   ).length;
@@ -203,6 +210,14 @@ export default async function AdminOverviewPage() {
               key={p.slug}
               name={p.name}
               result={results[i]}
+              now={now}
+            />
+          ))}
+          {pushOnly.map((p, i) => (
+            <ProductTile
+              key={p.slug}
+              name={p.name}
+              result={pushOnlyResults[i]}
               now={now}
             />
           ))}
