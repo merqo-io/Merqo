@@ -1,3 +1,5 @@
+import { humanizeSlug } from "@/lib/humanize";
+
 /**
  * Billing interval label for an order row, or null when none applies.
  * An Event Pass is a one-off, but `plan_orders.interval` still defaults to
@@ -17,14 +19,12 @@ const PLAN_NAMES: Record<string, string> = { event_pass: "Event Pass" };
 export function planLabel(planSlug: string): string {
   const named = PLAN_NAMES[planSlug];
   if (named) return named;
-  const text = planSlug.replace(/_/g, " ");
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  return humanizeSlug(planSlug);
 }
 
 /** Order status for display, e.g. "paid_claimed" -> "Paid claimed". */
 export function statusLabel(status: string): string {
-  const text = status.replace(/_/g, " ");
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  return humanizeSlug(status);
 }
 
 /** A long grant reference trimmed to its first segment for a compact row. */

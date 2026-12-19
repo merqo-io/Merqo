@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Admin list review follow-ups: Activity hides "Viewed vendor" events by default (a "Hide view events" box shows them) and drops hash fields from details; print jobs ask PrintKit for the latest 100 and say when that cap is hit, and unknown job sources show only the kit name; the products "Last incident" column says "None".
 - The vendor dashboard and landing page now use `@merqo/ui` `Button`, `Input`, `Select`, `Checkbox`, `Badge` and `ElevatedCard` instead of hand-rolled markup. A kit's metric list and the plan-order status lines show the first few entries with a "Show N more" toggle instead of silently dropping the rest.
 
 ### Added

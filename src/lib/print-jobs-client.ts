@@ -43,6 +43,8 @@ const printJobsPayloadSchema = z.object({
 export type PrintJob = z.infer<typeof printJobSchema>;
 export type PrintJobsPayload = z.infer<typeof printJobsPayloadSchema>;
 
+export const PRINT_JOBS_LIMIT = 100;
+
 export type PrintJobsFilters = {
   status?: PrintJobStatus;
   email?: string;

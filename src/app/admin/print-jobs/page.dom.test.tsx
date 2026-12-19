@@ -88,6 +88,7 @@ describe("AdminPrintJobsPage", () => {
     expect(getPrintJobsMock.mock.calls[0][1]).toEqual({
       status: "failed",
       email: "v@biz.sg",
+      limit: 100,
     });
   });
 

@@ -8,10 +8,12 @@ import {
   useDataTablePage,
   type DataTableColumn,
 } from "@merqo/ui";
+import { humanizeSlug } from "@/lib/humanize";
 import { KITS } from "@/lib/kits";
 import { RelativeTime } from "@/components/relative-time";
 import {
   PRINT_JOB_STATUSES,
+  PRINT_JOBS_LIMIT,
   type PrintJob,
   type PrintJobStatus,
   type PrintJobsResult,
@@ -53,14 +55,6 @@ export function isStuck(job: PrintJob, now: number): boolean {
   return false;
 }
 
-function capitalize(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-function shortId(ref: string): string {
-  return ref.length > 10 ? `${ref.slice(0, 8)}…` : ref;
-}
-
 function sourceLabel(j: PrintJob): string {
   const kit = KITS.find((k) => k.slug === j.sourceKit)?.name ?? j.sourceKit;
   const ref = j.sourceRef;
@@ -69,13 +63,8 @@ function sourceLabel(j: PrintJob): string {
     const label = /^label[-_: ]?(\d+)$/i.exec(ref);
     if (/^receipt/i.test(ref)) what = "Customer receipt";
     else if (label) what = `Label ${label[1]}`;
-    else what = shortId(ref);
   }
   return [kit, what].filter(Boolean).join(" · ") || "-";
-}
-
-function humanizeReason(reason: string): string {
-  return capitalize(reason.replace(/_/g, " ").trim());
 }
 
 function columns(now: number): DataTableColumn<PrintJob>[] {
@@ -133,7 +122,7 @@ function columns(now: number): DataTableColumn<PrintJob>[] {
     { header: "Printer", cell: (j) => j.printerName ?? "-" },
     {
       header: "Failure reason",
-      cell: (j) => (j.failureReason ? humanizeReason(j.failureReason) : "-"),
+      cell: (j) => (j.failureReason ? humanizeSlug(j.failureReason) : "-"),
       className: "min-w-48",
     },
     {
@@ -187,7 +176,16 @@ function PrintJobsBody({
       />
     );
   }
-  return <PrintJobsTable jobs={result.data.jobs} now={now} />;
+  return (
+    <>
+      {result.data.jobs.length >= PRINT_JOBS_LIMIT && (
+        <p className="mb-3 text-sm text-muted-foreground">
+          Showing the latest {PRINT_JOBS_LIMIT} jobs.
+        </p>
+      )}
+      <PrintJobsTable jobs={result.data.jobs} now={now} />
+    </>
+  );
 }
 
 function PrintJobsTable({ jobs, now }: { jobs: PrintJob[]; now: number }) {
@@ -224,7 +222,7 @@ export function PrintJobsView({
             <StatTile
               key={s}
               card
-              label={`${capitalize(STATUS_CONFIG[s].label)} (24h)`}
+              label={`${humanizeSlug(STATUS_CONFIG[s].label)} (24h)`}
               value={String(result.data.counts[s])}
             />
           ))}

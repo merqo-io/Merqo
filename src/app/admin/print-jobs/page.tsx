@@ -5,6 +5,7 @@ import { listPushOnlyProducts } from "@/lib/products";
 import {
   getPrintJobs,
   PRINT_JOB_STATUSES,
+  PRINT_JOBS_LIMIT,
   type PrintJobStatus,
   type PrintJobsResult,
 } from "@/lib/print-jobs-client";
@@ -36,7 +37,11 @@ export default async function AdminPrintJobsPage({
     const kit = await listPushOnlyProducts()
       .then((rows) => rows.find((r) => r.slug === "printkit"))
       .catch(() => undefined);
-    result = await getPrintJobs(kit, { status, email });
+    result = await getPrintJobs(kit, {
+      status,
+      email,
+      limit: PRINT_JOBS_LIMIT,
+    });
   }
   // eslint-disable-next-line react-hooks/purity -- the wall clock is read once per request on purpose
   const now = Date.now();

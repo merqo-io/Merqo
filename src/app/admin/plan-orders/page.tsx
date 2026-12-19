@@ -15,10 +15,7 @@ export const metadata = { title: "Plan orders" };
 
 const RECENT = 200;
 
-const STATUS_VARIANT: Record<
-  string,
-  "success" | "warning" | "muted" | "soft-destructive"
-> = {
+const STATUS_VARIANT: Record<string, "success" | "warning" | "muted"> = {
   pending: "muted",
   paid_claimed: "warning",
   confirmed: "warning",

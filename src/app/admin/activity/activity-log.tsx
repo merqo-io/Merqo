@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { humanizeSlug } from "@/lib/humanize";
 import { Checkbox, Label } from "@merqo/ui/primitives";
 import {
   AuditLogTable,
@@ -40,14 +41,13 @@ const ACTION_LABELS: Record<string, string> = {
 
 function formatAction(action: string): string {
   if (ACTION_LABELS[action]) return ACTION_LABELS[action];
-  const text = action.replace(/_/g, " ");
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  return humanizeSlug(action);
 }
 
 const PAGE_SIZE = 25;
 
 export function ActivityLog({ entries }: { entries: AuditLogEntry[] }) {
-  const [hideViews, setHideViews] = useState(false);
+  const [hideViews, setHideViews] = useState(true);
   const shown = hideViews
     ? entries.filter((e) => e.action !== "view_vendor")
     : entries;
@@ -63,9 +63,7 @@ export function ActivityLog({ entries }: { entries: AuditLogEntry[] }) {
           checked={hideViews}
           onCheckedChange={(v) => setHideViews(v === true)}
         />
-        <Label htmlFor="hide-views">
-          Hide &quot;Viewed vendor&quot; events
-        </Label>
+        <Label htmlFor="hide-views">Hide view events</Label>
       </div>
       <AuditLogTable
         entries={shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)}
