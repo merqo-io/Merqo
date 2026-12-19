@@ -53,10 +53,13 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
   `OnboardingCounts`' own contract in `src/lib/funnel.ts`), so a "% of
   previous stage" figure would misrepresent the data rather than just round
   it oddly.
+- `page.tsx` fetches kit metrics before tenant health so the per-vendor kit
+  calls cannot inflate metric latency and mark healthy kits lagging; push-only
+  kits (PrintKit) get a tile but are left out of the banner and totals.
 - `product-tile.tsx` — `ProductTile({ name, result, now })`. One kit's card on
   the overview grid: health badge (reporting/lagging/down), revenue/active-
   vendor figures, and GMV/signups/pro-vendor/orders chips with a 7d trend
-  arrow; renders an "Unavailable"/"Auth error"/"Bad response" placeholder when
+  arrow labelled "vs prior 7d"; renders an "Unavailable"/"Auth error"/"Bad response" placeholder when
   `result.ok` is false.
 - `status-banner.tsx` — `StatusBanner({ reporting, lagging, down })`. Single-
   line, color-coded, icon-led summary of ecosystem-wide product health. The

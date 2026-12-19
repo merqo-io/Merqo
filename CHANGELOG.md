@@ -9,6 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - Admin list review follow-ups: Activity hides "Viewed vendor" events by default (a "Hide view events" box shows them) and drops hash fields from details; print jobs ask PrintKit for the latest 100 and say when that cap is hit, and unknown job sources show only the kit name; the products "Last incident" column says "None".
+- `@merqo/ui` repinned to 0.78.0: `DataTable` column headers wrap at word boundaries instead of mid-word, so the admin Vendor health kit-name headers no longer overflow on mobile.
 - The vendor dashboard and landing page now use `@merqo/ui` `Button`, `Input`, `Select`, `Checkbox`, `Badge` and `ElevatedCard` instead of hand-rolled markup. A kit's metric list and the plan-order status lines show the first few entries with a "Show N more" toggle instead of silently dropping the rest.
 
 ### Added
@@ -21,6 +22,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The admin overview no longer shows healthy kits as lagging: kit metrics are now fetched before the per-vendor health checks, which had been slowing the metrics calls past the 2 second lagging limit, so the banner now agrees with /admin/products. The overview also gets a PrintKit card, and the order trend percentages are labelled "vs prior 7d".
 - Admin lists no longer render every row at once: vendors, payments, requests, plan orders, team, feedback comments, activity, print jobs, vendor health and the overview waitlist and support cards are paged. Where a load cap can be hit the page says so. Admin cards, section headings, pills and empty states use `@merqo/ui`, all admin pages share one width, print-jobs and plan-orders rows read in plain words, Activity can hide "Viewed vendor" events, Clear date and Clear cap ask first, and page titles say "Merqo".
 - Admin kit names no longer contain em dashes (migration 0058 renames `merqo.products.name` to QKit, LoopKit and so on), the kit dropdowns size to fit, destructive row buttons use the red outline style, payment method and print-job status use the shared Select, feedback cards show kit names, and "Merqo" is capitalised in admin messages.
 
