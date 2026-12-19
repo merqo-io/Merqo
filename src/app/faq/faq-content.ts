@@ -58,7 +58,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
       },
       {
         q: "What is the founder offer?",
-        a: "The first 20 vendors, for a limited time, get Pro at a founder price that is locked for life while they stay subscribed. The waitlist page shows how many spots are left.",
+        a: "Founders get Pro at S$14.90 a month, locked in while you stay subscribed. Limited spots. Claim one on the waitlist page.",
       },
       {
         q: "Can I pause or miss a payment?",

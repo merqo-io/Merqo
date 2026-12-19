@@ -109,7 +109,6 @@ export async function PlanOrdersSection({ vendorId }: { vendorId: string }) {
   let plans: PlanRow[] = [];
   let orders: PlanOrder[] = [];
   let spotsLeft = 0;
-  let cap = 0;
   try {
     [plans, orders] = await Promise.all([
       loadPlanCatalog().then((catalog) =>
@@ -142,7 +141,6 @@ export async function PlanOrdersSection({ vendorId }: { vendorId: string }) {
     if (plans.some((p) => p.founder)) {
       const offer = await currentOffer();
       spotsLeft = offer.spotsLeft;
-      cap = offer.cap;
     }
   } catch (err) {
     console.error("plan orders section failed", err);
@@ -202,7 +200,7 @@ export async function PlanOrdersSection({ vendorId }: { vendorId: string }) {
               ) : null}
               {p.founder ? (
                 <span className="block text-xs font-normal text-muted-foreground">
-                  {`Founder price, locked while you stay subscribed · ${spotsLeft} of ${cap} spots left`}
+                  {`Founder price, locked in while you stay subscribed${spotsLeft > 0 ? " · Limited spots" : ""}`}
                 </span>
               ) : null}
             </span>

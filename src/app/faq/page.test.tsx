@@ -72,7 +72,8 @@ describe("FaqRoute", () => {
     );
     expect(text).not.toMatch(/Starter|CSV|free during the pilot/i);
     expect(text).toContain("30-day Pro trial");
-    expect(text).toContain("first 20 vendors");
+    expect(text).toContain("locked in while you stay subscribed");
+    expect(text).not.toMatch(/first 20|for life|spots are left/i);
     expect(text).toContain("recorded by hand");
     expect(text).toContain("Is there a trial?");
     expect(text).toContain("What is the founder offer?");

@@ -97,7 +97,7 @@ describe("WhichPlanPage", () => {
     expect(container.textContent).toContain("recorded by hand");
     expect(container.textContent).toContain("S$19.90 a month or S$199 a year");
     expect(container.textContent).toContain("S$14 flat per event");
-    expect(container.textContent).not.toMatch(/S\$14\.90|S\$149/);
+    expect(container.textContent).not.toMatch(/S\$149\b/);
   });
 
   it("shows the waitlist CTA signed out", async () => {
