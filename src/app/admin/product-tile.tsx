@@ -92,6 +92,9 @@ export function ProductTile({
           <span className="text-muted-foreground">Orders (7d)</span>
           <span className="font-medium tabular-nums">{d.orders_7d}</span>
           <TrendIndicator trend={ordersTrend} />
+          {ordersTrend.pct !== null && (
+            <span className="text-muted-foreground">vs prior 7d</span>
+          )}
         </Badge>
         {chips.map(([k, v]) => (
           <Badge
