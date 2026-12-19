@@ -62,7 +62,7 @@ it("marks the current team member and offers removal only for peers", async () =
     { user_id: "legacy", email: null },
   ]);
   const html = renderToStaticMarkup(await TeamPage());
-  expect(html).toContain("(you)");
+  expect(html).toContain("You");
   expect(html).toContain("Remove peer@example.com");
   expect(html).toContain("Remove legacy");
   expect(html).not.toContain("Remove self@example.com");

@@ -23,3 +23,5 @@ Kit status badges in the vendor list use the shared `Badge` (`success` or `muted
 The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. Its `loading.tsx` uses `Skeleton` and the shared `ListSkeleton`.
 
 The kit and status filters size to their content (full width on mobile); the grant form hints "Pick a kit to grant access." while submit is disabled; the revoke button is a red outline `xs` button.
+
+- `vendor-list.tsx` pages the filtered vendors 20 at a time (the page resets when a filter changes), shows a result count and kit display names; `revoke-button.tsx` is a quiet ghost button, red only in the confirm dialog.

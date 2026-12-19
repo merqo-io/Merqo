@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const mocks = vi.hoisted(() => ({
@@ -38,6 +38,11 @@ describe("BillingOpenForm", () => {
     render(<BillingOpenForm current="2026-12-01" />);
     expect(screen.getByLabelText("Billing opens on")).toHaveValue("2026-12-01");
     await user.click(screen.getByRole("button", { name: "Clear date" }));
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Clear date",
+      }),
+    );
     await waitFor(() =>
       expect(mocks.action).toHaveBeenCalledWith({ date: null }),
     );

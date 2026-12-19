@@ -3,6 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useAsyncAction } from "@/hooks/use-async-action";
 import { Button, Input, Label } from "@merqo/ui/primitives";
+import { ConfirmAdminAction } from "../confirm-admin-action";
 import { setRevenueCapAction } from "./payment-actions";
 
 export function RevenueCapForm({
@@ -62,17 +63,26 @@ export function RevenueCapForm({
       <Button type="submit" disabled={pending}>
         Save
       </Button>
-      <Button
-        type="button"
-        variant="outline"
-        disabled={pending}
-        onClick={() => {
-          setCap("");
-          save("", start);
+      <ConfirmAdminAction
+        trigger={
+          <Button type="button" variant="outline" disabled={pending}>
+            Clear cap
+          </Button>
+        }
+        title="Clear the revenue cap?"
+        description="Revenue stops being measured against a cap."
+        action={async () => {
+          const res = await setRevenueCapAction({
+            cap: "",
+            windowStart: start,
+          });
+          if (res.success) setCap("");
+          return res;
         }}
-      >
-        Clear cap
-      </Button>
+        successMessage="Revenue settings saved"
+        confirmLabel="Clear cap"
+        pendingLabel="Clearing…"
+      />
     </form>
   );
 }

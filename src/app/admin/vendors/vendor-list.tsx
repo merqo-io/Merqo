@@ -16,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@merqo/ui/primitives";
+import { PagedList } from "../paged-list";
 import { RevokeButton } from "./revoke-button";
 
 export function VendorList({
@@ -33,6 +34,12 @@ export function VendorList({
     () => filterVendorGrants(grants, { query, status, slug }),
     [grants, query, status, slug],
   );
+
+  const noun = grants.length === 1 ? "vendor" : "vendors";
+  const countLabel =
+    filtered.length === grants.length
+      ? `${grants.length} ${noun}`
+      : `${filtered.length} of ${grants.length} vendors`;
 
   return (
     <>
@@ -73,6 +80,10 @@ export function VendorList({
         </Select>
       </div>
 
+      <p className="mt-3 text-sm text-muted-foreground" aria-live="polite">
+        {countLabel}
+      </p>
+
       {filtered.length === 0 ? (
         <EmptyState
           size="compact"
@@ -84,7 +95,10 @@ export function VendorList({
           }
         />
       ) : (
-        <ul className="mt-3 space-y-2">
+        <PagedList
+          key={`${query}|${status}|${slug}`}
+          className="mt-3 space-y-2"
+        >
           {filtered.map((v) => (
             <li
               key={v.email}
@@ -99,11 +113,12 @@ export function VendorList({
               </Link>
               <div className="mt-2.5 flex flex-wrap gap-2">
                 {v.kits.map((k) => (
-                  <span
+                  <Badge
                     key={k.slug}
-                    className="inline-flex items-center gap-1.5 rounded-full border bg-background py-1 pl-2.5 pr-1 text-xs"
+                    variant="outline"
+                    className="gap-1.5 bg-background py-1 pl-2.5 pr-1"
                   >
-                    <span className="font-mono">{k.slug}</span>
+                    <span>{k.name}</span>
                     <Badge
                       variant={k.status === "active" ? "success" : "muted"}
                       className="border-0 px-1.5 py-0"
@@ -111,12 +126,12 @@ export function VendorList({
                       {k.status}
                     </Badge>
                     <RevokeButton email={v.email} slug={k.slug} />
-                  </span>
+                  </Badge>
                 ))}
               </div>
             </li>
           ))}
-        </ul>
+        </PagedList>
       )}
     </>
   );

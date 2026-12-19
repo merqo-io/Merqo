@@ -7,3 +7,5 @@ Page header follows the shared admin pattern (Admin eyebrow, display title equal
 Empty states use the shared `EmptyState size="compact"` from `@merqo/ui`; there is no local dashed box.
 
 The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`.
+
+- `activity-log.tsx`: pages the loaded entries 25 at a time, humanizes action names (unknown ones fall back to a sentence-cased form) and has a "Hide Viewed vendor events" checkbox; `page.tsx` renders `detail` as readable `key: value` pairs and notes when the 100-entry cap is hit.

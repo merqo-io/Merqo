@@ -3,6 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useAsyncAction } from "@/hooks/use-async-action";
 import { Button, Input, Label } from "@merqo/ui/primitives";
+import { ConfirmAdminAction } from "../confirm-admin-action";
 import { setBillingOpensAtAction } from "./actions";
 
 export function BillingOpenForm({ current }: { current: string | null }) {
@@ -45,17 +46,23 @@ export function BillingOpenForm({ current }: { current: string | null }) {
         Save date
       </Button>
       {current && (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={pending}
-          onClick={() => {
-            setDate("");
-            save(null);
+        <ConfirmAdminAction
+          trigger={
+            <Button type="button" variant="outline" disabled={pending}>
+              Clear date
+            </Button>
+          }
+          title="Clear the billing open date?"
+          description="The founder offer stays closed until you set a new date."
+          action={async () => {
+            const res = await setBillingOpensAtAction({ date: null });
+            if (res.success) setDate("");
+            return res;
           }}
-        >
-          Clear date
-        </Button>
+          successMessage="Billing open date cleared"
+          confirmLabel="Clear date"
+          pendingLabel="Clearing…"
+        />
       )}
     </form>
   );

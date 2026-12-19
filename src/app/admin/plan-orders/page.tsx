@@ -1,17 +1,30 @@
 import { notFound } from "next/navigation";
-import { PageHeader, formatMoney } from "@merqo/ui";
+import { ElevatedCard, EmptyState, PageHeader, formatMoney } from "@merqo/ui";
+import { Badge } from "@merqo/ui/primitives";
 import { requireMerqoTeam } from "@/lib/team";
 import { planOrdersEnabled } from "@/lib/plan-orders/flag";
 import { listRecentOrders, vendorEmail } from "@/lib/plan-orders/store";
 import { isStuckGrant } from "@/lib/plan-orders/service";
+import { PagedList } from "../paged-list";
 import { OrderButtons } from "./order-buttons";
-import { intervalLabel } from "./order-label";
+import { intervalLabel, planLabel, shortRef, statusLabel } from "./order-label";
 
 export const revalidate = 0;
 
 export const metadata = { title: "Plan orders" };
 
-const RECENT = 50;
+const RECENT = 200;
+
+const STATUS_VARIANT: Record<
+  string,
+  "success" | "warning" | "muted" | "soft-destructive"
+> = {
+  pending: "muted",
+  paid_claimed: "warning",
+  confirmed: "warning",
+  granted: "success",
+  cancelled: "muted",
+};
 
 export default async function PlanOrdersPage() {
   await requireMerqoTeam();
@@ -31,35 +44,42 @@ export default async function PlanOrdersPage() {
       <PageHeader eyebrow="Admin" title="Plan orders">
         Vendor PayNow orders. When a vendor marks an order paid, check your bank
         app, then confirm it here to grant the plan.
+        {orders.length >= RECENT ? ` Showing the latest ${RECENT} orders.` : ""}
       </PageHeader>
 
       {orders.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No plan orders yet.</p>
+        <EmptyState size="compact" title="No plan orders yet." />
       ) : (
-        <ul className="space-y-3">
+        <PagedList className="space-y-3">
           {orders.map((o) => (
-            <li
+            <ElevatedCard
+              as="li"
               key={o.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 text-sm"
+              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
             >
               <div className="min-w-0">
                 <p className="font-medium">
-                  {emails.get(o.vendorId) ?? o.vendorId} · {o.planSlug} ·{" "}
+                  {emails.get(o.vendorId) ?? o.vendorId} ·{" "}
+                  {planLabel(o.planSlug)} ·{" "}
                   {intervalLabel(o.planSlug, o.interval)
                     ? `${intervalLabel(o.planSlug, o.interval)} · `
                     : ""}
                   {formatMoney(o.amountCents)}
                   {o.founder ? (
-                    <span className="ml-2 rounded-full border px-2 py-0.5 text-xs font-normal">
+                    <Badge variant="outline" className="ml-2 font-normal">
                       Founder
-                    </span>
+                    </Badge>
                   ) : null}
                 </p>
-                <p className="text-xs text-muted-foreground">
-                  {o.status.replace("_", " ")} · created{" "}
-                  {o.createdAt.slice(0, 10)}
-                  {o.grantRef ? ` · grant ${o.grantRef}` : ""}
-                  {o.grantedBy ? ` · granted by ${o.grantedBy}` : ""}
+                <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                  <Badge variant={STATUS_VARIANT[o.status] ?? "muted"}>
+                    {statusLabel(o.status)}
+                  </Badge>
+                  <span>
+                    created {o.createdAt.slice(0, 10)}
+                    {o.grantRef ? ` · grant ${shortRef(o.grantRef)}` : ""}
+                    {o.grantedBy ? ` · granted by ${o.grantedBy}` : ""}
+                  </span>
                 </p>
                 {isStuckGrant(o) ? (
                   <p className="text-xs text-destructive">
@@ -81,9 +101,9 @@ export default async function PlanOrdersPage() {
                 confirmable={o.status === "paid_claimed"}
                 cancellable={["pending", "paid_claimed"].includes(o.status)}
               />
-            </li>
+            </ElevatedCard>
           ))}
-        </ul>
+        </PagedList>
       )}
     </main>
   );

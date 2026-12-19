@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { requireMerqoTeam } from "@/lib/team";
-import { EmptyState, PageHeader } from "@merqo/ui";
+import { ElevatedCard, EmptyState, PageHeader } from "@merqo/ui";
 import {
   listPendingRequests,
   vendorEmailsById,
 } from "@/lib/subscription-requests";
 import { Badge } from "@merqo/ui/primitives";
 import { Button } from "@merqo/ui/primitives";
+import { PagedList } from "../paged-list";
 import { DeclineButton } from "./decline-button";
 
 export const revalidate = 0;
@@ -37,13 +38,14 @@ export default async function RequestsPage() {
           title="No pending requests. Plan changes vendors ask for show up here."
         />
       ) : (
-        <ul className="space-y-2">
+        <PagedList className="space-y-2">
           {requests.map((r) => {
             const email = emails.get(r.vendorId);
             return (
-              <li
+              <ElevatedCard
+                as="li"
                 key={r.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3.5 shadow-sm"
+                className="flex flex-wrap items-center justify-between gap-3 p-3.5"
               >
                 <div className="space-y-1">
                   <p className="flex items-center gap-2 text-sm">
@@ -72,10 +74,10 @@ export default async function RequestsPage() {
                     <DeclineButton requestId={r.id} email={email} />
                   </div>
                 )}
-              </li>
+              </ElevatedCard>
             );
           })}
-        </ul>
+        </PagedList>
       )}
     </main>
   );

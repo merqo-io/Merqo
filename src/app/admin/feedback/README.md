@@ -13,3 +13,5 @@ The kit badge text is sized in rem so the text-size setting scales it.
 Small labels use `text-xs`, the 12px floor, not an arbitrary size below it.
 
 Each per-kit NPS card is titled with the kit display name from `KITS`, falling back to the slug.
+
+- `page.tsx` pages both comment lists through `PagedList`, shows each comment's kit by display name, and labels the NPS card with its cap only when that cap is reached.

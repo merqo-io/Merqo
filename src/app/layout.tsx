@@ -28,7 +28,7 @@ const fraunces = Fraunces({
 export const metadata: Metadata = {
   title: {
     default: "merqo | Hub for small-business kits",
-    template: "%s | merqo",
+    template: "%s | Merqo",
   },
   description:
     "merqo builds a family of no-fuss tools for Singapore's small sellers, starting with QKit, queues and orders with no app and no hardware.",
