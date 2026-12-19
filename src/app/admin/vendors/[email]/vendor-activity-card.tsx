@@ -49,6 +49,13 @@ export function VendorActivityCard({
         </div>
       </div>
 
+      {status === "attention" && !incidents?.length && !recent?.length && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          Flagged by the kit without incidents. It reports no reason, so check
+          the metrics below.
+        </p>
+      )}
+
       {metrics.length === 0 ? (
         <p className="mt-3 text-xs text-muted-foreground">
           No metrics reported.

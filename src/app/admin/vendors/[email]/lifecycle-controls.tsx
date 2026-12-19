@@ -1,5 +1,6 @@
 "use client";
-import { formatMoney, sgDayKey } from "@merqo/ui";
+import { formatMoney } from "@merqo/ui";
+import { formatDay } from "./format-day";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useAsyncAction } from "@/hooks/use-async-action";
@@ -169,7 +170,7 @@ export function ChangePlanForm({
         );
       } else {
         toast.success(
-          `Changes to ${chosen.label} on ${sgDayKey(res.effectiveOn)}`,
+          `Changes to ${chosen.label} on ${formatDay(res.effectiveOn)}`,
         );
       }
     });

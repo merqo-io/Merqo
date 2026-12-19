@@ -1,5 +1,4 @@
-import { formatMoney, sgDayKey } from "@merqo/ui";
-import { Badge } from "@merqo/ui/primitives";
+import { formatMoney } from "@merqo/ui";
 import {
   quotePlanChange,
   subscriptionPhase,
@@ -13,12 +12,15 @@ import {
   PauseSubscriptionForm,
   type PlanChangeOption,
 } from "./lifecycle-controls";
+import { formatDay } from "./format-day";
+import { RevealButton } from "./reveal-button";
 import type { SellablePlan } from "./subscription-controls";
+import { StateBadge, type BadgeTone } from "./status-badges";
 
 export function lifecycleBadge(
   sub: SubscriptionRow,
   nowMs: number,
-): { label: string; variant: "soft-destructive" | "muted" } | null {
+): { label: string; tone: BadgeTone } | null {
   const phase = subscriptionPhase(sub, nowMs);
   if (
     sub.status === "active" &&
@@ -26,22 +28,22 @@ export function lifecycleBadge(
     phase.kind !== "expired"
   ) {
     return {
-      label: `${planLabel(sub.planSlug)} until ${sgDayKey(sub.currentPeriodEnd)}, then Free`,
-      variant: "muted",
+      label: `${planLabel(sub.planSlug)} until ${formatDay(sub.currentPeriodEnd)}, then Free`,
+      tone: "muted",
     };
   }
   if (phase.kind === "grace") {
     const days = phase.daysLeft;
     return {
       label: `Grace: ${days} ${days === 1 ? "day" : "days"} left`,
-      variant: "soft-destructive",
+      tone: "danger",
     };
   }
   if (phase.kind === "paused") {
-    return { label: `Paused until ${phase.endsOn}`, variant: "muted" };
+    return { label: `Paused until ${formatDay(phase.endsOn)}`, tone: "muted" };
   }
   if (phase.kind === "expired" && sub.status === "active") {
-    return { label: "Lapsed", variant: "soft-destructive" };
+    return { label: "Lapsed", tone: "danger" };
   }
   return null;
 }
@@ -65,8 +67,8 @@ function changeOptions(
       });
       const hint =
         quote.kind === "upgrade"
-          ? `Upgrades now. Collect ${formatMoney(quote.owedCents)} by PayNow for the rest of this period. The billing date stays ${sgDayKey(sub.currentPeriodEnd)}.`
-          : `Takes effect when you renew on ${sgDayKey(sub.currentPeriodEnd)}.`;
+          ? `Upgrades now. Collect ${formatMoney(quote.owedCents)} by PayNow for the rest of this period. The billing date stays ${formatDay(sub.currentPeriodEnd)}.`
+          : `Takes effect when you renew on ${formatDay(sub.currentPeriodEnd)}.`;
       return { slug: p.slug, label: planLabel(p.slug), hint };
     });
 }
@@ -93,10 +95,10 @@ export function SubscriptionLifecycle({
     <div className="basis-full space-y-3 border-t pt-3">
       {sub.scheduledPlanSlug && (
         <p className="flex flex-wrap items-center gap-2 text-sm">
-          <Badge variant="muted" className="border-0 px-1.5 py-0">
-            Changes to {planLabel(sub.scheduledPlanSlug)} on{" "}
-            {sgDayKey(sub.currentPeriodEnd)}
-          </Badge>
+          <StateBadge
+            tone="muted"
+            label={`Changes to ${planLabel(sub.scheduledPlanSlug)} on ${formatDay(sub.currentPeriodEnd)}`}
+          />
           <ClearScheduledButton email={email} subscriptionId={sub.id} />
         </p>
       )}
@@ -105,16 +107,18 @@ export function SubscriptionLifecycle({
           key={p.id}
           className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
         >
-          Pause {p.startsOn} to {p.endsOn}
+          Pause {formatDay(p.startsOn)} to {formatDay(p.endsOn)}
           {p.reason && ` (${p.reason})`}
           <EndPauseButton email={email} pauseId={p.id} />
         </p>
       ))}
-      <PauseSubscriptionForm
-        email={email}
-        subscriptionId={sub.id}
-        today={today}
-      />
+      <RevealButton label="Schedule a pause">
+        <PauseSubscriptionForm
+          email={email}
+          subscriptionId={sub.id}
+          today={today}
+        />
+      </RevealButton>
       {sub.founder ? (
         <p className="text-xs text-muted-foreground">
           Founder subscription: change its plan from the grant form below.

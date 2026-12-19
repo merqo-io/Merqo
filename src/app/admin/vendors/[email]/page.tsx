@@ -1,11 +1,17 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import Link from "next/link";
-import { BackButton, EmptyState, PageHeader, sgDayKey } from "@merqo/ui";
+import {
+  BackButton,
+  ElevatedCard,
+  EmptyState,
+  PageHeader,
+  Section,
+  sgDayKey,
+} from "@merqo/ui";
 import { notFound } from "next/navigation";
 import { requireMerqoTeam } from "@/lib/team";
 import { getVendorGrant, listProducts, recordAudit } from "@/lib/admin";
-import { Badge } from "@merqo/ui/primitives";
 import { GrantForm } from "../grant-form";
 import { RevokeButton } from "../revoke-button";
 import { listLiveProducts, listPushOnlyProducts } from "@/lib/products";
@@ -25,6 +31,8 @@ import { VendorActivityCard } from "./vendor-activity-card";
 import { getEventPassUsage } from "@/lib/event-pass-usage-client";
 import { loadFounderOffer } from "@/lib/entitlements/founder-offer";
 import { founderPricingFor } from "@/lib/entitlements/founder-pricing";
+import { statusLabel } from "./subscription-labels";
+import { StateBadge, statusTone } from "./status-badges";
 import { SubscriptionSection } from "./subscription-section";
 import { TrialSection } from "./trial-section";
 import { loadVendorTrial } from "@/lib/entitlements/trial-store";
@@ -178,36 +186,30 @@ export default async function VendorDetailPage({
         Kits, subscriptions and activity for this vendor.
       </PageHeader>
 
-      <section>
-        <h2 className="font-display text-lg font-bold">Kits</h2>
+      <Section title="Kits" surface="none">
         {grant.kits.length === 0 ? (
-          <EmptyState
-            size="compact"
-            className="mt-3"
-            title="No kits yet. Grant one below."
-          />
+          <EmptyState size="compact" title="No kits yet. Grant one below." />
         ) : (
-          <ul className="mt-3 space-y-2">
+          <ul className="space-y-2">
             {grant.kits.map((k) => (
-              <li
+              <ElevatedCard
+                as="li"
                 key={k.slug}
-                className="flex items-center justify-between rounded-xl border bg-card p-3.5 shadow-sm"
+                className="flex items-center justify-between p-3.5"
               >
                 <span className="flex items-center gap-2 text-sm">
                   <span className="font-mono">{k.slug}</span>
-                  <Badge
-                    variant={k.status === "active" ? "success" : "muted"}
-                    className="border-0 px-1.5 py-0"
-                  >
-                    {k.status}
-                  </Badge>
+                  <StateBadge
+                    tone={statusTone(k.status)}
+                    label={statusLabel(k.status)}
+                  />
                 </span>
                 <RevokeButton email={grant.email} slug={k.slug} />
-              </li>
+              </ElevatedCard>
             ))}
           </ul>
         )}
-      </section>
+      </Section>
 
       {billing ? (
         <SubscriptionSection
@@ -229,21 +231,19 @@ export default async function VendorDetailPage({
       )}
 
       {billing && (
-        <section className="rounded-xl border bg-card p-5 shadow-sm">
-          <h2 className="font-display text-lg font-bold">Payments</h2>
+        <Section title="Payments" surface="elevated">
           <PaymentForm fixedEmail={grant.email} today={sgDayKey(now)} />
           <PaymentList
             payments={payments}
             email={grant.email}
             showVendor={false}
           />
-        </section>
+        </Section>
       )}
 
       {activityCandidates.length > 0 && (
-        <section>
-          <h2 className="font-display text-lg font-bold">Activity</h2>
-          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Section title="Activity" surface="none">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {activityResults.map((result, i) => (
               <VendorActivityCard
                 key={activityCandidates[i].slug}
@@ -253,13 +253,12 @@ export default async function VendorDetailPage({
               />
             ))}
           </div>
-        </section>
+        </Section>
       )}
 
-      <section className="rounded-xl border bg-card p-5 shadow-sm">
-        <h2 className="font-display text-lg font-bold">Grant a kit</h2>
+      <Section title="Grant a kit" surface="elevated">
         <GrantForm products={products} defaultEmail={grant.email} />
-      </section>
+      </Section>
     </main>
   );
 }

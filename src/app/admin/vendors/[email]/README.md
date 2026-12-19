@@ -17,8 +17,8 @@ own admin console separately.
   `active` on, plus the push-only kits (`listPushOnlyProducts`, i.e. PrintKit)
   the vendor has an entitlement sync row for. PrintKit has no grant row because
   its entitlement derives from the qkit Full tier, so the sync row is the only
-  per-vendor record of it; the Kit entitlements list notes "Included with qkit
-  Full, no grant needed" on those rows. The page calls `getVendorActivity()`
+  per-vendor record of it; the Kit entitlements list notes "Included with QKit
+  Full, no grant needed" on the PrintKit row. The page calls `getVendorActivity()`
   (`@/lib/vendor-activity-client`) in parallel for every candidate and renders
   one `VendorActivityCard` each; the section shows whenever there is at least
   one candidate. When the vendor has a merqo account (`findVendorId`) it
@@ -47,10 +47,14 @@ own admin console separately.
   Kit entitlements sections. Shows each subscription's locked price, period and
   founder window (with the kept number, for example "Founder #07"), an open request banner, the grant form, event pass minting (priced from the catalog's `priceCents`) and
   the last push per kit (status, failure kind and HTTP code, last success).
-  Dates are shown in Singapore time (`sgDayKey`), a canceled or lapsed
-  subscription reads "Cancelled. Period was A to B." instead of the renew hint,
+  Dates are shown in Singapore time via `formatDay`, a canceled
+  or lapsed subscription reads "Period was A to B." instead of the renew hint,
+  an active one past its period end reads "In grace until ..." while grace lasts (`subscriptionPhase`) and "Lapsed" after,
   and both stored cancel spellings display as "Cancelled"
   (`subscription-labels.ts`, with `subscription-labels.test.ts`).
+- `status-badges.tsx`: the one status look for the page. `StateBadge({ tone, label })` wraps `@merqo/ui`'s `StatusBadge`; `statusTone` and `SYNC_BADGES` map statuses to tones. Used by subscriptions, passes, kit entitlements, kits and incidents.
+- `past-rows.tsx`: client `PastRows({ noun, rows })`, a "Show N past ..." toggle over ended rows with `DataTablePager` (five a page). `reveal-button.tsx`: client `RevealButton` that hides a rarely used form (the pause form) until asked.
+- `format-day.ts`: `formatDay` gives every date on the page as "17 Nov 2026" (Singapore time), with `format-day.test.ts`.
 - `subscription-controls.tsx`: client controls. `GrantSubscriptionForm` (active
   plans only; a "Grant as founder" switch (on by default when it applies, locked off otherwise) and no price field; a "Replace current plan" switch when an active plan exists, period start and "Renews on" date; the founder note and a tap tooltip explaining a locked-off switch sit with the switches),
   `CancelSubscriptionButton` (confirm, then the plan runs to the end of the paid period), `RefundEndSubscriptionButton` (confirm with an optional reason, ends it now and records a refund),

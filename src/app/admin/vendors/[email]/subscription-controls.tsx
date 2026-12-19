@@ -138,7 +138,7 @@ export function GrantSubscriptionForm({
         />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="sub-anchor">Renews on</Label>
+        <Label htmlFor="sub-anchor">Billing anchor date</Label>
         <Input
           id="sub-anchor"
           type="date"
@@ -146,6 +146,10 @@ export function GrantSubscriptionForm({
           value={anchor}
           onChange={(e) => setAnchorInput(e.target.value)}
         />
+        <p className="text-xs text-muted-foreground">
+          Usually the period start. The renewal date follows from the period
+          start and billing interval.
+        </p>
       </div>
       <div className="space-y-3 sm:col-span-2">
         <div className="space-y-1.5">

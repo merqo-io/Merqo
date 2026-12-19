@@ -24,6 +24,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Admin vendor page: plan, interval and change-plan dropdowns fill their field, Cancel at period end and Refund and end now are told apart (outline versus red, refund last), the refund reason sits in its own field in the dialog and clears on close, non-destructive confirms (Mark settled, End pause, Drop change, trial override) are no longer red, the grant form groups its switches with the founder note and an explanation when founder is off, and Mark settled explains why it is disabled.
 
+- Admin vendor page history and polish: ended subscriptions and event passes sit behind a "Show N past subscriptions" or "Show N past passes" toggle, newest first and five to a page; the period line says "In grace until <date>; record payment or renew" during grace and "Lapsed" only after it; every status pill (subscriptions, passes, kit entitlements, kits, incidents) uses one shared look and "Active"/"Cancelled" casing; a cancelled row no longer repeats "Cancelled" in its text; kit entitlements show kit and plan names, not raw slugs; dates read "17 Nov 2026"; the pause form sits behind "Schedule a pause"; the grant form's second date is now "Billing anchor date" with a hint; the trial override says why it is disabled; an "attention" activity card with no incidents says the kit gave no reason; sections use the shared `Section`, `EmptyState` and `ElevatedCard`.
+
 ### Documentation
 
 - `docs/DEPLOY.md` and `docs/TELEGRAM.md` now describe one Telegram bot per environment: the staging bot's values on Vercel Preview and the production bot's on Production, each with its own webhook secret and `setWebhook` call, instead of calling the variables Production only.

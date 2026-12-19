@@ -1,5 +1,5 @@
 import { Badge } from "@merqo/ui/primitives";
-import { sgDayKey } from "@merqo/ui";
+import { formatDay } from "./format-day";
 import { isTrialLive, trialDaysLeft } from "@/lib/entitlements/trial";
 import type { TrialRow } from "@/lib/entitlements/trial-store";
 import { TrialControls } from "./trial-controls";
@@ -12,9 +12,9 @@ export function trialStatusLine(trial: TrialRow | null, nowMs: number): string {
   }
   if (isTrialLive(trial, nowMs)) {
     const left = trialDaysLeft(trial, nowMs);
-    return `${left} ${left === 1 ? "day" : "days"} left, ends ${sgDayKey(trial.endsAt)}`;
+    return `${left} ${left === 1 ? "day" : "days"} left, ends ${formatDay(trial.endsAt)}`;
   }
-  return `Ended ${sgDayKey(trial.endsAt)}`;
+  return `Ended ${formatDay(trial.endsAt)}`;
 }
 
 const BADGES = {
@@ -50,7 +50,7 @@ export function TrialSection({
       </p>
       {trial?.firstOrderAt && (
         <p className="mt-1 text-sm text-muted-foreground">
-          First order {sgDayKey(trial.firstOrderAt)}
+          First order {formatDay(trial.firstOrderAt)}
         </p>
       )}
       {trial?.overrideReason && (

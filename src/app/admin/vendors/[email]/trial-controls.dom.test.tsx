@@ -135,3 +135,14 @@ it("hides the override form without permission", () => {
   renderControls(null, false);
   expect(screen.queryByLabelText("Override reason")).toBeNull();
 });
+
+it("explains why the override is disabled until a reason is typed", async () => {
+  renderControls(null);
+  expect(
+    screen.getByText("Enter a reason to enable the override."),
+  ).toBeVisible();
+  await userEvent.type(screen.getByLabelText("Override reason"), "abc");
+  expect(
+    screen.queryByText("Enter a reason to enable the override."),
+  ).toBeNull();
+});
