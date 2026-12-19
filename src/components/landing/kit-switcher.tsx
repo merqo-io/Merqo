@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import { LiveRegion } from "@merqo/ui";
-import { cn } from "@merqo/ui/primitives";
-import { Badge } from "@merqo/ui/primitives";
+import { Badge, Button } from "@merqo/ui/primitives";
 import {
   KITS,
   KIT_STATUS_EXPLAINER,
@@ -52,9 +51,10 @@ export function KitSwitcher() {
         {KITS.map((k) => {
           const selected = k.slug === kit.slug;
           return (
-            <button
+            <Button
               key={k.slug}
               type="button"
+              variant={selected ? "default" : "outline"}
               aria-pressed={selected}
               onClick={() => {
                 setSlug(k.slug);
@@ -62,15 +62,10 @@ export function KitSwitcher() {
                   `${k.outcome}, ${k.name}, ${KIT_STATUS_LABEL[k.status]}`,
                 );
               }}
-              className={cn(
-                "inline-flex min-h-11 items-center rounded-lg border px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                selected
-                  ? "border-primary bg-primary text-primary-foreground active:bg-primary/80"
-                  : "active:bg-muted/70",
-              )}
+              className="min-h-11 rounded-lg px-3 font-semibold"
             >
               {k.outcome}
-            </button>
+            </Button>
           );
         })}
       </div>

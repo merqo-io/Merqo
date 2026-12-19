@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ConfirmDialog } from "@merqo/ui";
+import { Button } from "@merqo/ui/primitives";
 import { requestDowngrade } from "@/app/actions/downgrade";
 
 /** Confirm a cancellation request and show the result inline. */
@@ -25,12 +26,13 @@ export function DowngradeButton({ slug }: { slug: string }) {
   return (
     <ConfirmDialog
       trigger={
-        <button
+        <Button
           type="button"
-          className="text-sm font-medium text-foreground hover:underline"
+          variant="link"
+          className="h-auto p-0 text-foreground"
         >
           Request cancellation
-        </button>
+        </Button>
       }
       title="Ask to cancel your subscription?"
       description="The merqo team will confirm and move you back to the free tier."

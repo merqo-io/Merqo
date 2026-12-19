@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The vendor dashboard and landing page now use `@merqo/ui` `Button`, `Input`, `Select`, `Checkbox`, `Badge` and `ElevatedCard` instead of hand-rolled markup. A kit's metric list and the plan-order status lines show the first few entries with a "Show N more" toggle instead of silently dropping the rest.
+
 ### Added
 
 - A vendor can no longer get a second 30-day Pro trial by signing up with a new email: the daily trial run now reads the PayNow UEN or mobile from PayKit and blocks a trial whose PayNow ID already had one (only against trials started after this release; nothing is backfilled). Needs migration `0057` applied before deploy

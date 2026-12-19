@@ -101,15 +101,16 @@ export function ActivateKitsButton({
           {failed.map((r) => (
             <li key={r.slug} className="text-xs text-destructive">
               Couldn&apos;t activate {r.slug},{" "}
-              <button
+              <Button
                 type="button"
+                variant="link"
                 onClick={() => activate([r.slug])}
                 disabled={pending}
-                className="font-medium underline disabled:opacity-60"
+                className="h-auto p-0 text-xs font-medium text-destructive"
                 aria-label={`Retry ${r.slug}`}
               >
                 Retry {r.slug}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
