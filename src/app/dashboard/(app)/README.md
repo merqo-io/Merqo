@@ -69,8 +69,9 @@ section; one or more kits gets the savings + per-kit overview.
   `pay-by-paynow-button.dom.test.tsx` covers its redirect, error and fallback states.
 - `vendor-metric-list.tsx` — `VendorMetricList({ result, now })`: renders a
   kit's headline metric (in the "Harbour Control" theme's amber `text-gold-text` "value
-  moment" accent, as of 2026-08-19) plus up to three supporting figures,
-  or a graceful "not connected yet" message when the kit has no metrics
+  moment" accent, as of 2026-08-19) plus supporting figures as `Badge`s
+  (three shown, the rest behind a "Show N more" toggle from
+  `@/components/dashboard/show-more-list`), or a graceful "not connected yet" message when the kit has no metrics
   endpoint or is unreachable.
 
 ## Connectivity

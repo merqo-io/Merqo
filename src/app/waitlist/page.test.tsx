@@ -25,8 +25,11 @@ vi.mock("@/app/actions/waitlist", () => ({ joinKitWaitlist: vi.fn() }));
 import WaitlistPage from "./page";
 
 async function selected(kit?: string | string[]) {
-  render(await WaitlistPage({ searchParams: Promise.resolve({ kit }) }));
-  return (screen.getByLabelText("Kit") as HTMLSelectElement).value;
+  const { container } = render(
+    await WaitlistPage({ searchParams: Promise.resolve({ kit }) }),
+  );
+  return container.querySelector<HTMLSelectElement>('select[name="slug"]')!
+    .value;
 }
 
 describe("WaitlistPage", () => {
@@ -76,10 +79,12 @@ describe("WaitlistPage", () => {
 
   it("lists only early-access kits and shows the consent copy", async () => {
     await selected("stockkit");
-    const options = screen
-      .getAllByRole("option")
-      .map((o) => (o as HTMLOptionElement).value);
-    expect(options).toEqual(["", "loopkit", "paykit", "stockkit", "printkit"]);
+    const options = Array.from(
+      document.querySelectorAll<HTMLOptionElement>(
+        'select[name="slug"] option',
+      ),
+    ).map((o) => o.value);
+    expect(options).toEqual(["loopkit", "paykit", "stockkit", "printkit"]);
     expect(
       screen.getByText("We may email you about this kit."),
     ).toBeInTheDocument();
@@ -89,9 +94,11 @@ describe("WaitlistPage", () => {
     await selected("stockkit");
     const box = screen.getByRole("checkbox", {
       name: "Also send me occasional merqo updates.",
-    }) as HTMLInputElement;
-    expect(box.checked).toBe(false);
-    expect(box.name).toBe("updatesOptIn");
+    });
+    expect(box).toHaveAttribute("aria-checked", "false");
+    expect(
+      document.querySelector('input[name="updatesOptIn"]'),
+    ).toBeInTheDocument();
   });
 
   it("shows the founding merchant offer without payment details", async () => {

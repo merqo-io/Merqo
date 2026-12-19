@@ -20,7 +20,7 @@ The form has a separate, unticked general-updates checkbox, stored only when tic
 
 [app](../README.md)
 
-The kit select includes PrintKit, since it is an early-access kit. The consent line under the email field reads "We may email you about this kit."; `page.test.tsx` asserts that wording.
+The kit select includes PrintKit, since it is an early-access kit. The consent line under the email field reads "We may email you about this kit."; `page.test.tsx` asserts that wording. The kit select is the `@merqo/ui` Radix `Select`, so the tests read the picked slug and options from its hidden native `select[name=slug]`, and the opt-in is a Radix `Checkbox` (`aria-checked`).
 
 The page title and intro are the shared `PageHeader`.
 
