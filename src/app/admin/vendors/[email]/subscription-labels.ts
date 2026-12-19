@@ -34,8 +34,7 @@ export function syncFailureLabel(
   }
 }
 
-/** The line under a subscription. Only an active one can be renewed by
- *  granting again; a cancelled or lapsed one just records its past period; the badge says which. */
+/** The line under a subscription row; the badge carries its status. */
 export function subscriptionPeriodLine(
   s: LifecycleInput,
   nowMs: number,

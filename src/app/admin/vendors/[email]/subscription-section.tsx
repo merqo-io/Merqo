@@ -1,4 +1,5 @@
 import { ElevatedCard, EmptyState, Section, formatMoney } from "@merqo/ui";
+import { subscriptionPhase } from "@/lib/entitlements/lifecycle";
 import { KITS } from "@/lib/kits";
 import { formatDay } from "./format-day";
 import { planLabel } from "@/lib/pricing/format";
@@ -172,7 +173,8 @@ export function SubscriptionSection({
   nowMs: number;
 }) {
   const slotsLeft = Math.max(0, FOUNDER_CAP - founderCount);
-  const isPastSub = (s: SubscriptionRow) => s.status !== "active";
+  const isPastSub = (s: SubscriptionRow) =>
+    s.status !== "active" || subscriptionPhase(s, nowMs).kind === "expired";
   const byNewest =
     <T,>(start: (x: T) => string) =>
     (a: T, b: T) =>
@@ -217,7 +219,7 @@ export function SubscriptionSection({
             })}
           </p>
         </div>
-        {s.status === "active" && (
+        {!isPastSub(s) && (
           <div className="flex flex-wrap items-center gap-2">
             {!s.cancelAtPeriodEnd && (
               <CancelSubscriptionButton
@@ -308,7 +310,9 @@ export function SubscriptionSection({
             today={today}
             founderSlotsLeft={slotsLeft}
             founderPlans={founderPlans}
-            current={currentSubs.map((s) => planLabel(s.planSlug))}
+            current={subscriptions
+              .filter((s) => s.status === "active")
+              .map((s) => planLabel(s.planSlug))}
             request={request}
           />
         </Section>
@@ -371,11 +375,12 @@ export function SubscriptionSection({
                       </span>
                     )}
                   </p>
-                  {pushOnlySlugs.includes(r.kitSlug) && (
-                    <p className="basis-full text-xs text-muted-foreground">
-                      Included with Pro, no grant needed
-                    </p>
-                  )}
+                  {pushOnlySlugs.includes(r.kitSlug) &&
+                    r.kitSlug === "printkit" && (
+                      <p className="basis-full text-xs text-muted-foreground">
+                        Included with {kitName("qkit")} Full, no grant needed
+                      </p>
+                    )}
                   <p className="text-xs text-muted-foreground">
                     Last try {day(r.lastAttemptAt)}, last success{" "}
                     {r.lastSuccessAt ? day(r.lastSuccessAt) : "never"}

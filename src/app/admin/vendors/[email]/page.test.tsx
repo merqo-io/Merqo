@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createHash } from "node:crypto";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const {
@@ -273,7 +273,7 @@ describe("VendorDetailPage", () => {
       screen.getByText("Couldn't load activity from printkit"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Included with Pro, no grant needed"),
+      screen.getByText("Included with QKit Full, no grant needed"),
     ).toBeInTheDocument();
   });
 
@@ -466,6 +466,9 @@ describe("VendorDetailPage", () => {
         "S$16.00 per month. Period 1 Nov 2026 to 1 Dec 2026. Ends 1 Dec 2026; renew by granting again.",
       ),
     ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Show 1 past subscriptions" }),
+    );
     expect(screen.getAllByText("Lapsed")).toHaveLength(1);
     expect(
       screen.getByRole("switch", { name: /Replace current plan \(.*\)/ }),

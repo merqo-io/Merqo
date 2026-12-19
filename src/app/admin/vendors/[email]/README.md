@@ -17,8 +17,8 @@ own admin console separately.
   `active` on, plus the push-only kits (`listPushOnlyProducts`, i.e. PrintKit)
   the vendor has an entitlement sync row for. PrintKit has no grant row because
   its entitlement derives from the qkit Full tier, so the sync row is the only
-  per-vendor record of it; the Kit entitlements list notes "Included with qkit
-  Full, no grant needed" on those rows. The page calls `getVendorActivity()`
+  per-vendor record of it; the Kit entitlements list notes "Included with QKit
+  Full, no grant needed" on the PrintKit row. The page calls `getVendorActivity()`
   (`@/lib/vendor-activity-client`) in parallel for every candidate and renders
   one `VendorActivityCard` each; the section shows whenever there is at least
   one candidate. When the vendor has a merqo account (`findVendorId`) it

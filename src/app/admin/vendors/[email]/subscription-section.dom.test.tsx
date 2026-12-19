@@ -213,6 +213,36 @@ describe("past history", () => {
     expect(screen.queryByText("Cancelled")).not.toBeInTheDocument();
   });
 
+  it("keeps grace and cancel-scheduled rows current and files expired ones as past", () => {
+    renderWith([], {}, NOW, {
+      number: null,
+      subscriptions: [
+        sub(1, {
+          status: "active",
+          currentPeriodEnd: "2026-12-05T00:00:00Z",
+        }),
+        sub(2, {
+          status: "active",
+          cancelAtPeriodEnd: true,
+          currentPeriodEnd: "2027-01-01T00:00:00Z",
+        }),
+        sub(3, {
+          status: "active",
+          currentPeriodEnd: "2026-11-01T00:00:00Z",
+        }),
+      ],
+    });
+    expect(screen.getByText(/^Grace:/)).toBeInTheDocument();
+    expect(screen.queryByText("Lapsed")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Show 1 past subscriptions" }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Show 1 past subscriptions" }),
+    );
+    expect(screen.getByText("Lapsed")).toBeInTheDocument();
+  });
+
   it("shows no toggle when nothing is past", () => {
     renderWith([pass()], { "pass-1": { ok: false } });
     expect(screen.queryByRole("button", { name: /past/ })).toBeNull();
