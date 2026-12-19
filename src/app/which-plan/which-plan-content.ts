@@ -70,7 +70,7 @@ export const ORGANISER_CONTACT_HREF = "mailto:team@merqo.io";
 export const PAID_TERMS_HEADING = "Paid plan terms";
 
 export const PAID_TERMS: readonly string[] = [
-  "Founder offer: the first 20 vendors, for a limited time. Founders get Pro at a founder price that is locked for life while they stay subscribed.",
+  "Founder offer: Pro at S$14.90 a month, locked in while you stay subscribed. Limited spots.",
   "Trial: one 30-day Pro trial per business. It starts at your first order, not from sign-up. We may refuse a trial if the same email, PayNow number or UEN has already had one.",
   "Pause: you can pause for up to 3 months in any 12 months. Your data and your price are kept while paused.",
   "Missed payment: 7 days' grace after your billing date, then your account moves to Free. Your data is kept.",
@@ -78,5 +78,4 @@ export const PAID_TERMS: readonly string[] = [
   "Payment is in advance, by PayNow, recorded by hand. Nothing is charged before merqo is registered as a business.",
 ];
 
-export const FOUNDER_SPOTS_NOTE =
-  "See how many founder spots are left on the waitlist page.";
+export const FOUNDER_SPOTS_NOTE = "Claim a founders spot on the waitlist page.";

@@ -217,8 +217,8 @@ secrets and administrative writes use server-only service clients, so
 
 ## Docs
 
-- Public waitlist: an unticked general-updates checkbox is recorded in `merqo.marketing_consents` (migration `0040`) with the wording shown and the time, only when ticked. The founding offer copy states no prices: merqo is free during the pilot, and paid plans are stated only as a possibility, and any price is confirmed with the merchant before they are charged.
-- The public waitlist page shows a founding merchant offer conditional on paid plans being introduced (first 20 founding merchants, every kit released in the first year, setup done for them, a price that does not go up while subscribed, nothing to pay today) and states that merqo is a sole trader, not yet registered with ACRA.
+- Public waitlist: an unticked general-updates checkbox is recorded in `merqo.marketing_consents` (migration `0040`) with the wording shown and the time, only when ticked. The founding offer copy states the founders price (Pro at S$14.90 a month, locked in while you stay subscribed) and "Limited spots" with no count, cap or end date.
+- The public waitlist page shows a founding merchant offer conditional on paid plans being introduced (30-day Pro trial, Free stays free, founders price locked in while subscribed, limited spots, nothing to pay today) and states that merqo is a sole trader, not yet registered with ACRA.
 - Vendor admin page: dates are shown in Singapore time, and each kit's last entitlement push shows its failure kind (migration `0039`).
 - PrintKit receives entitlement pushes as a `push_only` product (migration `0042`); it is not grantable and stays out of the dashboard, metrics and the grant list.
 - Event passes can be settled on the vendor page once they end (migration `0043`): cups come live from QKit and the team records the offline top-up; merqo charges nobody.
@@ -227,7 +227,7 @@ secrets and administrative writes use server-only service clients, so
 - The terms gate at `/legal/accept` has a Sign out button, so a user who declines the updated terms can leave.
 - `/legal/terms` and `/legal/privacy` render the shared `@merqo/ui` `LegalPage` through `src/app/legal/legal-page-client.tsx`; the package bundle drops the client boundary, so a Server Component cannot render `LegalPage` directly in a production build.
 - Vendor admin founder grants on a plan other than Pro (or All-Access) are refused with "Founders need a Pro subscription."
-- Founders get a numbered badge #01 to #20 (migration `0045`, never reused after account erasure). The founder offer closes 60 days after the billing open date set at `/admin/billing`, or at 20 founders; the waitlist shows the live spots left.
+- Founders get a numbered badge #01 to #20 (migration `0045`, never reused after account erasure). The founder offer closes 60 days after the billing open date set at `/admin/billing`, or at 20 founders; public pages only say "Limited spots" (the live count is admin-only).
 - Changelog: `CHANGELOG.md` (the vendor detail page test pins its clock; the top paid tier is labelled Pro, stored `qkit` unchanged; the dashboard savings summary states the Pro estimate without an upgrade prompt; includes the new admin-audit trail, plus a fix
   restoring card/background contrast in both modes after the Harbour
   Control rebrand had accidentally collapsed them to the same color and a

@@ -103,7 +103,7 @@ describe("PlanOrdersSection plan rows", () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "Founder price, locked while you stay subscribed · 7 of 20 spots left",
+        "Founder price, locked in while you stay subscribed · Limited spots",
       ),
     ).toBeTruthy();
   });

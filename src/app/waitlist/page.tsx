@@ -52,15 +52,13 @@ export default async function WaitlistPage({
             Founding merchant offer
           </h2>
           <p className="mt-2 text-sm">
-            Try Pro free for 30 days. Free stays free. The first 20 founding
-            merchants, for a limited time, get Pro at a founder price that is
-            locked for life while they stay subscribed. Nothing to pay today.
+            Try Pro free for 30 days. Free stays free. Founders get Pro at
+            S$14.90 a month, locked in while you stay subscribed. Limited spots.
+            Nothing to pay today.
           </p>
           {spotsLeft !== null && (
             <p className="mt-2 text-sm font-medium">
-              {spotsLeft > 0
-                ? `${spotsLeft} of 20 founder spots left`
-                : "Founder spots are full"}
+              {spotsLeft > 0 ? "Limited spots" : "Founder spots are full"}
             </p>
           )}
           <p className="mt-2 text-xs text-muted-foreground">
