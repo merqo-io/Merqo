@@ -40,7 +40,7 @@ describe("AdminActivityPage", () => {
     expect(screen.getByText("Granted kit access")).toBeInTheDocument();
     expect(screen.getByText("team@merqo.io")).toBeInTheDocument();
     expect(
-      screen.getByText('{"email":"vendor@business.sg","slug":"qkit"}'),
+      screen.getByText("email: vendor@business.sg, slug: qkit"),
     ).toBeInTheDocument();
   });
 
@@ -59,7 +59,7 @@ describe("AdminActivityPage", () => {
 
     render(await AdminActivityPage());
 
-    expect(screen.getByText("some_future_action")).toBeInTheDocument();
+    expect(screen.getByText("Some future action")).toBeInTheDocument();
     expect(screen.getByText("t1")).toBeInTheDocument();
   });
 

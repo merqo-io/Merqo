@@ -327,3 +327,30 @@ describe("vendorStatusLine", () => {
     );
   });
 });
+
+describe("subscriptionPhase cancel at period end", () => {
+  const cancelled = (over = {}) => sub({ cancelAtPeriodEnd: true, ...over });
+
+  it("keeps the plan active until the period ends", () => {
+    expect(subscriptionPhase(cancelled(), END - 1)).toEqual({ kind: "active" });
+  });
+
+  it("expires at the period end with no grace, even for admin_manual", () => {
+    expect(subscriptionPhase(cancelled(), END)).toEqual({ kind: "expired" });
+    expect(subscriptionPhase(cancelled(), END + DAY)).toEqual({
+      kind: "expired",
+    });
+  });
+
+  it("stays paused during a pause and expires once the stretched period ends", () => {
+    const pauses = [{ startsOn: "2026-11-20", endsOn: "2026-11-25" }];
+    const during = Date.parse("2026-11-22T00:00:00Z");
+    expect(subscriptionPhase(cancelled({ pauses }), during)).toEqual({
+      kind: "paused",
+      endsOn: "2026-11-25",
+    });
+    expect(subscriptionPhase(cancelled({ pauses }), END)).toEqual({
+      kind: "expired",
+    });
+  });
+});

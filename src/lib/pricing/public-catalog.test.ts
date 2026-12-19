@@ -24,6 +24,7 @@ function row(slug: string, kind: string, monthly: number, kits: string[]) {
     active: true,
     price_cents: null,
     duration_days: null,
+    founder_monthly_cents: null,
   };
 }
 
@@ -38,7 +39,10 @@ const ROWS = [
   { ...row("all_access", "bundle", 3600, ["qkit", "loopkit"]), active: false },
   EVENT,
   { ...row("paykit", "kit", 800, ["paykit"]), active: false },
-  row("qkit", "kit", 1990, ["qkit", "printkit", "paykit"]),
+  {
+    ...row("qkit", "kit", 1990, ["qkit", "printkit", "paykit"]),
+    founder_monthly_cents: 1490,
+  },
   row("free", "free", 0, ["qkit"]),
   { ...row("loopkit", "kit", 1000, ["loopkit"]), active: false },
   { ...row("stockkit", "kit", 1500, ["stockkit"]), active: false },
@@ -69,7 +73,7 @@ describe("loadPublicPlanCatalog founders", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
-  it("exposes only the four public offer fields", async () => {
+  it("exposes only the public offer fields and the founder price", async () => {
     mockQuery({ data: ROWS, error: null });
     offerMock.mockResolvedValue({
       cap: 20,
@@ -85,6 +89,8 @@ describe("loadPublicPlanCatalog founders", () => {
       spots_left: 7,
       closes_at: "2027-03-02T00:00:00.000Z",
       open: true,
+      monthly_cents: 1490,
+      annual_cents: 14900,
     });
   });
 
@@ -104,6 +110,8 @@ describe("loadPublicPlanCatalog founders", () => {
       spots_left: 0,
       closes_at: null,
       open: false,
+      monthly_cents: 1490,
+      annual_cents: 14900,
     });
   });
 
@@ -117,6 +125,15 @@ describe("loadPublicPlanCatalog founders", () => {
 });
 
 describe("loadPublicPlanCatalog", () => {
+  it("omits founders when no active plan carries a founder price", async () => {
+    mockQuery({
+      data: ROWS.map((r) => ({ ...r, founder_monthly_cents: null })),
+      error: null,
+    });
+    const out = await loadPublicPlanCatalog();
+    expect(out).not.toHaveProperty("founders");
+  });
+
   it("maps rows to the contract shape ordered by monthly price", async () => {
     mockQuery({ data: ROWS, error: null });
     const out = await loadPublicPlanCatalog();

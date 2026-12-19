@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   findVendorId: vi.fn(),
   grantSubscription: vi.fn(),
   cancelSubscription: vi.fn(),
+  endSubscriptionNow: vi.fn(),
+  loadFounderPricing: vi.fn(),
   loadVendorSubscriptions: vi.fn(),
   mintEventPass: vi.fn(),
   cancelEventPass: vi.fn(),
@@ -33,6 +35,7 @@ vi.mock("@/lib/entitlements/store", () => {
     findVendorId: mocks.findVendorId,
     grantSubscription: mocks.grantSubscription,
     cancelSubscription: mocks.cancelSubscription,
+    endSubscriptionNow: mocks.endSubscriptionNow,
     loadVendorSubscriptions: mocks.loadVendorSubscriptions,
     mintEventPass: mocks.mintEventPass,
     cancelEventPass: mocks.cancelEventPass,
@@ -40,6 +43,9 @@ vi.mock("@/lib/entitlements/store", () => {
     settleEventPass: mocks.settleEventPass,
   };
 });
+vi.mock("@/lib/entitlements/founder-pricing", () => ({
+  loadFounderPricing: mocks.loadFounderPricing,
+}));
 vi.mock("@/lib/event-pass-usage-client", () => ({
   getEventPassUsage: mocks.getEventPassUsage,
 }));
@@ -57,6 +63,7 @@ import {
   cancelSubscriptionAction,
   grantSubscriptionAction,
   mintEventPassAction,
+  refundEndSubscriptionAction,
   repushEntitlementsAction,
   settleEventPassAction,
 } from "./subscription-actions";
@@ -73,6 +80,7 @@ const plan = (
   kind,
   active,
   monthlyCents: 1990,
+  founderMonthlyCents: 1490,
   includedKits: ["qkit", "printkit", "paykit"],
   eventPass,
 });
@@ -80,10 +88,8 @@ const grant = {
   email: "Vendor@Business.sg",
   planSlug: "qkit",
   interval: "month" as const,
-  priceCents: 1990,
   periodStart: "2026-11-02",
   renewalAnchor: "2026-11-02",
-  founder: false,
 };
 
 beforeEach(() => {
@@ -102,6 +108,8 @@ beforeEach(() => {
   mocks.findVendorId.mockResolvedValue("vendor-1");
   mocks.grantSubscription.mockResolvedValue("sub-1");
   mocks.cancelSubscription.mockResolvedValue(true);
+  mocks.endSubscriptionNow.mockResolvedValue(true);
+  mocks.loadFounderPricing.mockResolvedValue(null);
   mocks.loadVendorSubscriptions.mockResolvedValue([]);
   mocks.mintEventPass.mockResolvedValue("pass-1");
   mocks.cancelEventPass.mockResolvedValue(true);
@@ -141,8 +149,9 @@ describe("grantSubscriptionAction", () => {
       { id: "old-2", status: "canceled" },
     ]);
     await grantSubscriptionAction(grant);
-    expect(mocks.cancelSubscription).toHaveBeenCalledTimes(1);
-    expect(mocks.cancelSubscription).toHaveBeenCalledWith("vendor-1", "old-1");
+    expect(mocks.endSubscriptionNow).toHaveBeenCalledTimes(1);
+    expect(mocks.endSubscriptionNow).toHaveBeenCalledWith("vendor-1", "old-1");
+    expect(mocks.cancelSubscription).not.toHaveBeenCalled();
     expect(mocks.recordAudit).toHaveBeenCalledWith(
       "admin-1",
       "cancel_subscription",
@@ -170,14 +179,14 @@ describe("grantSubscriptionAction", () => {
       { id: "old-1", status: "active" },
     ]);
     await grantSubscriptionAction({ ...grant, replaceCurrent: false });
-    expect(mocks.cancelSubscription).not.toHaveBeenCalled();
+    expect(mocks.endSubscriptionNow).not.toHaveBeenCalled();
   });
 
   it("does not audit a replaced plan that was already closed", async () => {
     mocks.loadVendorSubscriptions.mockResolvedValue([
       { id: "old-1", status: "active" },
     ]);
-    mocks.cancelSubscription.mockResolvedValue(false);
+    mocks.endSubscriptionNow.mockResolvedValue(false);
     await grantSubscriptionAction(grant);
     expect(mocks.recordAudit).toHaveBeenCalledTimes(1);
   });
@@ -198,7 +207,8 @@ describe("grantSubscriptionAction", () => {
         priceCents: 1990,
       }),
     );
-    expect(mocks.cancelSubscription).toHaveBeenCalledWith("vendor-1", "old-1");
+    expect(mocks.endSubscriptionNow).toHaveBeenCalledWith("vendor-1", "old-1");
+    expect(mocks.cancelSubscription).not.toHaveBeenCalled();
     expect(mocks.recordAudit).toHaveBeenCalledWith(
       "admin-1",
       "grant_subscription",
@@ -225,7 +235,7 @@ describe("grantSubscriptionAction", () => {
         plan: expect.objectContaining({ slug: "qkit" }),
       }),
     );
-    expect(mocks.cancelSubscription).not.toHaveBeenCalled();
+    expect(mocks.endSubscriptionNow).not.toHaveBeenCalled();
   });
 
   it("resolves the request it answers", async () => {
@@ -277,23 +287,96 @@ describe("grantSubscriptionAction", () => {
     expect(mocks.grantSubscription).not.toHaveBeenCalled();
   });
 
-  it("refuses a founder on a plan without Pro", async () => {
+  it("quotes monthly and yearly prices from the catalog", async () => {
+    await grantSubscriptionAction(grant);
+    expect(mocks.grantSubscription).toHaveBeenLastCalledWith(
+      expect.objectContaining({ priceCents: 1990, founder: false }),
+    );
+    await grantSubscriptionAction({ ...grant, interval: "year" });
+    expect(mocks.grantSubscription).toHaveBeenLastCalledWith(
+      expect.objectContaining({ priceCents: 19900, founder: false }),
+    );
+  });
+
+  it("quotes the founder price when the offer is open for this vendor", async () => {
+    mocks.loadFounderPricing.mockResolvedValue("new");
+    await grantSubscriptionAction(grant);
+    expect(mocks.grantSubscription).toHaveBeenLastCalledWith(
+      expect.objectContaining({ priceCents: 1490, founder: true }),
+    );
+    await grantSubscriptionAction({ ...grant, interval: "year" });
+    expect(mocks.grantSubscription).toHaveBeenLastCalledWith(
+      expect.objectContaining({ priceCents: 14900, founder: true }),
+    );
+  });
+
+  it("falls back to the catalog price when founders are closed or full", async () => {
+    mocks.loadFounderPricing.mockResolvedValue(null);
+    await grantSubscriptionAction(grant);
+    expect(mocks.grantSubscription).toHaveBeenLastCalledWith(
+      expect.objectContaining({ priceCents: 1990, founder: false }),
+    );
+  });
+
+  it("ignores a tampered client price", async () => {
+    await grantSubscriptionAction({ ...grant, priceCents: 1 } as never);
+    expect(mocks.grantSubscription).toHaveBeenCalledWith(
+      expect.objectContaining({ priceCents: 1990, founder: false }),
+    );
+    expect(mocks.recordAudit).toHaveBeenCalledWith(
+      "admin-1",
+      "grant_subscription",
+      "sub-1",
+      expect.objectContaining({ price_cents: 1990, founder: false }),
+    );
+  });
+
+  it("rejects forcing founder on when founder pricing does not apply", async () => {
     expect(
-      await grantSubscriptionAction({
-        ...grant,
-        planSlug: "loopkit",
-        founder: true,
-      }),
-    ).toEqual({
-      success: false,
-      error: "Founders need a Pro subscription.",
-    });
+      await grantSubscriptionAction({ ...grant, founder: true }),
+    ).toMatchObject({ success: false });
     expect(mocks.grantSubscription).not.toHaveBeenCalled();
+  });
+
+  it("lets the admin opt out of founder pricing even when it applies", async () => {
+    mocks.loadFounderPricing.mockResolvedValue("new");
+    await grantSubscriptionAction({ ...grant, founder: false });
+    expect(mocks.grantSubscription).toHaveBeenCalledWith(
+      expect.objectContaining({ priceCents: 1990, founder: false }),
+    );
+  });
+
+  it("tells the store to clear founder when granting without it", async () => {
+    await grantSubscriptionAction(grant);
+    expect(mocks.grantSubscription).toHaveBeenLastCalledWith(
+      expect.objectContaining({ clearFounder: true }),
+    );
+    mocks.loadFounderPricing.mockResolvedValue("renewal");
+    await grantSubscriptionAction(grant);
+    expect(mocks.grantSubscription).toHaveBeenLastCalledWith(
+      expect.objectContaining({ clearFounder: false, founder: true }),
+    );
+  });
+
+  it("allows an explicit founder grant monthly or yearly when it applies", async () => {
+    mocks.loadFounderPricing.mockResolvedValue("new");
+    await grantSubscriptionAction({ ...grant, founder: true });
+    expect(mocks.grantSubscription).toHaveBeenLastCalledWith(
+      expect.objectContaining({ priceCents: 1490, founder: true }),
+    );
+  });
+
+  it("renews a founder's own plan at the founder price and keeps the flag", async () => {
+    mocks.loadFounderPricing.mockResolvedValue("renewal");
+    await grantSubscriptionAction({ ...grant, interval: "year" });
+    expect(mocks.grantSubscription).toHaveBeenCalledWith(
+      expect.objectContaining({ priceCents: 14900, founder: true }),
+    );
   });
 
   it("explains a full founder cap", async () => {
     mocks.grantSubscription.mockRejectedValue(new FounderCapError());
-    expect(await grantSubscriptionAction({ ...grant, founder: true })).toEqual({
+    expect(await grantSubscriptionAction(grant)).toEqual({
       success: false,
       error: "All 20 founder slots are taken.",
     });
@@ -302,7 +385,7 @@ describe("grantSubscriptionAction", () => {
 
   it("explains a closed founder offer", async () => {
     mocks.grantSubscription.mockRejectedValue(new FounderClosedError());
-    expect(await grantSubscriptionAction({ ...grant, founder: true })).toEqual({
+    expect(await grantSubscriptionAction(grant)).toEqual({
       success: false,
       error: "The founder offer has closed.",
     });
@@ -368,6 +451,38 @@ describe("cancelSubscriptionAction", () => {
       }),
     ).toMatchObject({ success: false });
     expect(log).toHaveBeenCalled();
+  });
+});
+
+describe("refundEndSubscriptionAction", () => {
+  it("ends the plan now, records the refund and pushes", async () => {
+    expect(
+      await refundEndSubscriptionAction({
+        email: "vendor@business.sg",
+        subscriptionId: UUID,
+        reason: "double charge",
+      }),
+    ).toEqual({ success: true });
+    expect(mocks.endSubscriptionNow).toHaveBeenCalledWith("vendor-1", UUID);
+    expect(mocks.cancelSubscription).not.toHaveBeenCalled();
+    expect(mocks.recordAudit).toHaveBeenCalledWith(
+      "admin-1",
+      "refund_end_subscription",
+      UUID,
+      { email: "vendor@business.sg", reason: "double charge" },
+    );
+    expect(mocks.syncVendorEntitlements).toHaveBeenCalled();
+  });
+
+  it("reports a closed subscription without auditing", async () => {
+    mocks.endSubscriptionNow.mockResolvedValue(false);
+    expect(
+      await refundEndSubscriptionAction({
+        email: "v@x.com",
+        subscriptionId: UUID,
+      }),
+    ).toMatchObject({ success: false });
+    expect(mocks.recordAudit).not.toHaveBeenCalled();
   });
 });
 

@@ -69,8 +69,9 @@ section; one or more kits gets the savings + per-kit overview.
   `pay-by-paynow-button.dom.test.tsx` covers its redirect, error and fallback states.
 - `vendor-metric-list.tsx` — `VendorMetricList({ result, now })`: renders a
   kit's headline metric (in the "Harbour Control" theme's amber `text-gold-text` "value
-  moment" accent, as of 2026-08-19) plus up to three supporting figures,
-  or a graceful "not connected yet" message when the kit has no metrics
+  moment" accent, as of 2026-08-19) plus supporting figures as `Badge`s
+  (three shown, the rest behind a "Show N more" toggle from
+  `@/components/dashboard/show-more-list`), or a graceful "not connected yet" message when the kit has no metrics
   endpoint or is unreachable.
 
 ## Connectivity
@@ -94,7 +95,7 @@ The layout reads preferences with the authenticated user ID and uses the session
 
 ## Loading skeleton
 
-`loading.tsx` is a `role="status"` region with `aria-busy`, an `sr-only` label and a reduced-motion fallback.
+`loading.tsx` is a `role="status"` region with `aria-busy`, an `sr-only` label and a reduced-motion fallback. `page.tsx` and `loading.tsx` both wrap their content in `PageContainer` from `@merqo/ui` at the default `full` width, so the skeleton and the page line up. The `(app)` layout already caps the page at `max-w-7xl`, and `src/app/dashboard/page-width.test.ts` fails on any literal `max-w-*` class in these files.
 
 Buttons, inputs, labels, selects, switches and tooltips used here, and cn, are imported from `@merqo/ui/primitives`; there are no local copies.
 
@@ -109,3 +110,5 @@ Money shows through `formatMoney` and relative times through `RelativeTime` (`@/
 The kit card outline is a `ring-1 ring-foreground/5` token ring, and its badges are the shared `Badge` (`gold` for a paid plan, `success` for active).
 
 The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. `loading.tsx` uses `Skeleton` and the shared `ListSkeleton`.
+
+Small labels use `text-xs`, the 12px floor, not an arbitrary size below it.

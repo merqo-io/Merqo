@@ -65,7 +65,7 @@ describe("AdminLayout", () => {
       );
     }
     expect(
-      screen.getByRole("link", { name: "merqo admin home" }),
+      screen.getByRole("link", { name: "Merqo admin home" }),
     ).toHaveAttribute("href", "/admin");
     expect(screen.getByRole("contentinfo")).toBeInTheDocument();
     expect(

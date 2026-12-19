@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@merqo/ui/primitives";
 import { useState, useTransition } from "react";
 import { requestUpgrade } from "@/app/actions/upgrade";
 
@@ -36,14 +37,15 @@ export function UpgradeButton({ slug }: { slug: string }) {
 
   return (
     <div>
-      <button
+      <Button
         type="button"
+        variant="link"
         onClick={onClick}
         disabled={pending}
-        className="text-sm font-medium text-foreground hover:underline disabled:opacity-60"
+        className="h-auto p-0 text-foreground"
       >
         {pending ? "Sending…" : "Request upgrade"}
-      </button>
+      </Button>
       {state === "error" && error && (
         <p className="mt-1 text-xs text-destructive">{error}</p>
       )}

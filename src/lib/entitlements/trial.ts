@@ -36,3 +36,15 @@ export function trialDaysLeft(trial: TrialInput, nowMs: number): number {
   if (!isTrialLive(trial, nowMs)) return 0;
   return Math.ceil((Date.parse(trial.endsAt) - nowMs) / DAY_MS);
 }
+
+/** UEN as PayKit stores it: no spaces, uppercase; null when nothing is left. */
+export function normalizePaynowUen(uen: string): string | null {
+  return uen.replace(/\s+/g, "").toUpperCase() || null;
+}
+
+/** Singapore mobile as 8 digits, or null when it is not one. */
+export function normalizePaynowMobile(mobile: string): string | null {
+  let digits = mobile.replace(/\D/g, "");
+  if (digits.length === 10 && digits.startsWith("65")) digits = digits.slice(2);
+  return /^\d{8}$/.test(digits) ? digits : null;
+}

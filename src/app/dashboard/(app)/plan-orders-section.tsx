@@ -1,4 +1,5 @@
-import { formatMoney } from "@merqo/ui";
+import { ElevatedCard, formatMoney } from "@merqo/ui";
+import { ShowMoreList } from "@/components/dashboard/show-more-list";
 import { loadPlanCatalog } from "@/lib/pricing/catalog";
 import { planOrdersEnabled } from "@/lib/plan-orders/flag";
 import { loadFounderOffer } from "@/lib/entitlements/founder-offer";
@@ -186,9 +187,10 @@ export async function PlanOrdersSection({ vendorId }: { vendorId: string }) {
       </p>
       <ul className="mt-4 space-y-3">
         {plans.map((p) => (
-          <li
+          <ElevatedCard
+            as="li"
             key={p.slug}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 text-sm"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm"
           >
             <span className="font-medium">
               {planLabel(p.slug)}
@@ -205,11 +207,15 @@ export async function PlanOrdersSection({ vendorId }: { vendorId: string }) {
               ) : null}
             </span>
             {payActions(p, runningPassSlugs.has(p.slug))}
-          </li>
+          </ElevatedCard>
         ))}
       </ul>
       {(open.length > 0 || active.length > 0) && (
-        <ul className="mt-4 space-y-1 text-xs text-muted-foreground">
+        <ShowMoreList
+          as="ul"
+          limit={5}
+          className="mt-4 space-y-1 text-xs text-muted-foreground"
+        >
           {active.map(({ order, holding }) => (
             <li key={order.id}>
               {activeCopy(holding, order.planSlug, order.interval)}
@@ -220,7 +226,7 @@ export async function PlanOrdersSection({ vendorId }: { vendorId: string }) {
               {`${planLabel(o.planSlug)}: ${STATUS_COPY[o.status]}`}
             </li>
           ))}
-        </ul>
+        </ShowMoreList>
       )}
     </section>
   );

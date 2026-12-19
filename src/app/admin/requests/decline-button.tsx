@@ -15,10 +15,10 @@ export function DeclineButton({
       trigger={
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="xs"
           aria-label={`Decline the request from ${email}`}
-          className="text-muted-foreground hover:text-destructive"
+          className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
         >
           Decline
         </Button>

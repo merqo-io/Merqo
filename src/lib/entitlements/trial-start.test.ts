@@ -51,8 +51,78 @@ describe("checkFirstOrderAndStart", () => {
       emailNormalized: "jdoe@gmail.com",
       firstOrderAt: "2026-11-01T00:00:00.000Z",
       paynowUen: "201912345A",
+      paynowMobile: null,
     });
     expect(mocks.syncVendorEntitlements).toHaveBeenCalledWith(vendor);
+  });
+
+  describe("PayKit PayNow ID", () => {
+    const serve = (paykit: unknown) => {
+      mocks.listLiveProducts.mockResolvedValue([
+        { slug: "qkit" },
+        { slug: "paykit" },
+      ]);
+      mocks.getVendorActivity.mockImplementation(
+        async (kit: { slug: string }) =>
+          kit.slug === "qkit"
+            ? activity({ firstOrderAt: "2026-11-01T00:00:00.000Z" })
+            : paykit,
+      );
+    };
+
+    it("passes PayKit's mobile and UEN to the trial", async () => {
+      serve(
+        activity({ paynow: { uen: " 201912345a ", mobile: "6591234567" } }),
+      );
+      await checkFirstOrderAndStart(vendor);
+      expect(mocks.startTrial).toHaveBeenCalledWith(
+        expect.objectContaining({
+          paynowUen: "201912345A",
+          paynowMobile: "91234567",
+        }),
+      );
+    });
+
+    it("prefers the admin-typed UEN over PayKit's", async () => {
+      serve(activity({ paynow: { uen: "PAYKITUEN1", mobile: null } }));
+      await checkFirstOrderAndStart(vendor, "adminuen99");
+      expect(mocks.startTrial).toHaveBeenCalledWith(
+        expect.objectContaining({
+          paynowUen: "ADMINUEN99",
+          paynowMobile: null,
+        }),
+      );
+    });
+
+    it("starts with what is known when PayKit is unavailable", async () => {
+      serve({ ok: false, slug: "paykit" });
+      await checkFirstOrderAndStart(vendor, "201912345A");
+      expect(mocks.startTrial).toHaveBeenCalledWith(
+        expect.objectContaining({
+          paynowUen: "201912345A",
+          paynowMobile: null,
+        }),
+      );
+    });
+
+    it("treats a missing paynow field and a null paynow as unknown", async () => {
+      serve(activity({}));
+      await checkFirstOrderAndStart(vendor);
+      serve(activity({ paynow: null }));
+      await checkFirstOrderAndStart(vendor);
+      for (const call of mocks.startTrial.mock.calls) {
+        expect(call[0]).toMatchObject({ paynowUen: null, paynowMobile: null });
+      }
+      expect(mocks.startTrial).toHaveBeenCalledTimes(2);
+    });
+
+    it("drops a mobile that is not 8 digits", async () => {
+      serve(activity({ paynow: { uen: null, mobile: "12345" } }));
+      await checkFirstOrderAndStart(vendor);
+      expect(mocks.startTrial).toHaveBeenCalledWith(
+        expect.objectContaining({ paynowMobile: null }),
+      );
+    });
   });
 
   it("does not push entitlements for a blocked trial", async () => {

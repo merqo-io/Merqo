@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const mocks = vi.hoisted(() => ({
@@ -61,6 +61,11 @@ describe("RevenueCapForm", () => {
       />,
     );
     await user.click(screen.getByRole("button", { name: "Clear cap" }));
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Clear cap",
+      }),
+    );
     await waitFor(() =>
       expect(mocks.setCap).toHaveBeenCalledWith({
         cap: "",
@@ -111,7 +116,8 @@ describe("PaymentForm", () => {
     render(<PaymentForm today="2026-03-01" />);
     await user.type(screen.getByLabelText("Vendor email"), "v@t.sg");
     await user.type(screen.getByLabelText("Amount (S$)"), "12.50");
-    await user.selectOptions(screen.getByLabelText("Method"), "other");
+    await user.click(screen.getByRole("combobox", { name: "Method" }));
+    await user.click(await screen.findByRole("option", { name: "Other" }));
     await user.type(screen.getByLabelText("Reference"), "r1");
     await user.click(screen.getByRole("button", { name: "Record payment" }));
     await waitFor(() =>

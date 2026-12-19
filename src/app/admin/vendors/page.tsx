@@ -1,5 +1,5 @@
 import { requireMerqoTeam } from "@/lib/team";
-import { PageHeader } from "@merqo/ui";
+import { PageHeader, Section } from "@merqo/ui";
 import { listVendorGrants, listProducts } from "@/lib/admin";
 import { FOUNDER_CAP, countFounders } from "@/lib/entitlements/store";
 import { GrantForm } from "./grant-form";
@@ -24,18 +24,17 @@ export default async function VendorsPage() {
         {Math.max(0, FOUNDER_CAP - founders)} of {FOUNDER_CAP}.
       </PageHeader>
 
-      <section className="rounded-xl border bg-card p-5 shadow-sm">
-        <h2 className="font-display text-lg font-bold">Grant a kit</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Give a vendor active access, even if they never joined the waitlist.
-        </p>
+      <Section
+        surface="elevated"
+        title="Grant a kit"
+        description="Give a vendor active access, even if they never joined the waitlist."
+      >
         <GrantForm products={products} />
-      </section>
+      </Section>
 
-      <section>
-        <h2 className="font-display text-lg font-bold">All vendors</h2>
+      <Section surface="none" title="All vendors">
         <VendorList grants={grants} products={products} />
-      </section>
+      </Section>
     </main>
   );
 }

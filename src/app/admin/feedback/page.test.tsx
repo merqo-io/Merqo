@@ -63,13 +63,13 @@ describe("AdminFeedbackPage", () => {
     const { default: AdminFeedbackPage } = await import("./page");
     render(await AdminFeedbackPage());
 
-    expect(screen.getAllByText("loopkit").length).toBeGreaterThan(0);
-    expect(screen.getByText("paykit")).toBeInTheDocument();
+    expect(screen.getAllByText("LoopKit").length).toBeGreaterThan(0);
+    expect(screen.getByText("PayKit")).toBeInTheDocument();
     expect(screen.getByText("Great tool")).toBeInTheDocument();
     expect(screen.getByText("Love it")).toBeInTheDocument();
     expect(
       screen.queryByText(
-        "No vendor feedback yet. Scores for each kit show up here.",
+        "No in-kit scores yet. Scores vendors give inside a kit show up here.",
       ),
     ).not.toBeInTheDocument();
   });
@@ -91,7 +91,7 @@ describe("AdminFeedbackPage", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "No vendor feedback yet. Scores for each kit show up here.",
+        "No in-kit scores yet. Scores vendors give inside a kit show up here.",
       ),
     ).toBeInTheDocument();
   });

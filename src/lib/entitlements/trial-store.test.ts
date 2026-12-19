@@ -90,6 +90,7 @@ describe("rpc wrappers", () => {
       emailNormalized: "a@b.c",
       firstOrderAt: "2026-01-01T00:00:00Z",
       paynowUen: null,
+      paynowMobile: "91234567",
     });
     expect(status).toBe("active");
     expect(mocks.rpc).toHaveBeenCalledWith("start_trial", {
@@ -97,6 +98,7 @@ describe("rpc wrappers", () => {
       p_email: "a@b.c",
       p_first_order_at: "2026-01-01T00:00:00Z",
       p_paynow_uen: null,
+      p_paynow_mobile: "91234567",
     });
   });
 
@@ -108,6 +110,7 @@ describe("rpc wrappers", () => {
         emailNormalized: "a",
         firstOrderAt: "f",
         paynowUen: null,
+        paynowMobile: null,
       }),
     ).rejects.toThrow("trial start: boom");
   });

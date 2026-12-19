@@ -44,3 +44,7 @@ The billing page shows dates with `sgDayKey` and the cap field value with `cents
 The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`.
 
 The Record payment button is the shared `AsyncSubmitButton`, which shows "Recording…" while the payment saves.
+
+The payment method field is the shared `Select`, and the delete button is a red outline `xs` button.
+
+- `payment-list.tsx` pages the ledger rows through `PagedList`; `page.tsx` loads the latest 100 payments and says so when that cap is hit. The Clear date and Clear cap buttons ask for confirmation first, and the plan-orders link moved to the admin nav.

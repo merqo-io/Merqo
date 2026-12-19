@@ -1,4 +1,4 @@
-import { PageHeader } from "@merqo/ui";
+import { ElevatedCard, PageContainer, PageHeader } from "@merqo/ui";
 import {
   requireVendorSession,
   tilesForLinks,
@@ -86,7 +86,7 @@ export default async function DashboardPage() {
     : new Map<string, VendorMetricsResult>();
 
   return (
-    <>
+    <PageContainer>
       <div data-tour="dashboard-welcome">
         <PageHeader
           eyebrow="Your business"
@@ -113,9 +113,9 @@ export default async function DashboardPage() {
             Needs your attention · {pending.length + needsSetup.length}
           </h2>
           {pending.map((t) => (
-            <div
+            <ElevatedCard
               key={t.slug}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/50 bg-card px-4 py-3 text-sm"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-primary/50 px-4 py-3 text-sm"
             >
               <div className="min-w-0">
                 <span className="font-medium">{t.name}</span>
@@ -123,12 +123,12 @@ export default async function DashboardPage() {
                   Requested, we&apos;ll email you when it opens.
                 </p>
               </div>
-            </div>
+            </ElevatedCard>
           ))}
           {needsSetup.map((t) => (
-            <div
+            <ElevatedCard
               key={t.slug}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/50 bg-card px-4 py-3 text-sm"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-primary/50 px-4 py-3 text-sm"
             >
               <div className="min-w-0">
                 <span className="font-medium">{t.name}</span>
@@ -146,7 +146,7 @@ export default async function DashboardPage() {
                   Finish setup
                 </a>
               )}
-            </div>
+            </ElevatedCard>
           ))}
         </section>
       )}
@@ -203,6 +203,6 @@ export default async function DashboardPage() {
       </section>
 
       <PlanOrdersSection vendorId={user.id} />
-    </>
+    </PageContainer>
   );
 }

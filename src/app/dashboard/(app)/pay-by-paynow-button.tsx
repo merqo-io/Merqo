@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@merqo/ui/primitives";
 import { useState, useTransition } from "react";
 import { startPlanOrderAction } from "@/app/actions/plan-orders";
 
@@ -33,14 +34,15 @@ export function PayByPayNowButton({
 
   return (
     <div>
-      <button
+      <Button
         type="button"
+        variant="link"
         onClick={onClick}
         disabled={pending}
-        className="text-sm font-medium text-foreground hover:underline disabled:opacity-60"
+        className="h-auto p-0 text-foreground"
       >
         {pending ? "Opening…" : label}
-      </button>
+      </Button>
       {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
     </div>
   );

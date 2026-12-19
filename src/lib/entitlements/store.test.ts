@@ -14,7 +14,9 @@ import {
   FounderClosedError,
   cancelEventPass,
   cancelSubscription,
+  closeLapsedCancellations,
   countFounders,
+  endSubscriptionNow,
   findVendorId,
   grantSubscription,
   loadFounderNumber,
@@ -37,6 +39,7 @@ function chain(result: Result) {
   for (const m of [
     "select",
     "eq",
+    "lte",
     "order",
     "insert",
     "update",
@@ -226,6 +229,25 @@ describe("grantSubscription", () => {
     founder: true,
   };
 
+  // The first query of every grant is the lapsed-cancellation sweep.
+  beforeEach(() => {
+    mocks.from.mockReturnValueOnce(chain({ data: [] }));
+  });
+
+  it("closes lapsed cancellations before looking for the row to renew", async () => {
+    const sweep = chain({ data: [] });
+    mocks.from.mockReset();
+    mocks.from
+      .mockReturnValueOnce(sweep)
+      .mockReturnValueOnce(chain({ data: null }))
+      .mockReturnValueOnce(chain({ data: { id: "new" } }));
+    await grantSubscription({ ...input, founder: false });
+    expect(sweep.update).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "canceled" }),
+    );
+    expect(mocks.from.mock.calls[0][0]).toBe("subscriptions");
+  });
+
   it("inserts a new subscription with the plan's kits and a founder window", async () => {
     const lookup = chain({ data: null });
     const write = chain({ data: { id: "new" } });
@@ -261,6 +283,17 @@ describe("grantSubscription", () => {
       interval: "year",
     });
     expect(write.eq).toHaveBeenCalledWith("id", "existing");
+  });
+
+  it("renews a founder row as a normal subscription when asked to clear founder", async () => {
+    const write = chain({ data: { id: "existing" } });
+    mocks.from
+      .mockReturnValueOnce(chain({ data: { id: "existing" } }))
+      .mockReturnValueOnce(write);
+    await grantSubscription({ ...input, founder: false, clearFounder: true });
+    expect(write.update).toHaveBeenCalledWith(
+      expect.objectContaining({ founder: false, founder_until: null }),
+    );
   });
 
   it("turns the founder cap trigger into FounderCapError", async () => {
@@ -306,24 +339,95 @@ describe("grantSubscription", () => {
       "grant subscription",
     );
 
-    mocks.from.mockReturnValueOnce(chain({ error: { message: "boom" } }));
+    mocks.from
+      .mockReturnValueOnce(chain({ data: [] }))
+      .mockReturnValueOnce(chain({ error: { message: "boom" } }));
     await expect(grantSubscription(input)).rejects.toThrow("subscription read");
   });
 });
 
 describe("cancel and mint", () => {
-  it("cancels a subscription only when a row changed", async () => {
+  it("cancels at period end without touching the status", async () => {
     const q = chain({ data: [{ id: "s1" }] });
     mocks.from.mockReturnValue(q);
     expect(await cancelSubscription("v1", "s1")).toBe(true);
-    expect(q.update).toHaveBeenCalledWith(
-      expect.objectContaining({ status: "canceled" }),
-    );
+    const patch = q.update.mock.calls[0][0];
+    expect(patch).toMatchObject({ cancel_at_period_end: true });
+    expect(patch).not.toHaveProperty("status");
+    expect(q.eq).toHaveBeenCalledWith("cancel_at_period_end", false);
     mocks.from.mockReturnValue(chain({ data: [] }));
     expect(await cancelSubscription("v1", "s1")).toBe(false);
     mocks.from.mockReturnValue(chain({ error: { message: "boom" } }));
     await expect(cancelSubscription("v1", "s1")).rejects.toThrow(
       "cancel subscription",
+    );
+  });
+
+  it("closes cancelled rows whose period has ended and counts them", async () => {
+    const q = chain({ data: [{ id: "a" }, { id: "b" }] });
+    mocks.from.mockReturnValue(q);
+    const now = new Date("2026-12-20T00:00:00.000Z");
+    expect(await closeLapsedCancellations(now)).toBe(2);
+    expect(q.update).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "canceled" }),
+    );
+    expect(q.eq).toHaveBeenCalledWith("status", "active");
+    expect(q.eq).toHaveBeenCalledWith("cancel_at_period_end", true);
+    expect(q.lte).toHaveBeenCalledWith("current_period_end", now.toISOString());
+    mocks.from.mockReturnValue(chain({ error: { message: "boom" } }));
+    await expect(closeLapsedCancellations(now)).rejects.toThrow(
+      "close lapsed cancellations",
+    );
+  });
+
+  it("reports a cancelled row past its period end as canceled before the sweep runs", async () => {
+    const base = {
+      id: "s1",
+      plan_slug: "qkit",
+      interval: "month",
+      status: "active",
+      current_period_start: "2026-01-01T00:00:00Z",
+      renewal_anchor: "2026-01-01T00:00:00Z",
+      locked_price_cents: 1990,
+      included_kits: ["qkit"],
+      source: "admin_manual",
+      founder: false,
+      founder_until: null,
+      scheduled_plan_slug: null,
+    };
+    mocks.from.mockReturnValue(
+      chain({
+        data: [
+          {
+            ...base,
+            current_period_end: "2020-02-01T00:00:00Z",
+            cancel_at_period_end: true,
+          },
+          {
+            ...base,
+            id: "s2",
+            current_period_end: "2099-02-01T00:00:00Z",
+            cancel_at_period_end: true,
+          },
+        ],
+      }),
+    );
+    const subs = await loadVendorSubscriptions("v1");
+    expect(subs.map((s) => s.status)).toEqual(["canceled", "active"]);
+  });
+
+  it("ends a subscription now only when a row changed", async () => {
+    const q = chain({ data: [{ id: "s1" }] });
+    mocks.from.mockReturnValue(q);
+    expect(await endSubscriptionNow("v1", "s1")).toBe(true);
+    expect(q.update).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "canceled" }),
+    );
+    mocks.from.mockReturnValue(chain({ data: [] }));
+    expect(await endSubscriptionNow("v1", "s1")).toBe(false);
+    mocks.from.mockReturnValue(chain({ error: { message: "boom" } }));
+    await expect(endSubscriptionNow("v1", "s1")).rejects.toThrow(
+      "end subscription",
     );
   });
 

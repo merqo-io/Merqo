@@ -13,7 +13,7 @@ describe("root layout metadata", () => {
   it("sets the browser-tab title", () => {
     expect(metadata.title).toEqual({
       default: "merqo | Hub for small-business kits",
-      template: "%s | merqo",
+      template: "%s | Merqo",
     });
   });
 });

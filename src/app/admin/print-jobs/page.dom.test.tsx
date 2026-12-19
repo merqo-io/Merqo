@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import AdminPrintJobsPage, { metadata } from "./page";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const { requireMerqoTeamMock, listPushOnlyMock, getPrintJobsMock } = vi.hoisted(
@@ -84,10 +84,11 @@ describe("AdminPrintJobsPage", () => {
     expect(metadata.title).toBe("Print jobs");
     expect(screen.getByText("Out of paper")).toBeInTheDocument();
     expect(screen.getByText("loc-9 (unrouted)")).toBeInTheDocument();
-    expect(screen.getByText("failed (24h)")).toBeInTheDocument();
+    expect(screen.getByText("Failed (24h)")).toBeInTheDocument();
     expect(getPrintJobsMock.mock.calls[0][1]).toEqual({
       status: "failed",
       email: "v@biz.sg",
+      limit: 100,
     });
   });
 
@@ -149,5 +150,33 @@ describe("AdminPrintJobsPage", () => {
     getPrintJobsMock.mockResolvedValue(ok([]));
     await renderPage();
     expect(screen.getByText("No print jobs match")).toBeInTheDocument();
+  });
+});
+
+describe("AdminPrintJobsPage paging", () => {
+  beforeEach(() => {
+    requireMerqoTeamMock.mockReset().mockResolvedValue(undefined);
+    listPushOnlyMock.mockReset().mockResolvedValue([]);
+    getPrintJobsMock.mockReset();
+  });
+
+  it("shows 20 jobs per page and humanizes the source", async () => {
+    getPrintJobsMock.mockResolvedValue(
+      ok(
+        Array.from({ length: 25 }, (_, i) =>
+          job({
+            id: `j${i}`,
+            printerName: `Printer ${i + 1}`,
+            sourceRef: "receipt-123",
+          }),
+        ),
+      ),
+    );
+    await renderPage();
+    expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
+    expect(screen.queryByText("Printer 21")).toBeNull();
+    expect(screen.getAllByText("QKit · Customer receipt")).toHaveLength(20);
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByText("Printer 21")).toBeInTheDocument();
   });
 });

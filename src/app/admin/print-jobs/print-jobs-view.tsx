@@ -1,20 +1,26 @@
+"use client";
 import Link from "next/link";
 import {
   DataTable,
   EmptyState,
   StatTile,
   StatusBadge,
+  useDataTablePage,
   type DataTableColumn,
 } from "@merqo/ui";
+import { humanizeSlug } from "@/lib/humanize";
+import { KITS } from "@/lib/kits";
 import { RelativeTime } from "@/components/relative-time";
 import {
   PRINT_JOB_STATUSES,
+  PRINT_JOBS_LIMIT,
   type PrintJob,
   type PrintJobStatus,
   type PrintJobsResult,
 } from "@/lib/print-jobs-client";
 import { PrintJobsFilters } from "./print-jobs-filters";
 
+const PAGE_SIZE = 20;
 const STUCK_MS = 5 * 60 * 1000;
 
 const STATUS_CONFIG: Record<
@@ -49,18 +55,25 @@ export function isStuck(job: PrintJob, now: number): boolean {
   return false;
 }
 
+function sourceLabel(j: PrintJob): string {
+  const kit = KITS.find((k) => k.slug === j.sourceKit)?.name ?? j.sourceKit;
+  const ref = j.sourceRef;
+  let what: string | null = null;
+  if (ref) {
+    const label = /^label[-_: ]?(\d+)$/i.exec(ref);
+    if (/^receipt/i.test(ref)) what = "Customer receipt";
+    else if (label) what = `Label ${label[1]}`;
+  }
+  return [kit, what].filter(Boolean).join(" · ") || "-";
+}
+
 function columns(now: number): DataTableColumn<PrintJob>[] {
   return [
     {
       header: "Created",
       cell: (j) => (
-        <span className="flex flex-col whitespace-nowrap">
-          <RelativeTime value={j.createdAt} now={now} />
-          <RelativeTime
-            value={j.createdAt}
-            variant="datetime"
-            className="text-xs text-muted-foreground"
-          />
+        <span className="whitespace-nowrap">
+          <RelativeTime value={j.createdAt} now={now} variant="datetime" />
         </span>
       ),
     },
@@ -70,7 +83,8 @@ function columns(now: number): DataTableColumn<PrintJob>[] {
         j.vendorEmail ? (
           <Link
             href={`/admin/vendors/${encodeURIComponent(j.vendorEmail)}`}
-            className="hover:underline"
+            title={j.vendorEmail}
+            className="block max-w-56 truncate hover:underline"
           >
             {j.vendorEmail}
           </Link>
@@ -81,7 +95,7 @@ function columns(now: number): DataTableColumn<PrintJob>[] {
     {
       header: "Status",
       cell: (j) => (
-        <span className="flex items-center gap-1.5">
+        <span className="flex min-w-28 items-center gap-1.5 whitespace-nowrap">
           <StatusBadge status={j.status} config={STATUS_CONFIG} />
           {isStuck(j, now) && (
             <span className="text-xs font-medium text-destructive">Stuck</span>
@@ -91,10 +105,7 @@ function columns(now: number): DataTableColumn<PrintJob>[] {
     },
     {
       header: "Source",
-      cell: (j) =>
-        j.sourceKit || j.sourceRef
-          ? [j.sourceKit, j.sourceRef].filter(Boolean).join(" ")
-          : "-",
+      cell: (j) => sourceLabel(j),
     },
     {
       header: "Location",
@@ -111,14 +122,20 @@ function columns(now: number): DataTableColumn<PrintJob>[] {
     { header: "Printer", cell: (j) => j.printerName ?? "-" },
     {
       header: "Failure reason",
-      cell: (j) => j.failureReason ?? "-",
+      cell: (j) => (j.failureReason ? humanizeSlug(j.failureReason) : "-"),
       className: "min-w-48",
     },
     {
       header: "Printed / sent",
       cell: (j) => {
         const at = j.printedAt ?? j.sentAt;
-        return at ? <RelativeTime value={at} now={now} /> : "-";
+        return at ? (
+          <span className="whitespace-nowrap">
+            <RelativeTime value={at} now={now} variant="datetime" />
+          </span>
+        ) : (
+          "-"
+        );
       },
     },
   ];
@@ -160,14 +177,27 @@ function PrintJobsBody({
     );
   }
   return (
-    <div className="overflow-x-auto">
-      <DataTable
-        rows={result.data.jobs}
-        columns={columns(now)}
-        getRowKey={(j) => j.id}
-        caption="Recent print jobs"
-      />
-    </div>
+    <>
+      {result.data.jobs.length >= PRINT_JOBS_LIMIT && (
+        <p className="mb-3 text-sm text-muted-foreground">
+          Showing the latest {PRINT_JOBS_LIMIT} jobs.
+        </p>
+      )}
+      <PrintJobsTable jobs={result.data.jobs} now={now} />
+    </>
+  );
+}
+
+function PrintJobsTable({ jobs, now }: { jobs: PrintJob[]; now: number }) {
+  const { page, setPage } = useDataTablePage(jobs.length, PAGE_SIZE);
+  return (
+    <DataTable
+      rows={jobs}
+      columns={columns(now)}
+      getRowKey={(j) => j.id}
+      caption="Recent print jobs"
+      pagination={{ page, pageSize: PAGE_SIZE, onPageChange: setPage }}
+    />
   );
 }
 
@@ -192,7 +222,7 @@ export function PrintJobsView({
             <StatTile
               key={s}
               card
-              label={`${STATUS_CONFIG[s].label} (24h)`}
+              label={`${humanizeSlug(STATUS_CONFIG[s].label)} (24h)`}
               value={String(result.data.counts[s])}
             />
           ))}
@@ -206,7 +236,7 @@ export function PrintJobsView({
         </p>
       )}
 
-      <PrintJobsBody result={result} now={now} />
+      <PrintJobsBody key={`${status}|${email}`} result={result} now={now} />
     </div>
   );
 }

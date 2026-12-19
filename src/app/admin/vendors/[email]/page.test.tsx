@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createHash } from "node:crypto";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const {
@@ -145,8 +145,12 @@ vi.mock("./trial-actions", () => ({
   setTrialUenAction: vi.fn(),
   overrideTrialAction: vi.fn(),
 }));
+vi.mock("@/lib/entitlements/founder-offer", () => ({
+  loadFounderOffer: vi.fn().mockResolvedValue({ open: true }),
+}));
 vi.mock("./subscription-actions", () => ({
   settleEventPassAction: vi.fn(),
+  refundEndSubscriptionAction: vi.fn(),
   grantSubscriptionAction: vi.fn(),
   cancelSubscriptionAction: vi.fn(),
   mintEventPassAction: vi.fn(),
@@ -232,8 +236,8 @@ describe("VendorDetailPage", () => {
       expect.objectContaining({ slug: "qkit" }),
       "vendor@business.sg",
     );
-    // "qkit" appears in the Kits list, the Activity card and the push state row (slug and tier).
-    expect(screen.getAllByText("qkit")).toHaveLength(4);
+    // The push state row shows the kit name and plan label, so the slug appears in the Kits list and the Activity card only.
+    expect(screen.getAllByText("qkit")).toHaveLength(2);
     expect(screen.getByText("42")).toBeInTheDocument();
     expect(screen.getByText("healthy")).toBeInTheDocument();
     // A kit that does not report incidents yet still renders the empty list.
@@ -269,7 +273,7 @@ describe("VendorDetailPage", () => {
       screen.getByText("Couldn't load activity from printkit"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Included with qkit Full, no grant needed"),
+      screen.getByText("Included with QKit Full, no grant needed"),
     ).toBeInTheDocument();
   });
 
@@ -459,15 +463,18 @@ describe("VendorDetailPage", () => {
 
     expect(
       screen.getByText(
-        "S$16.00 per month. Period 2026-11-01 to 2026-12-01. Ends 2026-12-01; renew by granting again.",
+        "S$16.00 per month. Period 1 Nov 2026 to 1 Dec 2026. Ends 1 Dec 2026; renew by granting again.",
       ),
     ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Show 1 past subscriptions" }),
+    );
     expect(screen.getAllByText("Lapsed")).toHaveLength(1);
     expect(
       screen.getByRole("switch", { name: /Replace current plan \(.*\)/ }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Founder #07 until 2099-01-01/),
+      screen.getByText(/Founder #07 until 1 Jan 2099/),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/Founder slots left: 13 of 20/),
@@ -527,7 +534,7 @@ describe("VendorDetailPage", () => {
     expect(getPendingRequestMock).not.toHaveBeenCalled();
   });
 
-  it("explains a vendor with no merqo account instead of billing controls", async () => {
+  it("explains a vendor with no Merqo account instead of billing controls", async () => {
     findVendorIdMock.mockResolvedValue(null);
     render(
       await VendorDetailPage({
@@ -535,7 +542,7 @@ describe("VendorDetailPage", () => {
         searchParams: Promise.resolve({}),
       }),
     );
-    expect(screen.getByText(/no merqo account yet/)).toBeInTheDocument();
+    expect(screen.getByText(/no Merqo account yet/)).toBeInTheDocument();
     expect(screen.queryByText("Subscriptions")).not.toBeInTheDocument();
   });
 

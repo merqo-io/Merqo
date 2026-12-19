@@ -1,4 +1,6 @@
+import { Badge } from "@merqo/ui/primitives";
 import { RelativeTime } from "@/components/relative-time";
+import { ShowMoreList } from "@/components/dashboard/show-more-list";
 import type { VendorMetricsResult } from "@/lib/vendor-metrics-client";
 
 /** The kit tile's stats block — a headline number (the kit's first metric,
@@ -39,20 +41,21 @@ export function VendorMetricList({
       )}
 
       {rest.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {rest.slice(0, 3).map((m) => (
-            <span
+        <ShowMoreList className="mt-3 flex flex-wrap gap-2" limit={3}>
+          {rest.map((m) => (
+            <Badge
               key={m.key}
-              className="inline-flex items-center gap-1.5 rounded-full border bg-background px-2.5 py-1 text-xs"
+              variant="outline"
+              className="gap-1.5 bg-background px-2.5 py-1 font-normal"
             >
               <span className="text-muted-foreground">{m.label}</span>
               <span className="font-medium tabular-nums">{m.value}</span>
-            </span>
+            </Badge>
           ))}
-        </div>
+        </ShowMoreList>
       )}
 
-      <p className="mt-2 text-[0.7rem] text-muted-foreground">
+      <p className="mt-2 text-xs text-muted-foreground">
         As of <RelativeTime value={result.data.generated_at} now={now} />
       </p>
     </div>

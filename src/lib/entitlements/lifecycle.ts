@@ -15,6 +15,7 @@ export interface LifecycleInput {
   source: string;
   currentPeriodEnd: string;
   pauses?: PauseWindow[];
+  cancelAtPeriodEnd?: boolean;
 }
 
 export type Phase =
@@ -41,12 +42,14 @@ export function runningPause(
 }
 
 /** Grace only applies to subscriptions an admin collects by hand: nothing
- *  else renews them, so the week after the paid period gives time to pay. */
+ *  else renews them, so the week after the paid period gives time to pay. A
+ *  chosen cancel gets none: the vendor is not late, they left. */
 export function subscriptionPhase(sub: LifecycleInput, nowMs: number): Phase {
   const periodEndMs = Date.parse(sub.currentPeriodEnd);
   if (sub.status !== "active" || Number.isNaN(periodEndMs)) {
     return { kind: "expired" };
   }
+  if (sub.cancelAtPeriodEnd && periodEndMs <= nowMs) return { kind: "expired" };
   const pause = runningPause(sub.pauses, nowMs);
   if (pause) return { kind: "paused", endsOn: pause.endsOn };
   if (periodEndMs > nowMs) return { kind: "active" };

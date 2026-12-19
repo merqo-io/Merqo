@@ -88,19 +88,23 @@ export function ProductTile({
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full border bg-background px-2.5 py-1 text-xs">
+        <Badge variant="outline" className="gap-1.5 bg-background px-2.5 py-1">
           <span className="text-muted-foreground">Orders (7d)</span>
           <span className="font-medium tabular-nums">{d.orders_7d}</span>
           <TrendIndicator trend={ordersTrend} />
-        </span>
+          {ordersTrend.pct !== null && (
+            <span className="text-muted-foreground">vs prior 7d</span>
+          )}
+        </Badge>
         {chips.map(([k, v]) => (
-          <span
+          <Badge
             key={k}
-            className="inline-flex items-center gap-1.5 rounded-full border bg-background px-2.5 py-1 text-xs"
+            variant="outline"
+            className="gap-1.5 bg-background px-2.5 py-1"
           >
             <span className="text-muted-foreground">{k}</span>
             <span className="font-medium tabular-nums">{v}</span>
-          </span>
+          </Badge>
         ))}
       </div>
     </div>

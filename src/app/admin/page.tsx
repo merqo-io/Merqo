@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { DollarSign, ShoppingCart, TrendingUp, Users } from "lucide-react";
 import { requireMerqoTeam } from "@/lib/team";
-import { listLiveProducts } from "@/lib/products";
+import { listLiveProducts, listPushOnlyProducts } from "@/lib/products";
 import { listVendorGrants } from "@/lib/admin";
 import { listOpenSupportMessages } from "@/lib/support";
 import { fetchProductMetrics } from "@/lib/metrics-client";
@@ -11,8 +11,15 @@ import { onboardingFunnel } from "@/lib/funnel";
 import { computeTrend, type Trend } from "@/lib/format";
 import { getTenantHealth } from "@/lib/tenant-health";
 import { cn } from "@merqo/ui/primitives";
-import { EmptyState, PageHeader, StatCard, formatMoney } from "@merqo/ui";
+import {
+  ElevatedCard,
+  EmptyState,
+  PageHeader,
+  StatCard,
+  formatMoney,
+} from "@merqo/ui";
 import { TrendIndicator } from "@/components/dashboard/trend-indicator";
+import { PagedList } from "./paged-list";
 import { OnboardingFunnelView } from "./onboarding-funnel";
 import { ProductTile } from "./product-tile";
 import { StatusBanner } from "./status-banner";
@@ -23,7 +30,10 @@ const STAT_VALUE_CLASS = "font-display tracking-tight";
 
 function trendTrailing(trend: Trend) {
   return trend.pct === null ? undefined : (
-    <TrendIndicator trend={trend} className="text-xs font-medium" />
+    <span className="flex items-center gap-1 text-xs">
+      <TrendIndicator trend={trend} className="font-medium" />
+      <span className="text-muted-foreground">vs prior 7d</span>
+    </span>
   );
 }
 
@@ -38,18 +48,22 @@ export default async function AdminOverviewPage() {
     listVendorGrants(),
     listOpenSupportMessages(),
   ]);
-  const [results, tenantHealth] = await Promise.all([
+  // Push-only kits (PrintKit) get a card but stay out of the banner and totals so the counts match /admin/products.
+  const pushOnly = await listPushOnlyProducts().catch(() => []);
+  // Metrics run before tenant health: their fan-out of per-vendor kit calls would otherwise inflate durationMs past LAGGING_MS and flag healthy kits as lagging.
+  const [results, pushOnlyResults] = await Promise.all([
     Promise.all(products.map((p) => fetchProductMetrics(p))),
-    getTenantHealth(
-      products,
-      grants
-        .map((g) => ({
-          email: g.email,
-          kits: g.kits.filter((k) => k.status === "active").map((k) => k.slug),
-        }))
-        .filter((v) => v.kits.length > 0),
-    ),
+    Promise.all(pushOnly.map((p) => fetchProductMetrics(p))),
   ]);
+  const tenantHealth = await getTenantHealth(
+    products,
+    grants
+      .map((g) => ({
+        email: g.email,
+        kits: g.kits.filter((k) => k.status === "active").map((k) => k.slug),
+      }))
+      .filter((v) => v.kits.length > 0),
+  );
   const flaggedVendors = tenantHealth.filter(
     (r) => r.worst === "attention",
   ).length;
@@ -91,7 +105,7 @@ export default async function AdminOverviewPage() {
             Needs attention · {attention}
           </h2>
           {flaggedVendors > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/50 bg-card px-4 py-3 text-sm">
+            <ElevatedCard className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-destructive/50 px-4 py-3 text-sm shadow-none">
               <p>
                 {flaggedVendors} vendor{flaggedVendors === 1 ? "" : "s"} with
                 incidents or stuck work
@@ -102,29 +116,33 @@ export default async function AdminOverviewPage() {
               >
                 View health
               </Link>
-            </div>
+            </ElevatedCard>
           )}
-          {waitlist.map((w) => (
-            <div
-              key={`${w.email}-${w.kit.slug}`}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/50 bg-card px-4 py-3 text-sm"
-            >
-              <div className="min-w-0">
-                <Link
-                  href={`/admin/vendors/${encodeURIComponent(w.email)}`}
-                  className="truncate font-medium hover:underline"
-                >
-                  {w.email}
-                </Link>
-                <p className="font-mono text-xs text-muted-foreground">
-                  waitlisted for {w.kit.slug}
-                </p>
-              </div>
-            </div>
-          ))}
-          {openSupport.map((m) => (
-            <SupportMessageRow key={m.id} message={m} />
-          ))}
+          <PagedList as="div" className="space-y-3" pageSize={5}>
+            {waitlist.map((w) => (
+              <ElevatedCard
+                key={`${w.email}-${w.kit.slug}`}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-primary/50 px-4 py-3 text-sm shadow-none"
+              >
+                <div className="min-w-0">
+                  <Link
+                    href={`/admin/vendors/${encodeURIComponent(w.email)}`}
+                    className="truncate font-medium hover:underline"
+                  >
+                    {w.email}
+                  </Link>
+                  <p className="font-mono text-xs text-muted-foreground">
+                    waitlisted for {w.kit.slug}
+                  </p>
+                </div>
+              </ElevatedCard>
+            ))}
+          </PagedList>
+          <PagedList as="div" className="space-y-3" pageSize={5}>
+            {openSupport.map((m) => (
+              <SupportMessageRow key={m.id} message={m} />
+            ))}
+          </PagedList>
           {totals.pending_upgrade_requests > 0 && (
             <p className="text-sm text-muted-foreground">
               {totals.pending_upgrade_requests} upgrade request
@@ -192,6 +210,14 @@ export default async function AdminOverviewPage() {
               key={p.slug}
               name={p.name}
               result={results[i]}
+              now={now}
+            />
+          ))}
+          {pushOnly.map((p, i) => (
+            <ProductTile
+              key={p.slug}
+              name={p.name}
+              result={pushOnlyResults[i]}
               now={now}
             />
           ))}

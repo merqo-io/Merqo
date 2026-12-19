@@ -40,7 +40,7 @@ function renderControls(paynowUen: string | null, canOverride = true) {
 it("checks the first order without a UEN when the field is blank", async () => {
   renderControls(null);
   await userEvent.click(
-    screen.getByRole("button", { name: "Check first order now" }),
+    screen.getByRole("button", { name: "Check first order" }),
   );
   await waitFor(() =>
     expect(actions.checkFirstOrderAction).toHaveBeenCalledWith({
@@ -58,7 +58,7 @@ it("shows the error when the check fails", async () => {
   });
   renderControls("201912345A");
   await userEvent.click(
-    screen.getByRole("button", { name: "Check first order now" }),
+    screen.getByRole("button", { name: "Check first order" }),
   );
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith("nope"));
   expect(actions.checkFirstOrderAction).toHaveBeenCalledWith({
@@ -104,6 +104,8 @@ it("overrides with a reason and clears the field", async () => {
   await userEvent.click(
     screen.getByRole("button", { name: "Override and start trial" }),
   );
+  expect(actions.overrideTrialAction).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Start trial" }));
   await waitFor(() =>
     expect(actions.overrideTrialAction).toHaveBeenCalledWith({
       email: "a@b.co",
@@ -125,10 +127,22 @@ it("shows the error when the override fails", async () => {
   await userEvent.click(
     screen.getByRole("button", { name: "Override and start trial" }),
   );
-  await waitFor(() => expect(toast.error).toHaveBeenCalledWith("no"));
+  await userEvent.click(screen.getByRole("button", { name: "Start trial" }));
+  expect(await screen.findByText("no")).toBeInTheDocument();
 });
 
 it("hides the override form without permission", () => {
   renderControls(null, false);
   expect(screen.queryByLabelText("Override reason")).toBeNull();
+});
+
+it("explains why the override is disabled until a reason is typed", async () => {
+  renderControls(null);
+  expect(
+    screen.getByText("Enter a reason to enable the override."),
+  ).toBeVisible();
+  await userEvent.type(screen.getByLabelText("Override reason"), "abc");
+  expect(
+    screen.queryByText("Enter a reason to enable the override."),
+  ).toBeNull();
 });

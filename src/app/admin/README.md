@@ -31,6 +31,7 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
   "View health" link to `health/`, which redirects to `products/`; waitlisted vendors, open support messages,
   pending upgrade requests), summary `@merqo/ui` `StatCard`s, `OnboardingFunnelView`, and
   a `ProductTile` grid.
+- `confirm-admin-action.tsx` — adapts admin server-action results to `ConfirmDialog`; `destructive` (default on) paints the confirm button red, `body`, `consequence` and `open`/`onOpenChange` pass through for forms inside the dialog.
 - `confirm-admin-action.dom.test.tsx` — also pins that the page behind an open confirm dialog is hidden from role queries until the action succeeds, which the e2e specs rely on.
 - `page.test.tsx` — mocked-dependency coverage for the overview's flagged-vendor
   count: only active kits are passed to `getTenantHealth`, only `attention` rows
@@ -52,10 +53,13 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
   `OnboardingCounts`' own contract in `src/lib/funnel.ts`), so a "% of
   previous stage" figure would misrepresent the data rather than just round
   it oddly.
+- `page.tsx` fetches kit metrics before tenant health so the per-vendor kit
+  calls cannot inflate metric latency and mark healthy kits lagging; push-only
+  kits (PrintKit) get a tile but are left out of the banner and totals.
 - `product-tile.tsx` — `ProductTile({ name, result, now })`. One kit's card on
   the overview grid: health badge (reporting/lagging/down), revenue/active-
   vendor figures, and GMV/signups/pro-vendor/orders chips with a 7d trend
-  arrow; renders an "Unavailable"/"Auth error"/"Bad response" placeholder when
+  arrow labelled "vs prior 7d"; renders an "Unavailable"/"Auth error"/"Bad response" placeholder when
   `result.ok` is false.
 - `status-banner.tsx` — `StatusBanner({ reporting, lagging, down })`. Single-
   line, color-coded, icon-led summary of ecosystem-wide product health. The
@@ -170,3 +174,9 @@ Admin badges use the shared `Badge`; the red status treatment is the `soft-destr
 The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. `loading.tsx` is built from `Skeleton`, `StatTileSkeleton` and `ListSkeleton`, with the pulsing blocks hidden from assistive tech under the one `role="status"` region. The "no product is reporting" notice on the overview and the unreachable product tile are the shared `EmptyState`.
 
 `product-tile.tsx`: an unreachable product keeps its name as an `h3` with the status badge beside it (outside the heading), and the compact `EmptyState` below says no live metrics.
+
+Small labels use `text-xs`, the 12px floor, not an arbitrary size below it.
+
+Kit names shown in admin dropdowns and tables come from `merqo.products.name`, which migration 0058 sets to the short form (QKit, LoopKit); the admin text uses "Merqo" capitalised.
+
+- `paged-list.tsx` and `paged-list.dom.test.tsx`: `PagedList`, 20 keyed children per page with the `@merqo/ui` `DataTablePager`; remount with a new `key` to return to page 1. Every admin list that can grow (vendors, payments, requests, plan orders, team, feedback comments, overview support and waitlist cards) renders through it. `layout.tsx` also adds Plan orders to the secondary nav when the plan-orders flag is on, and every admin page uses the same `max-w-7xl` width.

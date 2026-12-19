@@ -5,7 +5,7 @@ import { requireMerqoTeam } from "@/lib/team";
 import { recordAudit } from "@/lib/admin";
 import type { ActionResult } from "@merqo/ui/kit-api";
 import { findVendorId } from "@/lib/entitlements/store";
-import { normalizeEmail } from "@/lib/entitlements/trial";
+import { normalizeEmail, normalizePaynowUen } from "@/lib/entitlements/trial";
 import { overrideTrial, setTrialUen } from "@/lib/entitlements/trial-store";
 import { checkFirstOrderAndStart } from "@/lib/entitlements/trial-start";
 import { syncVendorEntitlements } from "@/lib/entitlements/push";
@@ -16,9 +16,8 @@ const NO_ACCOUNT = "That vendor has no merqo account yet.";
 const emailSchema = z.string().trim().toLowerCase().email();
 const uenSchema = z
   .string()
-  .trim()
-  .toUpperCase()
-  .regex(/^[A-Z0-9]{8,12}$/);
+  .transform((v) => normalizePaynowUen(v) ?? "")
+  .pipe(z.string().regex(/^[A-Z0-9]{8,12}$/));
 
 const checkSchema = z.object({
   email: emailSchema,
@@ -97,8 +96,7 @@ export async function setTrialUenAction(
     if (status === null) {
       return {
         success: false,
-        error:
-          "No trial yet. Use Check first order now with the UEN filled in.",
+        error: "No trial yet. Use Check first order with the UEN filled in.",
       };
     }
     await recordAudit(user.id, "set_trial_uen", vendorId, { email });

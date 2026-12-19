@@ -6,11 +6,29 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Admin list review follow-ups: Activity hides "Viewed vendor" events by default (a "Hide view events" box shows them) and drops hash fields from details; print jobs ask PrintKit for the latest 100 and say when that cap is hit, and unknown job sources show only the kit name; the products "Last incident" column says "None".
+- `@merqo/ui` repinned to 0.78.0: `DataTable` column headers wrap at word boundaries instead of mid-word, so the admin Vendor health kit-name headers no longer overflow on mobile.
+- The vendor dashboard and landing page now use `@merqo/ui` `Button`, `Input`, `Select`, `Checkbox`, `Badge` and `ElevatedCard` instead of hand-rolled markup. A kit's metric list and the plan-order status lines show the first few entries with a "Show N more" toggle instead of silently dropping the rest.
+
 ### Added
 
+- A vendor can no longer get a second 30-day Pro trial by signing up with a new email: the daily trial run now reads the PayNow UEN or mobile from PayKit and blocks a trial whose PayNow ID already had one (only against trials started after this release; nothing is backfilled). Needs migration `0057` applied before deploy
+- "Refund and end now" on the admin vendor page ends a plan at once and records the refund in the activity log. Merqo moves no money; the refund is paid by hand.
 - The daily `/api/cron/trials` run now emails vendors whose 30-day Pro trial ends within 3 days and who are not on a paid plan, once each, through Resend (`RESEND_API_KEY`, `RESEND_FROM`; skipped when unset). Needs migration `0055` (`trials.reminder_sent_at`, `trials_due_reminder`). No card is taken, so it says nothing is charged.
 - The `schema fingerprint` workflow now fingerprints staging and production through a read-only `drift_reader` role, compares them with the expected fingerprint and the known list, fails on drift and keeps one `schema-drift` issue open or closed to match. It needs the owner setup in `docs/SCHEMA-DRIFT.md` (`scripts/schema-drift-reader-role.sql` plus two pooler-URL secrets). CI proves `drift_reader` can read no table rows and lists the row-capable functions it can execute. It also fails while `drift_reader` can read the pg_net queue and response tables (the founder Telegram bot token is in queued request URLs), unless the repository variable `DRIFT_ACCEPT_PG_NET_READ` is `1`.
 - `POST /api/merqo/notify-founder`: a bearer-secret endpoint kits call after a successful `submit_support_message` or `submit_vendor_feedback` RPC, so kit help requests and feedback still reach the founder's Telegram now that the pg_net triggers are dropped. It inserts nothing and always sends to `MERQO_FOUNDER_TELEGRAM_CHAT_ID`.
+
+### Fixed
+
+- The admin overview no longer shows healthy kits as lagging: kit metrics are now fetched before the per-vendor health checks, which had been slowing the metrics calls past the 2 second lagging limit, so the banner now agrees with /admin/products. The overview also gets a PrintKit card, and the order trend percentages are labelled "vs prior 7d".
+- Admin lists no longer render every row at once: vendors, payments, requests, plan orders, team, feedback comments, activity, print jobs, vendor health and the overview waitlist and support cards are paged. Where a load cap can be hit the page says so. Admin cards, section headings, pills and empty states use `@merqo/ui`, all admin pages share one width, print-jobs and plan-orders rows read in plain words, Activity can hide "Viewed vendor" events, Clear date and Clear cap ask first, and page titles say "Merqo".
+- Admin kit names no longer contain em dashes (migration 0058 renames `merqo.products.name` to QKit, LoopKit and so on), the kit dropdowns size to fit, destructive row buttons use the red outline style, payment method and print-job status use the shared Select, feedback cards show kit names, and "Merqo" is capitalised in admin messages.
+
+- Admin vendor page: plan, interval and change-plan dropdowns fill their field, Cancel at period end and Refund and end now are told apart (outline versus red, refund last), the refund reason sits in its own field in the dialog and clears on close, non-destructive confirms (Mark settled, End pause, Drop change, trial override) are no longer red, the grant form groups its switches with the founder note and an explanation when founder is off, and Mark settled explains why it is disabled.
+
+- Admin vendor page history and polish: ended subscriptions and event passes sit behind a "Show N past subscriptions" or "Show N past passes" toggle, newest first and five to a page; the period line says "In grace until <date>; record payment or renew" during grace and "Lapsed" only after it; every status pill (subscriptions, passes, kit entitlements, kits, incidents) uses one shared look and "Active"/"Cancelled" casing; a cancelled row no longer repeats "Cancelled" in its text; kit entitlements show kit and plan names, not raw slugs; dates read "17 Nov 2026"; the pause form sits behind "Schedule a pause"; the grant form's second date is now "Billing anchor date" with a hint; the trial override says why it is disabled; an "attention" activity card with no incidents says the kit gave no reason; sections use the shared `Section`, `EmptyState` and `ElevatedCard`.
 
 ### Documentation
 
@@ -18,9 +36,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Admin cancel now keeps the plan until the end of the paid period, then the vendor drops to Free with no 7-day grace; the vendor page shows "Pro until <date>, then Free". Needs migration `0056` (`subscriptions.cancel_at_period_end`). Switching plans still replaces the old plan at once.
+- Granting a subscription from the admin vendor page no longer trusts a price from the form: the server quotes the catalog price and decides founder eligibility. A "Grant as founder" switch lets the admin opt out; a founder renewing their own plan keeps the founder price.
+- A founder renewed with "Grant as founder" off becomes a normal subscription (founder flag and window cleared, list price).
+- The daily `/api/cron/trials` run also closes subscriptions cancelled at period end once the period is over and reports `canceledAtPeriodEnd`.
+- Text sizes below the 12px floor now use `text-xs`: the feedback list and support message row labels, the vendor activity, kit card and metric list captions, the qkit preview heading, and the tour example label in `globals.css` (0.75rem).
+- `/api/plans` `founders` now carries `monthly_cents` and `annual_cents`, the locked Founders price read from `plans.founder_monthly_cents`.
 - Founder Telegram alerts for hub feedback and help requests are now sent by the server action after the insert, using `MERQO_FOUNDER_TELEGRAM_CHAT_ID`. Migration `0054` drops the `pg_net` triggers, so the bot token no longer passes through `pg_net`'s publicly readable queue. Rotate the bot token and set the new env var (see `docs/DEPLOY.md`). Alerts for submissions made through a kit's own `submit_support_message` or `submit_vendor_feedback` RPC call are no longer sent.
 - Moved `@merqo/ui` to v0.74.0. The shared footer no longer reserves bottom space for `BackToTop` unless asked, so footers on pages without the button are shorter on phones. The landing page, which renders `BackToTop`, passes the new `reserveBackToTop` prop through the footer adapter.
 - Moved `@merqo/ui` to v0.74.1. `DialogContent` and `AlertDialogContent` now default to a `minmax(0,1fr)` grid column, so a wide child can no longer widen a dialog. No API changes.
+- Moved `@merqo/ui` to v0.76.0 and wrapped the vendor dashboard page and its loading skeleton in the new `PageContainer` (full width), replacing the skeleton's own `max-w-7xl`. `/dashboard/profile` only redirects, so it needs no wrapper. A guard test, `src/app/dashboard/page-width.test.ts`, fails on any literal `max-w-*` class in dashboard `page.tsx` and `loading.tsx` files.
 
 ## [0.26.0] - 2026-12-08
 

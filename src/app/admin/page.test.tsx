@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const {
   requireMerqoTeamMock,
   listLiveProductsMock,
+  listPushOnlyProductsMock,
   listVendorGrantsMock,
   listOpenSupportMessagesMock,
   fetchProductMetricsMock,
@@ -12,6 +13,7 @@ const {
 } = vi.hoisted(() => ({
   requireMerqoTeamMock: vi.fn(),
   listLiveProductsMock: vi.fn(),
+  listPushOnlyProductsMock: vi.fn(),
   listVendorGrantsMock: vi.fn(),
   listOpenSupportMessagesMock: vi.fn(),
   fetchProductMetricsMock: vi.fn(),
@@ -19,7 +21,10 @@ const {
 }));
 
 vi.mock("@/lib/team", () => ({ requireMerqoTeam: requireMerqoTeamMock }));
-vi.mock("@/lib/products", () => ({ listLiveProducts: listLiveProductsMock }));
+vi.mock("@/lib/products", () => ({
+  listLiveProducts: listLiveProductsMock,
+  listPushOnlyProducts: listPushOnlyProductsMock,
+}));
 vi.mock("@/lib/admin", () => ({ listVendorGrants: listVendorGrantsMock }));
 vi.mock("@/lib/support", () => ({
   listOpenSupportMessages: listOpenSupportMessagesMock,
@@ -45,6 +50,7 @@ describe("AdminOverviewPage needs-attention health count", () => {
     vi.clearAllMocks();
     requireMerqoTeamMock.mockResolvedValue({ user: { id: "u1" } });
     listLiveProductsMock.mockResolvedValue([PRODUCT]);
+    listPushOnlyProductsMock.mockResolvedValue([]);
     listVendorGrantsMock.mockResolvedValue([
       {
         email: "a@x.sg",
@@ -111,5 +117,62 @@ describe("AdminOverviewPage needs-attention health count", () => {
       ),
     ).toBeInTheDocument();
     expect(metadata.title).toBe("Overview");
+  });
+});
+
+describe("AdminOverviewPage health parity with /admin/products", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    requireMerqoTeamMock.mockResolvedValue({ user: { id: "u1" } });
+    listLiveProductsMock.mockResolvedValue([PRODUCT]);
+    listPushOnlyProductsMock.mockResolvedValue([]);
+    listVendorGrantsMock.mockResolvedValue([
+      {
+        email: "a@x.sg",
+        kits: [{ slug: "qkit", name: "qkit", status: "active" }],
+      },
+    ]);
+    listOpenSupportMessagesMock.mockResolvedValue([]);
+  });
+
+  it("finishes the metrics fetches before tenant health starts", async () => {
+    const order: string[] = [];
+    fetchProductMetricsMock.mockImplementation(async () => {
+      await Promise.resolve();
+      order.push("metrics");
+      return {
+        ok: false,
+        product: "qkit",
+        durationMs: 1,
+        reason: "unreachable",
+      };
+    });
+    getTenantHealthMock.mockImplementation(async () => {
+      order.push("tenant");
+      return [];
+    });
+
+    render(await AdminOverviewPage());
+
+    expect(order).toEqual(["metrics", "tenant"]);
+  });
+
+  it("renders a card for push-only kits without counting them in the banner", async () => {
+    const printkit = { slug: "printkit", name: "PrintKit" };
+    listPushOnlyProductsMock.mockResolvedValue([printkit]);
+    fetchProductMetricsMock.mockResolvedValue({
+      ok: false,
+      product: "x",
+      durationMs: 1,
+      reason: "unreachable",
+    });
+    getTenantHealthMock.mockResolvedValue([]);
+
+    render(await AdminOverviewPage());
+
+    expect(
+      screen.getByRole("heading", { name: "PrintKit" }),
+    ).toBeInTheDocument();
+    expect(fetchProductMetricsMock).toHaveBeenCalledWith(printkit);
   });
 });

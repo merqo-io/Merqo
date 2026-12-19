@@ -17,8 +17,8 @@ own admin console separately.
   `active` on, plus the push-only kits (`listPushOnlyProducts`, i.e. PrintKit)
   the vendor has an entitlement sync row for. PrintKit has no grant row because
   its entitlement derives from the qkit Full tier, so the sync row is the only
-  per-vendor record of it; the Kit entitlements list notes "Included with qkit
-  Full, no grant needed" on those rows. The page calls `getVendorActivity()`
+  per-vendor record of it; the Kit entitlements list notes "Included with QKit
+  Full, no grant needed" on the PrintKit row. The page calls `getVendorActivity()`
   (`@/lib/vendor-activity-client`) in parallel for every candidate and renders
   one `VendorActivityCard` each; the section shows whenever there is at least
   one candidate. When the vendor has a merqo account (`findVendorId`) it
@@ -47,21 +47,24 @@ own admin console separately.
   Kit entitlements sections. Shows each subscription's locked price, period and
   founder window (with the kept number, for example "Founder #07"), an open request banner, the grant form, event pass minting (priced from the catalog's `priceCents`) and
   the last push per kit (status, failure kind and HTTP code, last success).
-  Dates are shown in Singapore time (`sgDayKey`), a canceled or lapsed
-  subscription reads "Cancelled. Period was A to B." instead of the renew hint,
+  Dates are shown in Singapore time via `formatDay`, a canceled
+  or lapsed subscription reads "Period was A to B." instead of the renew hint,
+  an active one past its period end reads "In grace until ..." while grace lasts (`subscriptionPhase`) and "Lapsed" after,
   and both stored cancel spellings display as "Cancelled"
   (`subscription-labels.ts`, with `subscription-labels.test.ts`).
+- `status-badges.tsx`: the one status look for the page. `StateBadge({ tone, label })` wraps `@merqo/ui`'s `StatusBadge`; `statusTone` and `SYNC_BADGES` map statuses to tones. Used by subscriptions, passes, kit entitlements, kits and incidents.
+- `past-rows.tsx`: client `PastRows({ noun, rows })`, a "Show N past ..." toggle over ended rows with `DataTablePager` (five a page). `reveal-button.tsx`: client `RevealButton` that hides a rarely used form (the pause form) until asked.
+- `format-day.ts`: `formatDay` gives every date on the page as "17 Nov 2026" (Singapore time), with `format-day.test.ts`.
 - `subscription-controls.tsx`: client controls. `GrantSubscriptionForm` (active
-  plans only, price defaulting from the catalog via `annualCents` for annual,
-  founder switch locked at 0 slots left (turning it on selects the annual interval and ten months of the plan price, S$199 for Pro), a "Replace current plan" switch when an active plan exists, period start and renewal anchor),
-  `CancelSubscriptionButton`, `MintEventPassForm`, `CancelEventPassButton`,
+  plans only; a "Grant as founder" switch (on by default when it applies, locked off otherwise) and no price field; a "Replace current plan" switch when an active plan exists, period start and "Renews on" date; the founder note and a tap tooltip explaining a locked-off switch sit with the switches),
+  `CancelSubscriptionButton` (confirm, then the plan runs to the end of the paid period), `RefundEndSubscriptionButton` (confirm with an optional reason, ends it now and records a refund),
+  `MintEventPassForm`, `CancelEventPassButton`,
   `RepushButton`. Plan names come from `planLabel` (`qkit` shows as Pro). `subscription-controls.dom.test.tsx` covers them.
-- `subscription-actions.ts`: (founder plans come from `FOUNDER_PLANS` in `src/lib/entitlements/founder.ts`) zod-validated, team-gated server actions
-  (`grantSubscriptionAction`, `cancelSubscriptionAction`, `mintEventPassAction`,
+- `subscription-actions.ts`: zod-validated, team-gated server actions
+  (`grantSubscriptionAction`, `cancelSubscriptionAction`, `refundEndSubscriptionAction`, `mintEventPassAction`,
   `cancelEventPassAction`, `repushEntitlementsAction`). Each write is audited,
   pushes the vendor's entitlements to the kits and revalidates; a grant or cancel
-  that carries a `requestId` also resolves that request. A founder grant needs the `qkit` or `all_access` plan ("Founders need a Pro
-  subscription."), and a full founder cap shows "All 20 founder slots are taken." and a closed offer "The founder offer has closed." `subscription-actions.test.ts` covers them.
+  that carries a `requestId` also resolves that request. A grant takes no price: it comes from `orderAmountCents`, and founder pricing from `loadFounderPricing` (`src/lib/entitlements/founder-pricing.ts`), so a tampered form cannot change them. The optional `founder` flag is an opt-out: omitted it follows what applies, `false` always grants at list price and claims no spot, `true` is rejected unless founder pricing applies. A founder renewing their own plan keeps the founder price and flag. Cancel sets `cancel_at_period_end` (Pro until the period end, then Free, no grace). `refundEndSubscriptionAction` ends the plan at once and audits `refund_end_subscription` with a reason; Merqo moves no money. A plan switch ends the old row at once (`endSubscriptionNow`). A full founder cap shows "All 20 founder slots are taken." and a closed offer "The founder offer has closed." `subscription-actions.test.ts` covers them.
 - Event pass settle: for an active pass that has ended, `subscription-section.tsx`
   shows the cups read live from QKit (`getEventPassUsage`, loaded in `page.tsx`),
   the flat price, prepaid and top-up due, with a `SettleEventPassButton`. Usage
@@ -72,7 +75,7 @@ own admin console separately.
   top-up comes from `eventPassTopUpCents`, shared by the section and the action.
   `subscription-section.dom.test.tsx` covers the view.
 - A "Payments" panel on `page.tsx` reuses `../../billing/payment-form.tsx` (prefilled with this vendor) and `payment-list.tsx` to record and list this vendor's payments through `listVendorPayments`.
-- `trial-section.tsx`, `trial-controls.tsx`, `trial-actions.ts`: the "Free trial" panel (status, days left, PayNow/UEN field that re-runs the match, "Check first order now", and "Override and start trial" with a required reason) and its zod-validated, team-gated actions. `trial-actions.test.ts` and `trial-section.dom.test.tsx` cover them.
+- `trial-section.tsx`, `trial-controls.tsx`, `trial-actions.ts`: the "Free trial" panel (status, days left, PayNow/UEN field (spaces stripped and uppercased before validation) that re-runs the match, "Check first order", and "Override and start trial" with a required reason) and its zod-validated, team-gated actions. `trial-actions.test.ts` and `trial-section.dom.test.tsx` cover them.
 - `vendor-activity-card.tsx` — `VendorActivityCard({ slug, result, now })`.
   `!result.ok` renders a compact muted card ("Couldn't load activity from
   <slug>"); a kit reporting `active: false` renders "No activity yet";
@@ -121,3 +124,7 @@ Money shows through `formatMoney` and relative times through `RelativeTime` (`@/
 The grant form parses the price with `parseDollarsToCents` and rejects a blank or malformed price in the browser; `grantSubscriptionAction` still validates `priceCents` as a non-negative integer. Event passes start at `startOfSgDay`.
 
 The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. The mint-event-pass button is the shared `AsyncSubmitButton`; change-plan stays a local small `Button`, because `AsyncSubmitButton` has no size prop and would be taller than the small select beside it.
+
+Small labels use `text-xs`, the 12px floor, not an arbitrary size below it.
+
+The no-account notice and action errors say "Merqo account" with the brand capitalised.

@@ -50,7 +50,8 @@ describe("statusLabel", () => {
   it("shows one spelling for both stored cancel values", () => {
     expect(statusLabel("canceled")).toBe("Cancelled");
     expect(statusLabel("cancelled")).toBe("Cancelled");
-    expect(statusLabel("active")).toBe("active");
+    expect(statusLabel("active")).toBe("Active");
+    expect(statusLabel("settled")).toBe("Settled");
   });
 });
 
@@ -61,7 +62,11 @@ describe("subscriptionPeriodLine", () => {
   it("offers the renew hint only on an active row", () => {
     expect(
       subscriptionPeriodLine(
-        { status: "active", currentPeriodEnd: "2026-12-02T00:00:00Z" },
+        {
+          status: "active",
+          source: "admin_manual",
+          currentPeriodEnd: "2026-12-02T00:00:00Z",
+        },
         now,
         days,
       ),
@@ -73,17 +78,41 @@ describe("subscriptionPeriodLine", () => {
   it("describes a canceled row as past", () => {
     expect(
       subscriptionPeriodLine(
-        { status: "canceled", currentPeriodEnd: "2026-12-02T00:00:00Z" },
+        {
+          status: "canceled",
+          source: "admin_manual",
+          currentPeriodEnd: "2026-12-02T00:00:00Z",
+        },
         now,
         days,
       ),
-    ).toBe("Cancelled. Period was 2026-11-02 to 2026-12-02.");
+    ).toBe("Period was 2026-11-02 to 2026-12-02.");
+  });
+
+  it("describes an active row in grace with the grace end, not as lapsed", () => {
+    expect(
+      subscriptionPeriodLine(
+        {
+          status: "active",
+          source: "admin_manual",
+          currentPeriodEnd: "2026-11-05T00:00:00Z",
+        },
+        now,
+        { start: "2026-10-05", end: "2026-11-05" },
+      ),
+    ).toBe(
+      "Period ended 2026-11-05. In grace until 12 Nov 2026; record payment or renew.",
+    );
   });
 
   it("describes a lapsed active row as past but renewable", () => {
     expect(
       subscriptionPeriodLine(
-        { status: "active", currentPeriodEnd: "2026-11-05T00:00:00Z" },
+        {
+          status: "active",
+          source: "admin_manual",
+          currentPeriodEnd: "2026-10-05T00:00:00Z",
+        },
         now,
         days,
       ),

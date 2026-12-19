@@ -33,7 +33,7 @@ charges). See `pricing/README.md`.
 `kit-action-request.ts` centralizes timeout, parse and Zod validation for peer
 HTTP calls. Metrics and vendor metrics have separate response schemas and
 clients; `vendor-activity-client.ts` validates with `vendorActivityPayloadSchema`
-from `@merqo/ui/contracts` (optional `incidents`/`recent`) and also accepts an optional `firstOrderAt` (ISO or null; a malformed value is dropped) that starts the free trial. `print-jobs-client.ts` (`getPrintJobs`) reads PrintKit's `/api/merqo/print-jobs` for `/admin/print-jobs` (optional status/email/limit filters, never throws, `ok: false` with a reason on any failure). `tenant-health.ts`
+from `@merqo/ui/contracts` (optional `incidents`/`recent`) and also accepts an optional `firstOrderAt` (ISO or null; a malformed value is dropped) that starts the free trial, and an optional `paynow` (`{ uen, mobile }` or null, PayKit's PayNow ID; absent or malformed stays undefined). `print-jobs-client.ts` (`getPrintJobs`) reads PrintKit's `/api/merqo/print-jobs` for `/admin/print-jobs` (optional status/email/limit filters, never throws, `ok: false` with a reason on any failure). `tenant-health.ts`
 `getTenantHealth()` pools those activity reads (6 at a time, 3000 ms timeout)
 into per-vendor incident rows for `/admin/products`, never throwing on a dead kit. `subscription-requests.ts` files and closes vendor upgrade/cancel requests for the admin queue;
 `landing-nav-user.ts` (`getLandingNavUser`) builds the public pages' nav user: a read-only service-client select of `stall_name` for the session user (`merqo.vendor_profile` has RLS with no policies, so the user client cannot read it), never creating a row, falling back to `toNavUser(user)` on a miss or error.
@@ -59,7 +59,7 @@ contracts; mocked network tests do not establish those database guarantees.
 console and dashboard figures (`countHealth` counts each kit once, so a lagging kit is not also "reporting"). Funnel counts are distinct populations, so do not
 report them as nested conversion stages. `kits.ts` is the family configuration (each kit's readiness, `pilot-completed` or `early-access`, its plain-language `outcome` label used in the landing kit nav, and URL
 defaults to `https://<kit>.merqo.io`, overridable with `NEXT_PUBLIC_<KIT>_URL`);
-`format.ts` provides `computeTrend`; money and relative times come from `@merqo/ui` (`formatMoney`, `Timestamp`). The form label and error class strings come from `@merqo/ui` (`FORM_LABEL_CLASS`, `FORM_ERROR_CLASS`).
+`humanize.ts` exports `humanizeSlug` ("paid_claimed" -> "Paid claimed"), shared by the admin activity, plan-orders and print-jobs pages. `format.ts` provides `computeTrend`; money and relative times come from `@merqo/ui` (`formatMoney`, `Timestamp`). The form label and error class strings come from `@merqo/ui` (`FORM_LABEL_CLASS`, `FORM_ERROR_CLASS`).
 Singapore date keys come from `sgDayKey` in `@merqo/ui` (invalid input gives an empty string, it does not throw); `sg-day-key.test.ts` pins the 16:00Z to 24:00Z window, where the Singapore date is a day ahead of UTC.
 `brand-mark.ts` binds merqo's colours to the shared `brandIcon` for the icon routes; `account.ts` safely reads metadata.
 

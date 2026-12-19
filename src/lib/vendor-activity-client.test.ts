@@ -69,6 +69,30 @@ describe("getVendorActivity", () => {
     expect(malformed.ok && malformed.data.firstOrderAt).toBeUndefined();
   });
 
+  it("passes paynow through, keeps null, and leaves it absent for older kits", async () => {
+    const paynow = { uen: "201912345A", mobile: null };
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ...PAYLOAD, paynow }),
+    });
+    const set = await getVendorActivity(KIT, "vendor@business.sg");
+    expect(set.ok && set.data.paynow).toEqual(paynow);
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ...PAYLOAD, paynow: null }),
+    });
+    const none = await getVendorActivity(KIT, "vendor@business.sg");
+    expect(none.ok && none.data.paynow).toBeNull();
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ...PAYLOAD, paynow: { uen: 5 } }),
+    });
+    const bad = await getVendorActivity(KIT, "vendor@business.sg");
+    expect(bad.ok && bad.data.paynow).toBeUndefined();
+  });
+
   it("returns ok:false on a 404 (vendor never touched this kit)", async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 404 });
 

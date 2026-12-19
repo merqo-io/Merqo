@@ -1,13 +1,12 @@
-import Link from "next/link";
 import {
   centsToDollarString,
   formatMoney,
   PageHeader,
+  Section,
   sgDayKey,
 } from "@merqo/ui";
 import { annualCents } from "@/lib/pricing/calc";
 import { loadPlanCatalog } from "@/lib/pricing/catalog";
-import { planOrdersEnabled } from "@/lib/plan-orders/flag";
 import { requireMerqoTeam } from "@/lib/team";
 import { getRevenueConfig } from "@/lib/entitlements/billing-config";
 import {
@@ -27,7 +26,7 @@ export const revalidate = 0;
 
 export const metadata = { title: "Billing" };
 
-const RECENT_PAYMENTS = 25;
+const RECENT_PAYMENTS = 100;
 
 const CAP_STATUS_LABELS = {
   none: "No cap set",
@@ -63,36 +62,20 @@ export default async function BillingPage() {
 
   return (
     <main className="mx-auto max-w-7xl space-y-8 px-5 py-8">
-      <PageHeader
-        eyebrow="Admin"
-        title="Billing"
-        action={
-          planOrdersEnabled() ? (
-            <Link
-              href="/admin/plan-orders"
-              className="inline-flex min-h-11 items-center text-sm font-medium hover:underline"
-            >
-              Plan orders
-            </Link>
-          ) : undefined
-        }
-      >
+      <PageHeader eyebrow="Admin" title="Billing">
         When billing opens, and where the founder offer stands.
       </PageHeader>
 
-      <section className="rounded-xl border bg-card p-5 shadow-sm">
-        <h2 className="font-display text-lg font-bold">Billing open date</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          The founder offer closes {FOUNDER_OFFER_DAYS} days after this date, or
-          once {FOUNDER_CAP} founders have joined, whichever comes first. Leave
-          it empty until billing is ready.
-        </p>
+      <Section
+        surface="elevated"
+        title="Billing open date"
+        description={`The founder offer closes ${FOUNDER_OFFER_DAYS} days after this date, or once ${FOUNDER_CAP} founders have joined, whichever comes first. Leave it empty until billing is ready.`}
+      >
         <BillingOpenForm current={opensAt ? sgDayKey(opensAt) : null} />
-      </section>
+      </Section>
 
-      <section className="rounded-xl border bg-card p-5 shadow-sm">
-        <h2 className="font-display text-lg font-bold">Founder offer</h2>
-        <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+      <Section surface="elevated" title="Founder offer">
+        <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-muted-foreground">State</dt>
             <dd className="font-medium">{state}</dd>
@@ -118,11 +101,10 @@ export default async function BillingPage() {
             </dd>
           </div>
         </dl>
-      </section>
+      </Section>
 
-      <section className="rounded-xl border bg-card p-5 shadow-sm">
-        <h2 className="font-display text-lg font-bold">Revenue</h2>
-        <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+      <Section surface="elevated" title="Revenue">
+        <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-muted-foreground">Received since {from}</dt>
             <dd className="font-medium">{formatMoney(total)}</dd>
@@ -163,17 +145,23 @@ export default async function BillingPage() {
           windowStart={revenueConfig.windowStart}
           defaultWindowStart={windowStart(null, now)}
         />
-      </section>
+      </Section>
 
-      <section className="rounded-xl border bg-card p-5 shadow-sm">
-        <h2 className="font-display text-lg font-bold">Record a payment</h2>
+      <Section surface="elevated" title="Record a payment">
         <PaymentForm today={sgDayKey(now)} />
-      </section>
+      </Section>
 
-      <section>
-        <h2 className="font-display text-lg font-bold">Latest payments</h2>
+      <Section
+        surface="none"
+        title="Latest payments"
+        description={
+          payments.length >= RECENT_PAYMENTS
+            ? `Showing the latest ${RECENT_PAYMENTS} payments.`
+            : undefined
+        }
+      >
         <PaymentList payments={payments} showVendor />
-      </section>
+      </Section>
     </main>
   );
 }

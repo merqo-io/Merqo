@@ -46,3 +46,5 @@ so the confirmation is audited even if the grant fails. What the admin sees:
 [admin](../README.md)
 
 The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`.
+
+- `page.tsx` loads the latest 200 orders, pages them through `PagedList`, shows the status as a `Badge`, a readable plan name and a shortened grant reference (`order-label.ts` holds `planLabel`, `statusLabel` and `shortRef`; the first two use `humanizeSlug` from `@/lib/humanize`).
