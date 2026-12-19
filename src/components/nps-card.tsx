@@ -1,3 +1,4 @@
+import { ElevatedCard } from "@merqo/ui";
 import { npsBreakdown } from "@/lib/nps";
 
 export function NpsCard({
@@ -9,7 +10,7 @@ export function NpsCard({
 }) {
   const nps = npsBreakdown(scores);
   return (
-    <section className="mt-6 rounded-xl border bg-card p-5 shadow-sm">
+    <ElevatedCard as="section" className="mt-6 rounded-xl p-5">
       <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
         {title}
       </p>
@@ -50,6 +51,6 @@ export function NpsCard({
           </div>
         </>
       )}
-    </section>
+    </ElevatedCard>
   );
 }

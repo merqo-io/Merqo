@@ -9,7 +9,7 @@ import {
   usePrefersReducedMotion,
   useScrollPlay,
 } from "@merqo/ui";
-import { Badge } from "@merqo/ui/primitives";
+import { Badge, Button } from "@merqo/ui/primitives";
 import {
   KITS,
   KIT_STATUS_LABEL,
@@ -20,9 +20,6 @@ import {
 const FIRST_KIT = KITS[0];
 const ADDABLE = KITS.filter((k) => k.status === "early-access");
 const ADDABLE_SLUGS = ADDABLE.map((k) => k.slug);
-
-const BUTTON =
-  "inline-flex min-h-11 items-center justify-center rounded-lg border-[1.5px] border-border px-4 text-sm font-semibold transition-colors active:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 /**
  * Press-driven state shared by the Tap step. Scrolling never presses it: it
@@ -153,9 +150,14 @@ function AddStage() {
         ))}
       </div>
       {added.length > 0 ? (
-        <button type="button" onClick={reset} className={BUTTON}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={reset}
+          className="min-h-11 rounded-lg px-4 font-semibold"
+        >
           Reset
-        </button>
+        </Button>
       ) : null}
     </Stage>
   );

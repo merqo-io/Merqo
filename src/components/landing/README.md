@@ -44,7 +44,7 @@ back-to-top), plus a sticky mobile CTA bar rendered directly in `page.tsx`.
 
 `back-to-top.tsx` moved to `@merqo/ui` (v0.31.0) as `BackToTop`. `footer.tsx` is now a thin adapter over the shared `Footer`, passing merqo's wordmark, `layout="compact"` (the single-row layout the kits use) plus `copyright` and `signInLabel` overrides — merqo is the hub rather than a kit, so it says "© 2026 merqo" and "Sign in →" where a kit says "a merqo kit" and "Vendor sign in →". Both props exist for this; the rendered output is unchanged, and `footer.test.tsx` passes untouched. `showSignIn` (default true) lets the dashboard and admin layouts reuse it without the sign-in link.
 
-`waitlist-form.tsx` also renders the unticked "Also send me occasional merqo updates." checkbox.
+`waitlist-form.tsx` uses `Input`, `Select`, `Label` and `Checkbox` from `@merqo/ui/primitives`; the Radix select and checkbox post `slug` and `updatesOptIn` through their hidden form inputs. It also renders the unticked "Also send me occasional merqo updates." checkbox.
 
 ## Parent
 
