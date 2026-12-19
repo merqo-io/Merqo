@@ -93,7 +93,7 @@ export function TenantHealthTable({
         const at = lastIncident(row);
         return (
           <span className="text-xs text-muted-foreground">
-            {at ? <RelativeTime value={at} now={now} /> : "-"}
+            {at ? <RelativeTime value={at} now={now} /> : "None"}
           </span>
         );
       },

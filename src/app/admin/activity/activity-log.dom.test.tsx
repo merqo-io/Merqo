@@ -6,16 +6,16 @@ import { ActivityLog } from "./activity-log";
 const entries = Array.from({ length: 30 }, (_, i) => ({
   id: String(i),
   actor: `admin${i + 1}@merqo.io`,
-  action: "view_vendor",
+  action: "grant_kit_access",
   createdAt: "2026-12-01T00:00:00Z",
 }));
 
 describe("ActivityLog filter", () => {
-  it("hides viewed-vendor events on request", () => {
+  it("hides view events by default and shows them when unticked", () => {
     render(
       <ActivityLog
         entries={[
-          ...entries.slice(0, 2),
+          ...entries.slice(0, 2).map((e) => ({ ...e, action: "view_vendor" })),
           {
             id: "g",
             actor: "granter@merqo.io",
@@ -26,9 +26,9 @@ describe("ActivityLog filter", () => {
       />,
     );
     expect(screen.getByText("Confirmed plan order")).toBeInTheDocument();
-    expect(screen.getAllByText("Viewed vendor").length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByLabelText(/Hide/));
     expect(screen.queryByText("Viewed vendor")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Hide view events"));
+    expect(screen.getAllByText("Viewed vendor").length).toBeGreaterThan(0);
   });
 });
 

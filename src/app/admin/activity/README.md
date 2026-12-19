@@ -8,4 +8,4 @@ Empty states use the shared `EmptyState size="compact"` from `@merqo/ui`; there 
 
 The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`.
 
-- `activity-log.tsx`: pages the loaded entries 25 at a time, humanizes action names (unknown ones fall back to a sentence-cased form) and has a "Hide Viewed vendor events" checkbox; `page.tsx` renders `detail` as readable `key: value` pairs and notes when the 100-entry cap is hit.
+- `activity-log.tsx`: pages the loaded entries 25 at a time, humanizes action names (unknown ones fall back to a sentence-cased form via `humanizeSlug`) and has a "Hide view events" checkbox, ticked by default; `page.tsx` renders `detail` as readable `key: value` pairs (hash-like keys omitted, nested values and arrays flattened) and notes when the 100-entry cap is hit.
