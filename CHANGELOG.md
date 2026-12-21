@@ -10,6 +10,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Founders copy on the waitlist, FAQ, Which plan and dashboard plan pages now says Pro at S$14.90 a month, locked in while you stay subscribed, with "Limited spots" instead of a spot count, a "first 20" cap or "for life".
 - Admin list review follow-ups: Activity hides "Viewed vendor" events by default (a "Hide view events" box shows them) and drops hash fields from details; print jobs ask PrintKit for the latest 100 and say when that cap is hit, and unknown job sources show only the kit name; the products "Last incident" column says "None".
+- `@merqo/ui` repinned to 0.79.0: `DataTable` body cells wrap at word boundaries instead of mid-word, and headers no longer hyphenate.
 - `@merqo/ui` repinned to 0.78.0: `DataTable` column headers wrap at word boundaries instead of mid-word, so the admin Vendor health kit-name headers no longer overflow on mobile.
 - The vendor dashboard and landing page now use `@merqo/ui` `Button`, `Input`, `Select`, `Checkbox`, `Badge` and `ElevatedCard` instead of hand-rolled markup. A kit's metric list and the plan-order status lines show the first few entries with a "Show N more" toggle instead of silently dropping the rest.
 
@@ -47,6 +48,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Moved `@merqo/ui` to v0.74.0. The shared footer no longer reserves bottom space for `BackToTop` unless asked, so footers on pages without the button are shorter on phones. The landing page, which renders `BackToTop`, passes the new `reserveBackToTop` prop through the footer adapter.
 - Moved `@merqo/ui` to v0.74.1. `DialogContent` and `AlertDialogContent` now default to a `minmax(0,1fr)` grid column, so a wide child can no longer widen a dialog. No API changes.
 - Moved `@merqo/ui` to v0.76.0 and wrapped the vendor dashboard page and its loading skeleton in the new `PageContainer` (full width), replacing the skeleton's own `max-w-7xl`. `/dashboard/profile` only redirects, so it needs no wrapper. A guard test, `src/app/dashboard/page-width.test.ts`, fails on any literal `max-w-*` class in dashboard `page.tsx` and `loading.tsx` files.
+
+### Security
+
+- Bump `vite` to 7.3.8 for GHSA-p4f5-76q4-ffq7 (dev server remote code execution).
 
 ## [0.26.0] - 2026-12-08
 
