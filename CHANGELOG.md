@@ -48,6 +48,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Moved `@merqo/ui` to v0.74.1. `DialogContent` and `AlertDialogContent` now default to a `minmax(0,1fr)` grid column, so a wide child can no longer widen a dialog. No API changes.
 - Moved `@merqo/ui` to v0.76.0 and wrapped the vendor dashboard page and its loading skeleton in the new `PageContainer` (full width), replacing the skeleton's own `max-w-7xl`. `/dashboard/profile` only redirects, so it needs no wrapper. A guard test, `src/app/dashboard/page-width.test.ts`, fails on any literal `max-w-*` class in dashboard `page.tsx` and `loading.tsx` files.
 
+### Security
+
+- Bump `vite` to 7.3.8 for GHSA-p4f5-76q4-ffq7 (dev server remote code execution).
+
 ## [0.26.0] - 2026-12-08
 
 ### Added
