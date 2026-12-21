@@ -52,6 +52,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Security
 
 - Bump `vite` to 7.3.8 for GHSA-p4f5-76q4-ffq7 (dev server remote code execution).
+- Pin `semver` to 6.3.2 and 7.8.6 via pnpm overrides to clear Dependabot alerts #37 and #38.
 
 ## [0.26.0] - 2026-12-08
 
