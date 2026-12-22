@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The CI workflow token is limited to `contents: read`.
 - Founders copy on the waitlist, FAQ, Which plan and dashboard plan pages now says Pro at S$14.90 a month, locked in while you stay subscribed, with "Limited spots" instead of a spot count, a "first 20" cap or "for life".
 - Admin list review follow-ups: Activity hides "Viewed vendor" events by default (a "Hide view events" box shows them) and drops hash fields from details; print jobs ask PrintKit for the latest 100 and say when that cap is hit, and unknown job sources show only the kit name; the products "Last incident" column says "None".
 - Bumped `@merqo/ui` from 0.79.0 to 0.81.0: FoundersSpots shows "Limited spots", `SkeletonReveal`, `Input`/`Textarea` `showCount`, skeleton `delayMs`, `StatTile` `animateValue`; `TabsList` sliding indicator, popovers scale from trigger, `DataTable` long-token wrapping, 44px `PricingLadder` toggle.
