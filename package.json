@@ -23,7 +23,7 @@
     "prepare": "husky"
   },
   "dependencies": {
-    "@merqo/ui": "github:merqo-io/merqo-ui#fb315229e88ca1cc4a49cbb237df1294e6a90101",
+    "@merqo/ui": "github:merqo-io/merqo-ui#d28772f294ae0799be73c46399f11e04ccaafa29",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "2.110.0",
     "class-variance-authority": "^0.7.1",

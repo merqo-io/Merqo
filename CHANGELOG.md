@@ -10,6 +10,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Founders copy on the waitlist, FAQ, Which plan and dashboard plan pages now says Pro at S$14.90 a month, locked in while you stay subscribed, with "Limited spots" instead of a spot count, a "first 20" cap or "for life".
 - Admin list review follow-ups: Activity hides "Viewed vendor" events by default (a "Hide view events" box shows them) and drops hash fields from details; print jobs ask PrintKit for the latest 100 and say when that cap is hit, and unknown job sources show only the kit name; the products "Last incident" column says "None".
+- Bumped `@merqo/ui` from 0.79.0 to 0.81.0: FoundersSpots shows "Limited spots", `SkeletonReveal`, `Input`/`Textarea` `showCount`, skeleton `delayMs`, `StatTile` `animateValue`; `TabsList` sliding indicator, popovers scale from trigger, `DataTable` long-token wrapping, 44px `PricingLadder` toggle.
 - `@merqo/ui` repinned to 0.79.0: `DataTable` body cells wrap at word boundaries instead of mid-word, and headers no longer hyphenate.
 - `@merqo/ui` repinned to 0.78.0: `DataTable` column headers wrap at word boundaries instead of mid-word, so the admin Vendor health kit-name headers no longer overflow on mobile.
 - The vendor dashboard and landing page now use `@merqo/ui` `Button`, `Input`, `Select`, `Checkbox`, `Badge` and `ElevatedCard` instead of hand-rolled markup. A kit's metric list and the plan-order status lines show the first few entries with a "Show N more" toggle instead of silently dropping the rest.
