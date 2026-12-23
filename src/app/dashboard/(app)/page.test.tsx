@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { KITS } from "@/lib/kits";
 import DashboardPage from "./page";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { TooltipProvider } from "@merqo/ui/primitives";
 
@@ -9,11 +9,13 @@ const {
   requireVendorSessionMock,
   syncVendorKitsMock,
   listLiveProductsMock,
+  listPushOnlyProductsMock,
   fetchVendorMetricsMock,
 } = vi.hoisted(() => ({
   requireVendorSessionMock: vi.fn(),
   syncVendorKitsMock: vi.fn(),
   listLiveProductsMock: vi.fn(),
+  listPushOnlyProductsMock: vi.fn(),
   fetchVendorMetricsMock: vi.fn(),
 }));
 
@@ -32,6 +34,7 @@ vi.mock("@/lib/vendor-sync", () => ({
 
 vi.mock("@/lib/products", () => ({
   listLiveProducts: listLiveProductsMock,
+  listPushOnlyProducts: listPushOnlyProductsMock,
 }));
 
 vi.mock("@/lib/vendor-metrics-client", () => ({
@@ -43,6 +46,50 @@ vi.mock("@/lib/vendor-metrics-client", () => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
+
+const printkitRow = {
+  slug: "printkit",
+  name: "printkit",
+  app_url: "https://printkit.merqo.io",
+  metrics_url: null,
+  metrics_secret: "s3",
+  provision_secret: null,
+};
+
+const printMetrics = {
+  ok: true,
+  slug: "printkit",
+  data: {
+    product: "printkit",
+    generated_at: "2026-07-26T00:00:00.000Z",
+    metrics: [{ key: "prints_7d", label: "Prints (7d)", value: "17" }],
+  },
+};
+
+/** Signs in a vendor with these links; only printkit answers with `result`. */
+async function renderWithPrintkit(
+  links: { product_slug: string; status: string; plan: string | null }[],
+  result: unknown = printMetrics,
+) {
+  requireVendorSessionMock.mockResolvedValue({
+    user: { email: "vendor@business.sg" },
+    isTeam: false,
+    links,
+  });
+  syncVendorKitsMock.mockResolvedValue(links);
+  fetchVendorMetricsMock.mockImplementation(async (kit: { slug: string }) =>
+    kit.slug === "printkit" ? result : { ok: false, slug: kit.slug },
+  );
+  return render(<TooltipProvider>{await DashboardPage()}</TooltipProvider>);
+}
+
+const qkitLink = { product_slug: "qkit", status: "active", plan: "free" };
+
+const openPrintKit = () =>
+  screen.queryByRole("link", { name: "Open PrintKit" });
+
+const cards = (container: HTMLElement) =>
+  container.querySelector<HTMLElement>('[data-tour="kit-cards"]')!;
 
 describe("DashboardPage", () => {
   beforeEach(() => {
@@ -67,6 +114,8 @@ describe("DashboardPage", () => {
         provision_secret: "p2",
       },
     ]);
+    listPushOnlyProductsMock.mockReset();
+    listPushOnlyProductsMock.mockResolvedValue([printkitRow]);
     fetchVendorMetricsMock
       .mockReset()
       .mockImplementation(async (kit: { slug: string }) => ({
@@ -176,15 +225,21 @@ describe("DashboardPage", () => {
         metrics_secret: "s",
       },
     ]);
-    fetchVendorMetricsMock.mockResolvedValue({
-      ok: true,
-      slug: "qkit",
-      data: {
-        product: "qkit",
-        generated_at: "2026-07-26T00:00:00.000Z",
-        metrics: [{ key: "orders_7d", label: "Orders (7d)", value: "42" }],
-      },
-    });
+    fetchVendorMetricsMock.mockImplementation(async (kit: { slug: string }) =>
+      kit.slug === "qkit"
+        ? {
+            ok: true,
+            slug: "qkit",
+            data: {
+              product: "qkit",
+              generated_at: "2026-07-26T00:00:00.000Z",
+              metrics: [
+                { key: "orders_7d", label: "Orders (7d)", value: "42" },
+              ],
+            },
+          }
+        : { ok: false, slug: kit.slug },
+    );
 
     render(<TooltipProvider>{await DashboardPage()}</TooltipProvider>);
 
@@ -218,5 +273,87 @@ describe("DashboardPage", () => {
     expect(
       screen.queryByText("kits connected", { exact: false }),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows the PrintKit tile with the vendor's print stats", async () => {
+    const { container } = await renderWithPrintkit([qkitLink]);
+
+    expect(fetchVendorMetricsMock).toHaveBeenCalledWith(
+      printkitRow,
+      "vendor@business.sg",
+    );
+    expect(openPrintKit()).toHaveAttribute(
+      "href",
+      "https://printkit.merqo.io/dashboard",
+    );
+    expect(within(cards(container)).getByText("17")).toBeInTheDocument();
+    expect(
+      screen.getByText(`2 of ${KITS.length} kits connected.`),
+    ).toBeInTheDocument();
+  });
+
+  it("gives the PrintKit tile no plan badge or plan button, and leaves other tiles as they were", async () => {
+    const { container } = await renderWithPrintkit([qkitLink]);
+
+    const grid = within(cards(container));
+    expect(grid.getAllByText("Active")).toHaveLength(2);
+    expect(grid.getAllByText("Free")).toHaveLength(1);
+    expect(grid.getAllByRole("button", { name: /upgrade/i })).toHaveLength(1);
+    expect(
+      grid.queryByRole("button", { name: /downgrade/i }),
+    ).not.toBeInTheDocument();
+    expect(grid.getByRole("link", { name: "Open QKit" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["the metrics call fails", { ok: false, slug: "printkit" }],
+    [
+      "printkit reports no metrics",
+      { ...printMetrics, data: { ...printMetrics.data, metrics: [] } },
+    ],
+  ])("hides the PrintKit tile when %s", async (_name, result) => {
+    await renderWithPrintkit([qkitLink], result);
+
+    expect(openPrintKit()).not.toBeInTheDocument();
+    expect(
+      screen.getByText("PrintKit", { selector: "h3, h4" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(`1 of ${KITS.length} kits connected.`),
+    ).toBeInTheDocument();
+  });
+
+  it("still renders, without the PrintKit tile, when the push-only read fails", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    listPushOnlyProductsMock.mockRejectedValue(new Error("boom"));
+
+    await renderWithPrintkit([qkitLink]);
+
+    expect(openPrintKit()).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open QKit" })).toBeInTheDocument();
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it("leaves PrintKit out of the addable kits only while its tile shows", async () => {
+    await renderWithPrintkit([qkitLink]);
+
+    expect(screen.getAllByText("PrintKit")).toHaveLength(1);
+  });
+
+  it("shows the overview, not the empty state, to a vendor whose only kit is PrintKit", async () => {
+    await renderWithPrintkit([]);
+
+    expect(
+      screen.getByRole("heading", { name: "Your kits" }),
+    ).toBeInTheDocument();
+    expect(openPrintKit()).toBeInTheDocument();
+    expect(
+      screen.getByText(`1 of ${KITS.length} kits connected.`),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Activate all my kits" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/saved this month/)).not.toBeInTheDocument();
   });
 });
