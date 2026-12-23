@@ -18,6 +18,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The vendor dashboard shows a PrintKit tile with the vendor's own print stats and an "Open PrintKit" button, for vendors PrintKit reports stats for. It has no plan badge or upgrade button, since printing comes with the QKit plan, and it stays hidden until PrintKit serves `/api/merqo/vendor-metrics`.
 - A vendor can no longer get a second 30-day Pro trial by signing up with a new email: the daily trial run now reads the PayNow UEN or mobile from PayKit and blocks a trial whose PayNow ID already had one (only against trials started after this release; nothing is backfilled). Needs migration `0057` applied before deploy
 - "Refund and end now" on the admin vendor page ends a plan at once and records the refund in the activity log. Merqo moves no money; the refund is paid by hand.
 - The daily `/api/cron/trials` run now emails vendors whose 30-day Pro trial ends within 3 days and who are not on a paid plan, once each, through Resend (`RESEND_API_KEY`, `RESEND_FROM`; skipped when unset). Needs migration `0055` (`trials.reminder_sent_at`, `trials_due_reminder`). No card is taken, so it says nothing is charged.

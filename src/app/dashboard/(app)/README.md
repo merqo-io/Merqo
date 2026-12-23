@@ -30,7 +30,7 @@ section; one or more kits gets the savings + per-kit overview.
 - `page.tsx` — `DashboardPage` (`revalidate = 0`, tab title "Kits"; header is eyebrow, display h1 and a one-line summary). Re-syncs the vendor's kit
   grants (`syncVendorKits`, throttled) so a kit added elsewhere shows up
   without a fresh login, computes savings (`computeVendorSavings`) and per-kit
-  live metrics (`fetchVendorMetrics`), and renders — urgency-first, directly
+  live metrics (`fetchVendorMetrics`, push-only kits included, in parallel), and renders — urgency-first, directly
   under the `h1` — a merged "Needs your attention" band (requested +
   needs-setup kits, admin overview's colored-row treatment), then the
   active-kit grid (`VendorKitCard`, wrapped in a `data-tour="kit-cards"`
@@ -40,7 +40,11 @@ section; one or more kits gets the savings + per-kit overview.
   discovery section (`KitDiscoveryCard` +
   `ActivateKitsButton`). When the vendor has no kits at
   all, the `h1` block is a "pick a kit to get started" hero with the bulk
-  `ActivateKitsButton`, and the savings/overview are skipped.
+  `ActivateKitsButton`, and the savings/overview are skipped. A push-only kit
+  (PrintKit) has no `vendor_links` row, so its tile joins the active grid and
+  the connected count only when its metrics call succeeds with at least one
+  metric, and it then leaves the discovery section. A failed push-only registry
+  read (`listPushOnlyProducts`) or metrics call just hides the tile.
 - `page.test.tsx` — RTL coverage of the page's kit-grouping and re-sync
   behavior. Kit `app_url` fixtures use the `*.merqo.io` production hosts.
 - `loading.tsx` — skeleton shown while `page.tsx`'s data resolves.
@@ -49,10 +53,12 @@ section; one or more kits gets the savings + per-kit overview.
   explaining the estimate's basis. The Pro line is a neutral estimate
   ("Est. +S$X more with Pro features"), not a purchase prompt, because merqo
   is a free pilot.
-- `vendor-kit-card.tsx` — `VendorKitCard({ tile, savings, metrics, now })`:
+- `vendor-kit-card.tsx` — `VendorKitCard({ tile, savings, metrics, now, hasOwnPlan })`:
   one active kit's card — plan badge (the tier merqo derived, not one the kit reported; labelled via `tierLabel`, so `qkit` shows as Pro), per-kit savings line (same
   `InfoTooltip` from `@merqo/ui`), `VendorMetricList`, and the
-  `UpgradeButton`/`DowngradeButton` pair.
+  `UpgradeButton`/`DowngradeButton` pair. `hasOwnPlan={false}` (push-only
+  kits, whose entitlement comes with the QKit plan) drops the plan badge and
+  both buttons.
 - `upgrade-button.tsx` / `downgrade-button.tsx` — `UpgradeButton`/
   `DowngradeButton({ slug })`: file an upgrade or cancel request for
   one kit via `requestUpgrade`/`requestDowngrade`; the request lands in the
