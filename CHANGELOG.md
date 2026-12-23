@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- StockKit copy on the site now describes what the kit does (stock in and out, unit cost, total stock value, low-stock flag) and no longer claims per-dish or ingredient cost breakdowns.
 - The CI workflow token is limited to `contents: read`.
 - Founders copy on the waitlist, FAQ, Which plan and dashboard plan pages now says Pro at S$14.90 a month, locked in while you stay subscribed, with "Limited spots" instead of a spot count, a "first 20" cap or "for life".
 - Admin list review follow-ups: Activity hides "Viewed vendor" events by default (a "Hide view events" box shows them) and drops hash fields from details; print jobs ask PrintKit for the latest 100 and say when that cap is hit, and unknown job sources show only the kit name; the products "Last incident" column says "None".
