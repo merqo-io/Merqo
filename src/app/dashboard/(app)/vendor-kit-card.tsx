@@ -15,11 +15,15 @@ export function VendorKitCard({
   savings,
   metrics,
   now,
+  hasOwnPlan = true,
 }: {
   tile: KitTile;
   savings?: KitSavings;
   metrics: VendorMetricsResult;
   now: number;
+  /** False for a kit whose entitlement comes with another kit's plan, so there
+   *  is no tier to label or change here. */
+  hasOwnPlan?: boolean;
 }) {
   const paid = Boolean(tile.plan) && tile.plan !== "free";
   return (
@@ -28,13 +32,14 @@ export function VendorKitCard({
       <div className="flex items-center justify-between gap-3">
         <h3 className="font-display text-lg font-bold">{tile.name}</h3>
         <div className="flex items-center gap-1.5">
-          {paid ? (
-            <Badge variant="gold">
-              {tile.plan ? tierLabel(tile.plan) : "Paid"}
-            </Badge>
-          ) : (
-            <Badge variant="muted">Free</Badge>
-          )}
+          {hasOwnPlan &&
+            (paid ? (
+              <Badge variant="gold">
+                {tile.plan ? tierLabel(tile.plan) : "Paid"}
+              </Badge>
+            ) : (
+              <Badge variant="muted">Free</Badge>
+            ))}
           <Badge variant="success">Active</Badge>
         </div>
       </div>
@@ -70,11 +75,12 @@ export function VendorKitCard({
             </a>
           </Button>
         )}
-        {paid ? (
-          <DowngradeButton slug={tile.slug} />
-        ) : (
-          <UpgradeButton slug={tile.slug} />
-        )}
+        {hasOwnPlan &&
+          (paid ? (
+            <DowngradeButton slug={tile.slug} />
+          ) : (
+            <UpgradeButton slug={tile.slug} />
+          ))}
       </div>
       {!paid && savings && savings.upsideCostCentsPerMonth > 0 && (
         <p className="mt-2 text-xs text-muted-foreground">

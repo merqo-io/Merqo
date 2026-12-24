@@ -5,7 +5,7 @@ import {
   addableKits,
   provisionableKits,
 } from "@/lib/vendor";
-import { listLiveProducts } from "@/lib/products";
+import { listLiveProducts, listPushOnlyProducts } from "@/lib/products";
 import { syncVendorKits } from "@/lib/vendor-sync";
 import { KITS } from "@/lib/kits";
 import { computeVendorSavings } from "@/lib/savings";
@@ -37,6 +37,16 @@ async function loadLiveProducts() {
   }
 }
 
+/** Best-effort: a failed read only costs the push-only kits' tiles. */
+async function loadPushOnlyProducts() {
+  try {
+    return await listPushOnlyProducts();
+  } catch (err) {
+    console.error("listPushOnlyProducts failed; hiding their tiles", err);
+    return [];
+  }
+}
+
 export default async function DashboardPage() {
   const { user, links: initialLinks } = await requireVendorSession();
   // Re-sync on every load (throttled in syncVendorKits) so a kit joined
@@ -46,12 +56,53 @@ export default async function DashboardPage() {
   const { active, pending, needsSetup } = tilesForLinks(links);
   const savings = computeVendorSavings(links);
   const savingsBySlug = new Map(savings.perKit.map((s) => [s.slug, s]));
-  const liveProducts = await loadLiveProducts();
+  const [liveProducts, pushOnlyProducts] = await Promise.all([
+    loadLiveProducts(),
+    loadPushOnlyProducts(),
+  ]);
+  const registryBySlug = new Map(liveProducts.map((r) => [r.slug, r]));
+  const email = user.email;
+  const metricsSources = email
+    ? [
+        ...active.map(
+          (t) =>
+            registryBySlug.get(t.slug) ?? {
+              slug: t.slug,
+              app_url: null,
+              metrics_secret: null,
+            },
+        ),
+        ...pushOnlyProducts,
+      ]
+    : [];
+  const metricsByTile = new Map<string, VendorMetricsResult>(
+    await Promise.all(
+      metricsSources.map(
+        async (row) =>
+          [row.slug, await fetchVendorMetrics(row, email!)] as const,
+      ),
+    ),
+  );
+  // Push-only kits never get a vendor_links row, so the kit's own stats are the
+  // only evidence that this vendor uses it.
+  const { active: pushOnlyTiles } = tilesForLinks(
+    pushOnlyProducts
+      .filter((p) => {
+        const result = metricsByTile.get(p.slug);
+        return result?.ok && result.data.metrics.length > 0;
+      })
+      .map((p) => ({ product_slug: p.slug, status: "active" as const })),
+  );
+  const connectedCount = active.length + pushOnlyTiles.length;
+
   // "Ready to add" shows a card for every kit the vendor doesn't already have
   // (addableKits). provisionableSlugs narrows which of those get the
   // ActivateKitsButton; the rest link to the waitlist (early-access kits) or the
   // kit's own login (see kitCardAction).
-  const readyToAdd = addableKits(links);
+  const readyToAdd = addableKits([
+    ...links,
+    ...pushOnlyTiles.map((t) => ({ product_slug: t.slug })),
+  ]);
   const provisionableSlugs = new Set(
     provisionableKits(
       links,
@@ -63,27 +114,10 @@ export default async function DashboardPage() {
   // The dashboard is open to every signed-in user; someone who hasn't joined
   // any kit yet gets a "pick a kit" surface instead of the overview.
   const hasNoKits =
-    active.length === 0 && pending.length === 0 && needsSetup.length === 0;
+    connectedCount === 0 && pending.length === 0 && needsSetup.length === 0;
 
   // eslint-disable-next-line react-hooks/purity -- one stable now for every freshness label
   const now = Date.now();
-
-  const registryBySlug = new Map(liveProducts.map((r) => [r.slug, r]));
-  const email = user.email;
-  const metricsByTile = email
-    ? new Map<string, VendorMetricsResult>(
-        await Promise.all(
-          active.map(async (t) => {
-            const row = registryBySlug.get(t.slug) ?? {
-              slug: t.slug,
-              app_url: null,
-              metrics_secret: null,
-            };
-            return [t.slug, await fetchVendorMetrics(row, email)] as const;
-          }),
-        ),
-      )
-    : new Map<string, VendorMetricsResult>();
 
   return (
     <PageContainer>
@@ -103,7 +137,7 @@ export default async function DashboardPage() {
         >
           {hasNoKits
             ? "Add a kit below and it shows up here."
-            : `${active.length} of ${KITS.length} kits connected.`}
+            : `${connectedCount} of ${KITS.length} kits connected.`}
         </PageHeader>
       </div>
 
@@ -164,6 +198,15 @@ export default async function DashboardPage() {
             savings={savingsBySlug.get(t.slug)}
             metrics={metricsByTile.get(t.slug) ?? { ok: false, slug: t.slug }}
             now={now}
+          />
+        ))}
+        {pushOnlyTiles.map((t) => (
+          <VendorKitCard
+            key={t.slug}
+            tile={t}
+            metrics={metricsByTile.get(t.slug)!}
+            now={now}
+            hasOwnPlan={false}
           />
         ))}
       </section>
