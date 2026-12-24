@@ -30,6 +30,9 @@ export async function GET(request: Request): Promise<Response> {
   }
   try {
     const summary = await reconcileEntitlements({ budgetMs: BUDGET_MS });
+    const { failed, skipped, remaining } = summary;
+    const log = failed + skipped + remaining > 0 ? console.error : console.warn;
+    log("entitlements cron finished", JSON.stringify(summary));
     return NextResponse.json(summary, { headers: NO_STORE });
   } catch (err) {
     console.error("entitlements cron failed", err);

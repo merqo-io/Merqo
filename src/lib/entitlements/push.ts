@@ -23,7 +23,7 @@ export type PushResult =
     };
 
 /** Failures that can clear on their own within moments. */
-function isTransient(result: PushResult): boolean {
+export function isTransient(result: PushResult): boolean {
   if (result.ok) return false;
   if (result.kind === "network") return true;
   const { status } = result;
@@ -86,34 +86,68 @@ function syncStatus(result: PushResult): "ok" | "failed" | "skipped" {
   return result.kind === "unconfigured" ? "skipped" : "failed";
 }
 
+type ServiceClient = Awaited<ReturnType<typeof createServiceClient>>;
+
+/** Records a push unless a later one is already on the row, and says whether
+ *  it did. last_attempt_at carries the payload's issued_at, so the database
+ *  compares instants and a slow older push cannot overwrite a newer one. */
+async function writeSyncRow(
+  supabase: ServiceClient,
+  row: {
+    vendor_id: string;
+    kit_slug: string;
+    last_attempt_at: string;
+    [column: string]: unknown;
+  },
+): Promise<boolean> {
+  const inserted = await supabase
+    .from("entitlement_sync")
+    .upsert(row, {
+      onConflict: "vendor_id,kit_slug",
+      ignoreDuplicates: true,
+    })
+    .select("kit_slug");
+  if (!inserted.error && inserted.data.length > 0) return true;
+
+  const written = inserted.error
+    ? inserted
+    : await supabase
+        .from("entitlement_sync")
+        .update(row)
+        .eq("vendor_id", row.vendor_id)
+        .eq("kit_slug", row.kit_slug)
+        .lte("last_attempt_at", row.last_attempt_at)
+        .select("kit_slug");
+  if (written.error) {
+    console.error("entitlement sync: record failed", written.error.message);
+    return true;
+  }
+  return written.data.length > 0;
+}
+
 async function recordPush(
   vendorId: string,
   payload: EntitlementPayload,
   result: PushResult,
 ): Promise<void> {
   const supabase = await createServiceClient();
-  const nowIso = new Date().toISOString();
-  const status = syncStatus(result);
-  const { error } = await supabase.from("entitlement_sync").upsert(
-    {
-      vendor_id: vendorId,
-      kit_slug: payload.kit,
-      payload,
-      last_status: status,
-      last_http_status: result.status,
-      last_error_kind: result.ok ? null : result.kind,
-      last_attempt_at: nowIso,
-      ...(result.ok ? { last_success_at: nowIso } : {}),
-    },
-    { onConflict: "vendor_id,kit_slug" },
-  );
-  if (error) console.error("entitlement sync: record failed", error.message);
+  const current = await writeSyncRow(supabase, {
+    vendor_id: vendorId,
+    kit_slug: payload.kit,
+    payload,
+    last_status: syncStatus(result),
+    last_http_status: result.status,
+    last_error_kind: result.ok ? null : result.kind,
+    last_attempt_at: payload.issued_at,
+    ...(result.ok ? { last_success_at: new Date().toISOString() } : {}),
+  });
+  if (!current) return;
 
   await mirrorPlan(supabase, payload.email, payload.kit, payload.tier);
 }
 
 async function mirrorPlan(
-  supabase: Awaited<ReturnType<typeof createServiceClient>>,
+  supabase: ServiceClient,
   email: string,
   kit: string,
   tier: string,

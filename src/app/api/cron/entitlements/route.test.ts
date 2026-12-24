@@ -54,6 +54,26 @@ describe("GET /api/cron/entitlements", () => {
     expect(budgetMs).toBeLessThan(maxDuration * 1000);
   });
 
+  it.each([
+    ["warn", { failed: 0, skipped: 0, remaining: 0 }],
+    ["error", { failed: 1, skipped: 0, remaining: 0 }],
+    ["error", { failed: 0, skipped: 2, remaining: 0 }],
+    ["error", { failed: 0, skipped: 0, remaining: 3 }],
+  ] as const)(
+    "logs the counts with console.%s for %o",
+    async (level, extra) => {
+      const log = vi.spyOn(console, level).mockImplementation(() => {});
+      const summary = { checked: 3, pushed: 1, unknown: 1, ...extra };
+      reconcile.mockResolvedValue(summary);
+      await call("Bearer s3cret");
+      expect(log).toHaveBeenCalledWith(
+        "entitlements cron finished",
+        JSON.stringify(summary),
+      );
+      log.mockRestore();
+    },
+  );
+
   it("answers 500 when the run cannot start", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     reconcile.mockRejectedValue(new Error("db down"));

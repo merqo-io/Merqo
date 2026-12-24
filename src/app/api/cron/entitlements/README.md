@@ -11,14 +11,17 @@ Daily Vercel cron that re-sends the entitlements a kit missed. Scheduled at
   `Bearer ${CRON_SECRET}` (constant-time compare; an unset secret rejects
   everything). Otherwise runs `reconcileEntitlements()` from
   `src/lib/entitlements/reconcile.ts` and returns
-  `{ checked, pushed, failed, remaining }`. 500 when the vendor list cannot be
-  read. `maxDuration` is 60 s; no new vendor is started after 40 s, and the rest
-  are counted in `remaining` for the next run.
-- `route.test.ts`: auth, summary and failure handling.
+  `{ checked, pushed, failed, unknown, skipped, remaining }`, which it also
+  logs (counts only; `console.error` when `failed`, `skipped` or `remaining` is
+  above 0, else `console.warn`). 500 when the vendor list cannot be read. `maxDuration` is 60 s; no
+  new vendor is started after 40 s, and the rest are counted in `remaining` for
+  the next run.
+- `route.test.ts`: auth, summary, logging and failure handling.
 
-`checked` and `remaining` count vendors. `pushed` counts kit pushes that were
-accepted; `failed` counts kit pushes that failed plus vendors that could not be
-processed. A kit with no URL or secret counts as neither.
+`checked` and `remaining` count vendors. The others count kit pushes: `pushed`
+accepted, `failed` failed (plus vendors that could not be processed), `unknown`
+answered 404, `skipped` not attempted because the kit was failing in that run. A
+kit with no URL or secret counts as none of these.
 
 ## Parent
 

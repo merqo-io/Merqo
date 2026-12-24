@@ -1,7 +1,13 @@
 import { readAdminRows } from "@/lib/admin-read";
 import { createServiceClient } from "@/lib/supabase/server";
 import type { EntitlementPayload } from "./contract";
-import { deriveVendorPushes, pushAndRecord, type VendorPush } from "./push";
+import {
+  deriveVendorPushes,
+  isTransient,
+  pushAndRecord,
+  type PushResult,
+  type VendorPush,
+} from "./push";
 import { findVendorId } from "./store";
 
 // entitlement_sync holds what each kit was last sent. These helpers compare it
@@ -11,6 +17,7 @@ import { findVendorId } from "./store";
 export interface StoredSync {
   lastStatus: "ok" | "failed" | "skipped";
   lastHttpStatus: number | null;
+  lastAttemptAt: string;
   payload: unknown;
 }
 
@@ -20,16 +27,22 @@ interface SyncDbRow {
   payload: unknown;
   last_status: StoredSync["lastStatus"];
   last_http_status: number | null;
+  last_attempt_at: string;
 }
 
 const SYNC_COLUMNS =
-  "vendor_id, kit_slug, payload, last_status, last_http_status";
+  "vendor_id, kit_slug, payload, last_status, last_http_status, last_attempt_at";
 const CONCURRENCY = 4;
+// Strikes that stop a run from calling a kit. A failure on a row that had not
+// failed before is enough on its own; a row already failing may be one vendor's
+// own problem, so it takes three in a row.
+const STRIKE_LIMIT = 3;
 
 function toStored(r: SyncDbRow): StoredSync {
   return {
     lastStatus: r.last_status,
     lastHttpStatus: r.last_http_status,
+    lastAttemptAt: r.last_attempt_at,
     payload: r.payload,
   };
 }
@@ -56,20 +69,42 @@ function fingerprint(payload: unknown): string {
   ]);
 }
 
-/** A 404 means the kit has no account for this email, so sending the same
- *  payload again cannot succeed. */
+/** A 404 is how a kit says it has no account for this email. */
 function isUnknownVendor(row: StoredSync): boolean {
   return row.lastStatus === "failed" && row.lastHttpStatus === 404;
 }
 
-/** Whether the daily job should send `payload` to the kit `row` belongs to. */
+function isChanged(row: StoredSync, payload: EntitlementPayload): boolean {
+  return fingerprint(row.payload) !== fingerprint(payload);
+}
+
+function isRetryable(row: StoredSync): boolean {
+  return row.lastStatus === "failed" && !isUnknownVendor(row);
+}
+
+/** Whether the payload gives the vendor anything a free account lacks. */
+function grantsAccess(p: EntitlementPayload): boolean {
+  return (
+    p.tier !== "free" ||
+    p.founder ||
+    (p.event_pass !== null &&
+      Date.parse(p.event_pass.ends_at) > Date.parse(p.issued_at))
+  );
+}
+
+/** Whether the daily job should send `payload` to the kit `row` belongs to.
+ *  An unchanged unknown-vendor kit is still retried while the vendor is owed
+ *  something there: the account may have been created since, with nothing else
+ *  to trigger a push. */
 export function needsPush(
   row: StoredSync | undefined,
   payload: EntitlementPayload,
 ): boolean {
-  if (!row) return true;
-  if (fingerprint(row.payload) !== fingerprint(payload)) return true;
-  return row.lastStatus === "failed" && !isUnknownVendor(row);
+  if (!row || row.lastStatus === "skipped" || isChanged(row, payload)) {
+    return true;
+  }
+  if (row.lastStatus === "ok") return false;
+  return !isUnknownVendor(row) || grantsAccess(payload);
 }
 
 /** Whether a vendor's own hub sync should send `payload`: failed kits only,
@@ -81,25 +116,49 @@ export function needsHubPush(
   newlyActive: boolean,
 ): boolean {
   if (row?.lastStatus !== "failed") return false;
-  return newlyActive || needsPush(row, payload);
+  return newlyActive || !isUnknownVendor(row) || isChanged(row, payload);
 }
 
-export interface ReconcileSummary {
-  /** Vendors looked at. */
-  checked: number;
+export interface PushCounts {
   /** Kit pushes a kit accepted. */
   pushed: number;
   /** Kit pushes that failed, plus vendors that could not be processed. */
   failed: number;
+  /** Kit pushes answered 404: no account on that kit, or no route. */
+  unknown: number;
+  /** Kit pushes not attempted because the kit was failing in this run. */
+  skipped: number;
+}
+
+export interface ReconcileSummary extends PushCounts {
+  /** Vendors looked at. */
+  checked: number;
   /** Vendors left for the next run because the time budget ran out. */
   remaining: number;
 }
 
-/** Every vendor with a push on record or an active subscription, those with a
- *  retryable failure first so a short budget is spent on them. */
-async function loadCandidates(): Promise<
-  { vendorId: string; rows: Map<string, StoredSync> }[]
-> {
+interface Candidate {
+  vendorId: string;
+  rows: Map<string, StoredSync>;
+}
+
+/** Sort key: vendors with a retryable failure, then those never pushed to,
+ *  then the rest, each group least recently attempted first. A vendor whose
+ *  pushes were just attempted moves behind its group, so a failure that never
+ *  clears cannot hold the front of the queue. */
+function rank({ rows }: Candidate): [number, number] {
+  const all = [...rows.values()];
+  const retryable = all.filter(isRetryable);
+  const latest = (list: StoredSync[]) =>
+    Math.max(...list.map((r) => Date.parse(r.lastAttemptAt)));
+  if (retryable.length > 0) return [0, latest(retryable)];
+  if (all.length === 0) return [1, 0];
+  return [2, latest(all)];
+}
+
+/** Every vendor with a push on record or an active subscription, in the order
+ *  a short time budget should be spent on them. */
+async function loadCandidates(): Promise<Candidate[]> {
   const supabase = await createServiceClient();
   const [syncRows, subscriptions] = await Promise.all([
     readAdminRows<SyncDbRow>("entitlement sync read", (from, to) =>
@@ -131,47 +190,79 @@ async function loadCandidates(): Promise<
   for (const r of syncRows) rowsFor(r.vendor_id).set(r.kit_slug, toStored(r));
   for (const s of subscriptions) rowsFor(s.vendor_id);
 
-  const retryable = (rows: Map<string, StoredSync>) =>
-    [...rows.values()].some(
-      (r) => r.lastStatus === "failed" && !isUnknownVendor(r),
-    );
   return [...byVendor]
     .map(([vendorId, rows]) => ({ vendorId, rows }))
-    .sort((a, b) => Number(retryable(b.rows)) - Number(retryable(a.rows)));
+    .sort((a, b) => {
+      const [groupA, attemptA] = rank(a);
+      const [groupB, attemptB] = rank(b);
+      return groupA - groupB || attemptA - attemptB;
+    });
+}
+
+/** Stops a run from spending its budget on a kit that is down. */
+function kitBreaker() {
+  const strikes = new Map<string, number>();
+  const isOpen = (kit: string) => (strikes.get(kit) ?? 0) >= STRIKE_LIMIT;
+  return {
+    isOpen,
+    record(kit: string, result: PushResult, wasFailing: boolean) {
+      if (isOpen(kit)) return;
+      const weight = wasFailing ? 1 : STRIKE_LIMIT;
+      strikes.set(
+        kit,
+        isTransient(result) ? (strikes.get(kit) ?? 0) + weight : 0,
+      );
+    },
+  };
+}
+
+function noPushes(): PushCounts {
+  return { pushed: 0, failed: 0, unknown: 0, skipped: 0 };
 }
 
 async function pushSelected(
   vendorId: string,
   pushes: VendorPush[],
-): Promise<{ pushed: number; failed: number }> {
+  rows: Map<string, StoredSync>,
+  breaker = kitBreaker(),
+): Promise<PushCounts> {
+  const counts = noPushes();
+  const open = pushes.filter((p) => !breaker.isOpen(p.target.slug));
+  counts.skipped = pushes.length - open.length;
   const settled = await Promise.allSettled(
-    pushes.map((push) => pushAndRecord(vendorId, push)),
+    open.map((push) => pushAndRecord(vendorId, push)),
   );
-  let pushed = 0;
-  let failed = 0;
   for (const s of settled) {
-    if (s.status === "rejected") failed++;
-    else if (s.value.result.ok) pushed++;
-    else if (s.value.result.kind !== "unconfigured") failed++;
+    if (s.status === "rejected") {
+      counts.failed++;
+      continue;
+    }
+    const { kit, result } = s.value;
+    breaker.record(kit, result, rows.get(kit)?.lastStatus === "failed");
+    if (result.ok) counts.pushed++;
+    else if (result.status === 404) counts.unknown++;
+    else if (result.kind !== "unconfigured") counts.failed++;
   }
-  return { pushed, failed };
+  return counts;
 }
 
 async function reconcileVendor(
-  vendorId: string,
-  rows: Map<string, StoredSync>,
-): Promise<{ pushed: number; failed: number }> {
+  { vendorId, rows }: Candidate,
+  breaker: ReturnType<typeof kitBreaker>,
+): Promise<PushCounts> {
   const supabase = await createServiceClient();
   const { data, error } = await supabase.auth.admin.getUserById(vendorId);
   if (error && error.status !== 404)
     throw new Error(`read user: ${error.message}`);
   const email = data?.user?.email;
-  if (!email) return { pushed: 0, failed: 0 };
+  if (!email) return noPushes();
 
   const pushes = await deriveVendorPushes({ id: vendorId, email });
   return pushSelected(
     vendorId,
     pushes.filter((p) => needsPush(rows.get(p.target.slug), p.payload)),
+    rows,
+    breaker,
   );
 }
 
@@ -185,20 +276,27 @@ export async function reconcileEntitlements({
 }): Promise<ReconcileSummary> {
   const deadline = Date.now() + budgetMs;
   const candidates = await loadCandidates();
-  const summary = { checked: 0, pushed: 0, failed: 0, remaining: 0 };
+  const breaker = kitBreaker();
+  const summary = { checked: 0, ...noPushes(), remaining: 0 };
   let next = 0;
 
   const worker = async () => {
     while (next < candidates.length && Date.now() < deadline) {
-      const { vendorId, rows } = candidates[next++];
+      const candidate = candidates[next++];
       summary.checked++;
       try {
-        const { pushed, failed } = await reconcileVendor(vendorId, rows);
-        summary.pushed += pushed;
-        summary.failed += failed;
+        const counts = await reconcileVendor(candidate, breaker);
+        summary.pushed += counts.pushed;
+        summary.failed += counts.failed;
+        summary.unknown += counts.unknown;
+        summary.skipped += counts.skipped;
       } catch (err) {
         summary.failed++;
-        console.error("entitlement reconcile: vendor failed", vendorId, err);
+        console.error(
+          "entitlement reconcile: vendor failed",
+          candidate.vendorId,
+          err,
+        );
       }
     }
   };
@@ -240,6 +338,7 @@ export async function resyncFailedKits(
           newlyActive.includes(p.target.slug),
         ),
       ),
+      rows,
     );
   } catch (err) {
     console.error("entitlement resync failed", err);

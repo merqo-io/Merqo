@@ -61,15 +61,18 @@ charges anyone; prices and payment stay manual until billing exists.
   kind (`last_error_kind`: network, http, parse, schema) so the admin page can
   tell a missing route from an unparseable reply. A network error, 429 or 5xx is
   retried once after a short jittered delay with the same body.
-  `deriveVendorPushes()` and `pushAndRecord()` are the two halves of a sync.
+  `deriveVendorPushes()` and `pushAndRecord()` are the two halves of a sync. A
+  record or plan mirror from a later `issued_at` is never overwritten;
+  `last_attempt_at` holds the pushed `issued_at`.
   `push.test.ts` covers it.
 - `reconcile.ts`: re-sends what a kit is behind on. `reconcileEntitlements()`
   (daily cron) covers every vendor with an `entitlement_sync` row or an active
-  subscription and pushes kits that failed, differ from the derived payload
-  (ignoring `issued_at`) or have no row, retryable failures first, within a time
-  budget. `resyncFailedKits()` (hub sync) re-pushes one vendor's failed kits. A
-  404 (no account on that kit) is left alone while the payload is unchanged,
-  except that hub sync sends it when the vendor has just joined the kit.
+  subscription and pushes kits that failed, were skipped, differ from the derived
+  payload (ignoring `issued_at`) or have no row, within a time budget and least
+  recently attempted first; a kit that is down is left alone for the rest of the
+  run. `resyncFailedKits()` (hub sync) re-pushes one vendor's failed kits. An
+  unchanged 404 is retried daily only while the payload grants more than free,
+  and by hub sync only when the vendor has just joined the kit.
   `reconcile.test.ts` covers both.
 
 ## Entitlement contract

@@ -43,10 +43,28 @@ show it.
 
 A cron route guarded by `CRON_SECRET`, the same way as the trials cron. For each
 vendor with an `entitlement_sync` row or an active subscription, derive and push
-only the kits whose `last_status` is `failed`, whose stored payload differs from
-the derived one ignoring `issued_at`, or that have no row. Failed first, small
-concurrency, stops at a time budget and reports
-`{checked, pushed, failed, remaining}`. One vendor's error never stops the rest.
+only the kits that:
+
+- have no row,
+- have a stored payload differing from the derived one, ignoring `issued_at`,
+- are `failed` (for a 404, see below), or
+- are `skipped` (the kit was unconfigured). A still-unconfigured kit is not
+  counted as a failure.
+
+Small concurrency, stops at a time budget and reports
+`{checked, pushed, failed, unknown, skipped, remaining}`. One vendor's error
+never stops the rest. The cron logs these counts, as an error when `failed`,
+`skipped` or `remaining` is above 0.
+
+Order: vendors with a retryable failure, then vendors with no row, then the
+rest, each group least recently attempted first, so attempted vendors move back
+and a failure that never clears cannot hold the front of the queue.
+
+Once a kit fails with a network error, 429 or 5xx (after its retry), the run
+makes no further pushes to it and counts them as `skipped`; other kits carry on.
+A failure on a row that had not failed before stops the kit at once. A row that
+was already failing may be one vendor's own problem, so it takes three such
+failures in a row, without an accepted push between them.
 
 ### Hub sync
 
@@ -55,11 +73,24 @@ failed kits without delaying the page.
 
 ### Unknown vendor (404)
 
-Every kit answers 404 `unknown_vendor` when the email has no account there. The
-result is still recorded, but neither the daily job nor hub sync retries it
-while the derived payload is unchanged. A kit that has newly become active in
-`vendor_links` while its sync row is a 404 is pushed on hub sync; that covers a
-vendor who signs up on the kit's own site, which nothing else pushes to.
+Every kit answers 404 `unknown_vendor` when the email has no account there, and
+a kit without the route answers 404 too. The result is recorded and counted as
+`unknown`, not `failed`, does not count as retryable for ordering and never
+stops calls to a kit.
+
+- The daily job retries an unchanged 404 only while the payload gives the vendor
+  more than a free account: a paid tier, founder benefits or a current or coming
+  event pass. This covers PrintKit (push-only, so it has no `vendor_links` row),
+  a hub sync whose deferred push was lost, and a route that was missing.
+- Hub sync retries a 404 only when the payload changed, or the kit has newly
+  become active in `vendor_links`. The latter covers a vendor who signs up on the
+  kit's own site.
+
+### Ordering of writes
+
+A push never overwrites the record, or the `vendor_links.plan` mirror, of a push
+with a later `issued_at`. `entitlement_sync.last_attempt_at` holds the pushed
+payload's `issued_at`, so the database compares instants.
 
 ## Out of scope
 
