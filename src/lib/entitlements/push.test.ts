@@ -109,6 +109,54 @@ describe("pushKitEntitlement", () => {
   });
 });
 
+describe("pushKitEntitlement retry", () => {
+  const send = () =>
+    pushKitEntitlement(kit, payload, { retryDelayMs: 0, timeoutMs: 50 });
+  const ok = () => new Response(JSON.stringify({ ok: true }));
+  const status = (code: number) => new Response("no", { status: code });
+
+  it.each([429, 500, 503])("retries once after a %i", async (code) => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(status(code))
+      .mockResolvedValueOnce(ok());
+    await expect(send()).resolves.toEqual({ ok: true, status: 200 });
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries a network error with the same body", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValueOnce(ok());
+    await expect(send()).resolves.toMatchObject({ ok: true });
+    const [first, second] = fetchSpy.mock.calls;
+    expect(second[1]?.body).toBe(first[1]?.body);
+  });
+
+  it("gives up after the second failure", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => status(502));
+    await expect(send()).resolves.toMatchObject({ ok: false, status: 502 });
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([400, 401, 404, 409])("does not retry a %i", async (code) => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(status(code));
+    await expect(send()).resolves.toMatchObject({ ok: false, status: code });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not retry a kit that is not configured", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    await pushKitEntitlement({ ...kit, provision_secret: null }, payload);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
 describe("syncVendorEntitlements", () => {
   const upsert = vi.fn();
   const linkEq2 = vi.fn();
@@ -116,7 +164,9 @@ describe("syncVendorEntitlements", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    upsert.mockResolvedValue({ error: null });
+    upsert.mockReturnValue({
+      select: async () => ({ data: [{}], error: null }),
+    });
     linkEq2.mockResolvedValue({ error: null });
     update.mockReturnValue({ eq: () => ({ eq: linkEq2 }) });
     mocks.createServiceClient.mockResolvedValue({
@@ -251,7 +301,9 @@ describe("syncVendorEntitlements", () => {
 
   it("logs and carries on when recording a push fails", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    upsert.mockResolvedValue({ error: { message: "db down" } });
+    upsert.mockReturnValue({
+      select: async () => ({ data: null, error: { message: "db down" } }),
+    });
     linkEq2.mockResolvedValue({ error: { message: "db down" } });
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ ok: true })),
@@ -278,6 +330,57 @@ describe("syncVendorEntitlements", () => {
       ["qkit", false],
       ["printkit", false],
     ]);
+  });
+
+  it("does not let an older push overwrite a newer one", async () => {
+    let row: Record<string, unknown> | null = null;
+    const select = (data: unknown[]) => ({
+      select: async () => ({ data, error: null }),
+    });
+    upsert.mockImplementation((next) => {
+      if (row) return select([]);
+      row = next;
+      return select([next]);
+    });
+    const syncUpdate = (next: Record<string, unknown>) => ({
+      eq: () => ({
+        eq: () => ({
+          lte: (column: string, value: string) => {
+            const older =
+              Date.parse(row?.[column] as string) <= Date.parse(value);
+            if (older) row = next;
+            return select(older ? [next] : []);
+          },
+        }),
+      }),
+    });
+    mocks.createServiceClient.mockResolvedValue({
+      from: (table: string) =>
+        table === "entitlement_sync"
+          ? { upsert, update: syncUpdate }
+          : { update },
+    });
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () => new Response(JSON.stringify({ ok: true })),
+    );
+    const push = (now: string) =>
+      syncVendorEntitlements(
+        { id: "v1", email: "v@x.com" },
+        { kits: ["qkit"], now: new Date(now) },
+      );
+
+    await push("2026-11-02T00:00:00Z");
+    await push("2026-11-03T00:00:00Z");
+    expect(row).toMatchObject({
+      last_attempt_at: "2026-11-03T00:00:00.000Z",
+    });
+    update.mockClear();
+    await push("2026-11-01T00:00:00Z");
+
+    expect(row).toMatchObject({
+      last_attempt_at: "2026-11-03T00:00:00.000Z",
+    });
+    expect(update).not.toHaveBeenCalled();
   });
 
   it("returns nothing instead of throwing when the records cannot be read", async () => {

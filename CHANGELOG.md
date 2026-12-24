@@ -8,6 +8,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A hand-collected plan that is not set to cancel is now sent to the kits with `valid_until` at the end of its 7-day grace week (founder benefits too, still capped by the founder window), so kits no longer drop a vendor to Free on the day the period ends. Hub screens still show the period end. The first daily reconcile after deploy re-sends every such vendor once.
+- A plan entitlement that a kit missed now reaches it without an admin: the push retries once on a network error, 429 or 5xx, a new daily cron (`/api/cron/entitlements`, 03:00 UTC) re-sends failed, changed, skipped and never-sent entitlements (leaving a kit that is down alone for the rest of the run), and a vendor's hub sync re-sends their failed ones, including a kit they have just joined.
+- StockKit copy on the site now describes what the kit does (stock in and out, unit cost, total stock value, low-stock flag) and no longer claims per-dish or ingredient cost breakdowns.
 - The CI workflow token is limited to `contents: read`.
 - A vendor can renew a PayNow plan from the dashboard in its last 7 days, in grace or after it ends, at their founder price if they hold one. An early renewal starts when the current period ends. Needs migration `0059`, applied by hand; until then a renewal is refused before payment.
 - Fixed: a founder's renewal was refused once the founder offer closed (migration `0059`), a second order could be opened while one was awaiting confirmation, and a pending order kept an old price. A payment on a cancelled order is now flagged for an admin, and two tabs can no longer open two payable orders.
