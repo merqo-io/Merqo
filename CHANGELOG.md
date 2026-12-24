@@ -18,6 +18,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `POST /api/merqo/notify-founder` accepts `kind: "print_failure"` (vendor id, label count, failure reason; no free text), so PrintKit can tell the founder on Telegram that a vendor's labels are failing.
 - The vendor dashboard shows a PrintKit tile with the vendor's own print stats and an "Open PrintKit" button, for vendors PrintKit reports stats for. It has no plan badge or upgrade button, since printing comes with the QKit plan, and it stays hidden until PrintKit serves `/api/merqo/vendor-metrics`.
 - A vendor can no longer get a second 30-day Pro trial by signing up with a new email: the daily trial run now reads the PayNow UEN or mobile from PayKit and blocks a trial whose PayNow ID already had one (only against trials started after this release; nothing is backfilled). Needs migration `0057` applied before deploy
 - "Refund and end now" on the admin vendor page ends a plan at once and records the refund in the activity log. Merqo moves no money; the refund is paid by hand.
