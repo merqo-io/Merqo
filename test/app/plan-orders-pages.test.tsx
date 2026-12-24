@@ -15,15 +15,21 @@ const m = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({ notFound: m.notFound }));
 vi.mock("@/lib/team", () => ({ requireMerqoTeam: m.team }));
 vi.mock("@/lib/pricing/catalog", () => ({ loadPlanCatalog: m.catalog }));
+vi.mock("@/lib/entitlements/store", () => ({
+  loadVendorSubscriptions: async () => [],
+}));
+vi.mock("@/lib/entitlements/founder-offer", () => ({
+  loadFounderOffer: async () => ({ open: false, spotsLeft: 0 }),
+}));
 vi.mock("@/lib/plan-orders/store", () => ({
   listRecentOrders: m.listRecent,
   listOwnOrders: m.listOwn,
+  listActivePasses: async () => [],
   vendorEmail: m.vendorEmail,
 }));
 vi.mock("@/lib/plan-orders/service", () => ({
   isStuckGrant: m.isStuck,
   orderAmountCents: (p: { cents: number | null }) => p.cents,
-  founderEligible: async () => false,
 }));
 vi.mock("@/app/admin/plan-orders/order-buttons", () => ({
   OrderButtons: (p: { id: string; stuck: boolean }) => (

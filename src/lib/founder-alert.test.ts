@@ -9,6 +9,7 @@ import {
   hubFeedbackAlertText,
   vendorFeedbackAlertText,
   notifyFounder,
+  printFailureAlertText,
   supportAlertText,
 } from "./founder-alert";
 
@@ -61,6 +62,21 @@ describe("alert text", () => {
     );
     expect(hubFeedbackAlertText(9, null)).toBe(
       "New feedback on Merqo hub, NPS 9",
+    );
+  });
+});
+
+describe("printFailureAlertText", () => {
+  const vendor = "3f2b8c1e-9a4d-4e7b-8c2a-1d5f6e7a8b9c";
+
+  it.each([
+    [1, "1 label"],
+    [3, "3 labels"],
+  ])("counts %i as %s", (count, labels) => {
+    expect(
+      printFailureAlertText("printkit", vendor, count, "printer_offline"),
+    ).toBe(
+      `Printing failed (printkit): ${labels}, vendor ${vendor}, last reason printer_offline.`,
     );
   });
 });

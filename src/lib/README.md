@@ -41,11 +41,11 @@ into per-vendor incident rows for `/admin/products`, never throwing on a dead ki
 `event-pass-usage-client.ts` reads the cups a vendor sold on QKit inside an Event Pass window (`getEventPassUsage`, never throws, `ok: false` when unavailable) for the admin settle view;
 `entitlements/` derives what each vendor may use per kit and pushes it to the kits (see its README);
 `vendor-sync.ts` refreshes grants against the live registry with an email-scoped
-throttle. `vendor-grants.ts` provides client-safe grant-state helpers.
+throttle, then re-sends the vendor's failed entitlements after the response. `vendor-grants.ts` provides client-safe grant-state helpers.
 
 `customer-notify-auth.ts` verifies the shared bearer secret for inbound Telegram
 and legal endpoints. It authenticates a participating server, not an end user.
-`founder-alert.ts` sends best-effort founder alerts for new feedback and help requests to `MERQO_FOUNDER_TELEGRAM_CHAT_ID` through `telegram.ts`; it never throws. Its alert builders also serve the `notify-founder` route, so kit alerts carry the kit slug.
+`founder-alert.ts` sends best-effort founder alerts for new feedback and help requests to `MERQO_FOUNDER_TELEGRAM_CHAT_ID` through `telegram.ts`; it never throws. Its alert builders also serve the `notify-founder` route, so kit alerts carry the kit slug. `printFailureAlertText` and `PRINT_FAILURE_REASONS` back that route's `print_failure` kind, which takes no free text.
 
 `email/` sends transactional email through Resend (`RESEND_API_KEY`, `RESEND_FROM`); today only the trial-end reminder uses it.
 `telegram.ts` generates link tokens and sends notifications best-effort (returning whether Telegram accepted the message; an optional third `button` argument attaches one inline
@@ -58,7 +58,7 @@ contracts; mocked network tests do not establish those database guarantees.
 `health.ts`, `overview.ts`, `funnel.ts`, `nps.ts` and `savings.ts` derive
 console and dashboard figures (`countHealth` counts each kit once, so a lagging kit is not also "reporting"). Funnel counts are distinct populations, so do not
 report them as nested conversion stages. `kits.ts` is the family configuration (each kit's readiness, `pilot-completed` or `early-access`, its plain-language `outcome` label used in the landing kit nav, and URL
-defaults to `https://<kit>.merqo.io`, overridable with `NEXT_PUBLIC_<KIT>_URL`);
+defaults to `https://<kit>.merqo.io`, overridable with `NEXT_PUBLIC_<KIT>_URL`); each kit's tagline, description and features state only what that kit ships;
 `humanize.ts` exports `humanizeSlug` ("paid_claimed" -> "Paid claimed"), shared by the admin activity, plan-orders and print-jobs pages. `format.ts` provides `computeTrend`; money and relative times come from `@merqo/ui` (`formatMoney`, `Timestamp`). The form label and error class strings come from `@merqo/ui` (`FORM_LABEL_CLASS`, `FORM_ERROR_CLASS`).
 Singapore date keys come from `sgDayKey` in `@merqo/ui` (invalid input gives an empty string, it does not throw); `sg-day-key.test.ts` pins the 16:00Z to 24:00Z window, where the Singapore date is a day ahead of UTC.
 `brand-mark.ts` binds merqo's colours to the shared `brandIcon` for the icon routes; `account.ts` safely reads metadata.

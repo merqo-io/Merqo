@@ -137,3 +137,76 @@ describe("deriveEntitlements cancel at period end", () => {
     expect(run([sub({ status: "canceled" })]).qkit.tier).toBe("free");
   });
 });
+
+describe("deriveEntitlements valid_until and the grace week", () => {
+  const graceEnd = new Date(Date.parse(FUTURE) + 7 * DAY).toISOString();
+
+  it("includes the week from the start for a hand-collected plan", () => {
+    const out = run([sub()]);
+    expect(out.qkit.valid_until).toBe(graceEnd);
+    expect(out.printkit.valid_until).toBe(graceEnd);
+    expect(out.paykit.valid_until).toBe(graceEnd);
+  });
+
+  it("does not move again once the plan is in grace", () => {
+    const end = new Date(NOW.getTime() - 3 * DAY).toISOString();
+    expect(run([lapsed(3)]).qkit.valid_until).toBe(
+      new Date(Date.parse(end) + 7 * DAY).toISOString(),
+    );
+  });
+
+  it.each([
+    ["a plan set to cancel", { cancelAtPeriodEnd: true }],
+    ["a card plan", { source: "stripe" }],
+  ])("ends at the period end for %s", (_name, extra) => {
+    expect(run([sub(extra)]).qkit.valid_until).toBe(FUTURE);
+  });
+
+  it("ends a trial on its own end date", () => {
+    const out = run([], { status: "active", endsAt: TRIAL_END });
+    expect(out.qkit.valid_until).toBe(TRIAL_END);
+  });
+
+  it("leaves event pass times alone", () => {
+    const pass = {
+      status: "active",
+      startsAt: "2026-11-09T00:00:00.000Z",
+      endsAt: "2026-11-12T00:00:00.000Z",
+    };
+    const out = deriveEntitlements({
+      subscriptions: [sub()],
+      eventPasses: [pass],
+      catalog: [
+        ...CATALOG,
+        {
+          slug: "event",
+          kind: "event_pass",
+          monthlyCents: 0,
+          includedKits: ["qkit"],
+          active: true,
+          eventPass: null,
+        },
+      ],
+      liveKits: ALL,
+      now: NOW,
+    });
+    expect(out.qkit.event_pass).toEqual({
+      starts_at: pass.startsAt,
+      ends_at: pass.endsAt,
+    });
+  });
+
+  it("gives founder benefits the same grace-inclusive end", () => {
+    const out = run([
+      sub({ founder: true, founderUntil: "2028-01-01T00:00:00.000Z" }),
+    ]);
+    expect(out.loopkit.valid_until).toBe(graceEnd);
+  });
+
+  it("still caps founder benefits at founder_until", () => {
+    const founderUntil = "2027-03-03T00:00:00.000Z";
+    const out = run([sub({ founder: true, founderUntil })]);
+    expect(out.loopkit.valid_until).toBe(founderUntil);
+    expect(out.qkit.valid_until).toBe(graceEnd);
+  });
+});

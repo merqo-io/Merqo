@@ -125,8 +125,28 @@ Feedback body (`message` optional or null):
 { "kind": "feedback", "kit_slug": "qkit", "nps": 9, "message": "..." }
 ```
 
+Print failure body, for a vendor whose labels are failing:
+
+```json
+{
+  "kind": "print_failure",
+  "kit_slug": "printkit",
+  "vendor_id": "3f2b8c1e-9a4d-4e7b-8c2a-1d5f6e7a8b9c",
+  "count": 3,
+  "reason": "printer_offline"
+}
+```
+
+It sends
+`Printing failed (printkit): 3 labels, vendor <vendor_id>, last reason printer_offline.`
+There is no free-text field, so customer data cannot be sent; unknown keys are
+dropped. `reason` is one of `expired`, `printer_offline`, `driver_error`,
+`device_reported_error`, `unrouted` or `unknown`. A job the vendor cancelled
+must not be reported.
+
 Limits: `kit_slug` and `category` 1-64 characters, `body` and `message` 1-3000,
-`nps` an integer 0-10. All values are sent as plain text.
+`nps` an integer 0-10, `vendor_id` a UUID, `count` an integer 1-10000. All
+values are sent as plain text.
 
 ## Limits
 
