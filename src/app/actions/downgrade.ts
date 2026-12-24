@@ -4,6 +4,7 @@ import { kitSlugSchema } from "@/lib/schemas";
 import { loadVendorContext, hasActiveLinkFor } from "@/lib/vendor";
 import { listLiveProducts } from "@/lib/products";
 import { loadVendorSubscriptions } from "@/lib/entitlements/store";
+import { subscriptionPhase } from "@/lib/entitlements/lifecycle";
 import { createSubscriptionRequest } from "@/lib/subscription-requests";
 
 export type DowngradeActionResult =
@@ -35,9 +36,14 @@ export async function requestDowngrade(
       return { success: false, error: GENERIC_ERROR };
     }
 
-    const covering = (await loadVendorSubscriptions(user.id)).find(
+    const active = (await loadVendorSubscriptions(user.id)).filter(
       (s) => s.status === "active" && s.includedKits.includes(slug),
     );
+    // A lapsed plan stays "active" in the database, so a live one wins.
+    const nowMs = Date.now();
+    const covering =
+      active.find((s) => subscriptionPhase(s, nowMs).kind !== "expired") ??
+      active[0];
     await createSubscriptionRequest({
       vendorId: user.id,
       planSlug: covering?.planSlug ?? "free",
