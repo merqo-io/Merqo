@@ -11,7 +11,7 @@
 - meta/ holds standing operational and product notes.
 - superpowers/plans/ and superpowers/specs/ retain dated implementation and design evidence. They describe the decisions at that time; current source, migrations and root documentation establish present behavior.
 
-Founder Telegram alerts are sent by the app using `MERQO_FOUNDER_TELEGRAM_CHAT_ID` (see DEPLOY.md); no database trigger or Vault secret is involved. Do not add tokens or private contact details to documentation.
+Founder Telegram alerts are sent by the app using `MERQO_FOUNDER_TELEGRAM_CHAT_ID` (see DEPLOY.md); no database trigger or Vault secret is involved. Kits send theirs through `notify-founder`, including PrintKit's `print_failure` alert when a vendor's labels are failing (see TELEGRAM.md). Do not add tokens or private contact details to documentation.
 
 `DEPLOY.md` now names the live domains, `qkit.merqo.io` and `www.merqo.io`, instead of the old `*.vercel.app` hosts.
 
