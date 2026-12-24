@@ -9,6 +9,8 @@ import { Wordmark } from "@/components/brand/wordmark";
 import {
   AuthShell,
   authErrorKind,
+  FestiveLoginDecoration,
+  FestiveMotif,
   LoginForm,
   PasswordRequirementsHint,
   type LoginCredentials,
@@ -105,7 +107,16 @@ export function LoginClient({ signupEnabled }: { signupEnabled: boolean }) {
 
   return (
     <AuthShell
-      wordmark={<Wordmark className="text-3xl" />}
+      wordmark={
+        <span className="relative inline-block">
+          <Wordmark className="text-3xl" />
+          <FestiveMotif />
+        </span>
+      }
+      // No `now`: the device clock alone decides here, so there is nothing to
+      // hydrate differently.
+      signature={<FestiveMotif placement="corner" />}
+      decoration={<FestiveLoginDecoration />}
       tagline="Run your business from one place."
       title={isSignin ? "Welcome back" : "Create your account"}
       subtitle={

@@ -97,3 +97,5 @@ Buttons, inputs, labels, selects, switches and tooltips used here, and cn, are i
 `DashboardNav` takes a required `accountLabel` string. The vendor dashboard layout builds it with `@merqo/ui`'s `accountLabel(user, stall_name)` so it matches the landing nav; the admin layout passes the email.
 
 The local `ui/badge` is gone; badges come from `@merqo/ui/primitives`.
+
+`DashboardNav` takes `now`: the vendor layout passes it, which hangs `FestiveMotif` beside the wordmark and turns on the account menu's festive switch during a run. The admin console leaves it out and stays plain.

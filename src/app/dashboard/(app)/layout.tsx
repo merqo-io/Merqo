@@ -1,4 +1,9 @@
-import { accountLabel, getSwitchKits } from "@merqo/ui";
+import {
+  accountLabel,
+  FestiveBackdrop,
+  FestiveStrip,
+  getSwitchKits,
+} from "@merqo/ui";
 import { requireVendorSession } from "@/lib/vendor";
 import { getAvatarUrl } from "@/lib/account";
 import { DashboardNav } from "@/components/dashboard-nav";
@@ -40,6 +45,9 @@ export default async function DashboardLayout({
     await stampTourSeen(supabase, user.id);
   }
 
+  // One instant for every decoration, so the server HTML already holds them.
+  const now = new Date().toISOString();
+
   return (
     <div className="flex min-h-screen flex-col">
       {/* `contents`: a sticky header needs the full-height parent as its box. */}
@@ -56,10 +64,14 @@ export default async function DashboardLayout({
           // "merqo" is not a kit slug, so the whole kit family comes back:
           // the hub is where a vendor jumps into any kit.
           switchKits={getSwitchKits("merqo")}
+          now={now}
         />
       </div>
-      <main className="mx-auto w-full max-w-7xl flex-1 px-5 py-8">
+      <FestiveStrip now={now} />
+      {/* A flex column so the festive pattern can fill the room under a short page. */}
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-5 py-8 print:block">
         {children}
+        <FestiveBackdrop now={now} />
       </main>
       <div className="contents print:hidden">
         <Footer showSignIn={false} />
