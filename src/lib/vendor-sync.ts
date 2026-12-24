@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { z } from "zod";
 import type { RegistryRow } from "@/lib/products";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -8,6 +9,7 @@ import {
   mirrorDerivedPlans,
   syncVendorEntitlements,
 } from "@/lib/entitlements/push";
+import { resyncFailedKits } from "@/lib/entitlements/reconcile";
 
 type VendorStatusSource = Pick<
   RegistryRow,
@@ -99,7 +101,8 @@ async function readVendorLinks(
  * Ask every live kit whether `email` is one of their active vendors, upsert
  * any positive matches into vendor_links, and return the vendor's current
  * links. Skips the kit fan-out when a sync completed less than SYNC_TTL_MS
- * ago (pass `force` to bypass — fresh logins do, via /post-login). Never
+ * ago (pass `force` to bypass — fresh logins do, via /post-login). A sync
+ * also re-pushes the vendor's failed entitlements after the response. Never
  * throws — a kit-down, network, or DB failure degrades to returning [] (the
  * caller then shows the same empty state it shows today, not an error page).
  */
@@ -131,7 +134,18 @@ export async function syncVendorKits(
     );
     const upserts = upsertsFromChecks(email, checks, new Date().toISOString());
 
+    // A kit joined on its own site is only visible by comparing with the links
+    // held before this sync: it answered 404 to earlier pushes.
+    let newlyActive: string[] = [];
     if (upserts.length > 0) {
+      const wasActive = new Set(
+        (await readVendorLinks(supabase, normalizedEmail))
+          .filter((l) => l.status === "active")
+          .map((l) => l.product_slug),
+      );
+      newlyActive = upserts
+        .map((u) => u.product_slug)
+        .filter((slug) => !wasActive.has(slug));
       const { error } = await supabase
         .from("vendor_links")
         .upsert(upserts, { onConflict: "email,product_slug" });
@@ -142,6 +156,7 @@ export async function syncVendorKits(
     }
 
     await mirrorDerivedPlans(normalizedEmail);
+    after(() => resyncFailedKits(normalizedEmail, newlyActive));
 
     const { error: stateError } = await supabase
       .from("vendor_sync_state")

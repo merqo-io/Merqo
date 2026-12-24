@@ -109,6 +109,54 @@ describe("pushKitEntitlement", () => {
   });
 });
 
+describe("pushKitEntitlement retry", () => {
+  const send = () =>
+    pushKitEntitlement(kit, payload, { retryDelayMs: 0, timeoutMs: 50 });
+  const ok = () => new Response(JSON.stringify({ ok: true }));
+  const status = (code: number) => new Response("no", { status: code });
+
+  it.each([429, 500, 503])("retries once after a %i", async (code) => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(status(code))
+      .mockResolvedValueOnce(ok());
+    await expect(send()).resolves.toEqual({ ok: true, status: 200 });
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries a network error with the same body", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValueOnce(ok());
+    await expect(send()).resolves.toMatchObject({ ok: true });
+    const [first, second] = fetchSpy.mock.calls;
+    expect(second[1]?.body).toBe(first[1]?.body);
+  });
+
+  it("gives up after the second failure", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => status(502));
+    await expect(send()).resolves.toMatchObject({ ok: false, status: 502 });
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([400, 401, 404, 409])("does not retry a %i", async (code) => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(status(code));
+    await expect(send()).resolves.toMatchObject({ ok: false, status: code });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not retry a kit that is not configured", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    await pushKitEntitlement({ ...kit, provision_secret: null }, payload);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
 describe("syncVendorEntitlements", () => {
   const upsert = vi.fn();
   const linkEq2 = vi.fn();

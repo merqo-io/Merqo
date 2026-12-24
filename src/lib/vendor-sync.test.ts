@@ -5,11 +5,21 @@ const {
   createServiceClientMock,
   listLiveProductsMock,
   mirrorPlansMock,
+  resyncMock,
+  afterTasks,
 } = vi.hoisted(() => ({
   fromMock: vi.fn(),
   createServiceClientMock: vi.fn(),
   listLiveProductsMock: vi.fn(),
   mirrorPlansMock: vi.fn(),
+  resyncMock: vi.fn(),
+  afterTasks: [] as (() => unknown)[],
+}));
+vi.mock("next/server", () => ({
+  after: (task: () => unknown) => afterTasks.push(task),
+}));
+vi.mock("@/lib/entitlements/reconcile", () => ({
+  resyncFailedKits: resyncMock,
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createServiceClient: createServiceClientMock,
@@ -151,6 +161,34 @@ describe("syncVendorKits throttle", () => {
     return { syncStateUpsert };
   }
 
+  it("re-sends failed kits after the response, naming newly joined ones", async () => {
+    afterTasks.length = 0;
+    syncClient({ last_synced_at: new Date(0).toISOString() }, [
+      { product_slug: "qkit", status: "active", plan: "free" },
+      { product_slug: "loopkit", status: "waitlist", plan: null },
+    ]);
+    listLiveProductsMock.mockResolvedValue(
+      ["qkit", "loopkit", "paykit"].map((slug) => ({
+        slug,
+        app_url: `https://${slug}.test`,
+        metrics_secret: "s",
+      })),
+    );
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ active: true }),
+    });
+
+    await syncVendorKits("Vendor@Business.SG");
+
+    expect(resyncMock).not.toHaveBeenCalled();
+    await Promise.all(afterTasks.map((task) => task()));
+    expect(resyncMock).toHaveBeenCalledWith("vendor@business.sg", [
+      "loopkit",
+      "paykit",
+    ]);
+  });
+
   it("skips the kit fan-out when a sync completed within the TTL", async () => {
     const { syncStateUpsert } = syncClient(
       { last_synced_at: new Date().toISOString() },
@@ -158,8 +196,10 @@ describe("syncVendorKits throttle", () => {
     );
     global.fetch = vi.fn();
 
+    afterTasks.length = 0;
     const links = await syncVendorKits("Vendor@Business.SG");
 
+    expect(afterTasks).toHaveLength(0);
     expect(global.fetch).not.toHaveBeenCalled();
     expect(listLiveProductsMock).not.toHaveBeenCalled();
     expect(syncStateUpsert).not.toHaveBeenCalled();

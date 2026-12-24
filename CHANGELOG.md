@@ -8,6 +8,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A hand-collected plan that is not set to cancel is now sent to the kits with `valid_until` at the end of its 7-day grace week (founder benefits too, still capped by the founder window), so kits no longer drop a vendor to Free on the day the period ends. Hub screens still show the period end. The first daily reconcile after deploy re-sends every such vendor once.
+- A plan entitlement that a kit missed now reaches it without an admin: the push retries once on a network error, 429 or 5xx, a new daily cron (`/api/cron/entitlements`, 03:00 UTC) re-sends failed, changed and never-sent entitlements, and a vendor's hub sync re-sends their failed ones, including a kit they have just joined.
 - The CI workflow token is limited to `contents: read`.
 - Founders copy on the waitlist, FAQ, Which plan and dashboard plan pages now says Pro at S$14.90 a month, locked in while you stay subscribed, with "Limited spots" instead of a spot count, a "first 20" cap or "for life".
 - Admin list review follow-ups: Activity hides "Viewed vendor" events by default (a "Hide view events" box shows them) and drops hash fields from details; print jobs ask PrintKit for the latest 100 and say when that cap is hit, and unknown job sources show only the kit name; the products "Last incident" column says "None".
