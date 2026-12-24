@@ -66,7 +66,23 @@ and restart from the payment date after it
     phase, never "renews" with a past date.
 14. An upgrade quote during a period that starts in the future is capped at one
     full price difference.
-15. A cancelled order's PayNow page stays payable. The cron and the return
-    route look up orders cancelled in the last 30 days (at most 50, chosen by
-    creation date); a claimed or confirmed one gets a `problem` and one founder
-    alert. It is never granted and its status does not change.
+15. A cancelled order's PayNow page stays payable. The cron looks up every
+    cancelled order created in the last 37 days that is not yet flagged or
+    closed, in pages; the return route looks up only that vendor's newest 5,
+    since each lookup runs inside a redirect. A claimed or confirmed one gets a
+    `problem` and one founder alert. It is never granted and its status does
+    not change.
+16. A paid order that is not granted (held behind another order, refused, a
+    PayKit mismatch, or a grant that throws) gets a `problem` starting
+    "not granted: " and one founder alert, sent only by the run whose
+    conditional update first made the order stuck. The reason stays across
+    runs and is removed by the grant; a resolved mismatch removes its own. The
+    alert carries the order id, plan and reason, no vendor data.
+17. "Close as refunded": the admin refunds by hand, then closes a confirmed,
+    ungranted order. It takes the grant claim first (so it is refused while a
+    grant holds one), is refused if a subscription or event pass already
+    carries the order, and sets `cancelled` with `problem` "closed as
+    refunded", clearing `period_start` so the next renewal can use it. The
+    order is never granted, reconciled or flagged again.
+18. A vendor who has created 10 orders in the last 24 hours cannot create
+    another; a payable pending order at the current quote is still reused.

@@ -1,17 +1,7 @@
-import { randomUUID } from "node:crypto";
 import { loadPlanCatalog, type Plan } from "@/lib/pricing/catalog";
 import { annualCents } from "@/lib/pricing/calc";
 import { loadFounderPricing } from "@/lib/entitlements/founder-pricing";
-import { subscriptionPhase } from "@/lib/entitlements/lifecycle";
-import {
-  FounderCapError,
-  FounderClosedError,
-  grantSubscription,
-  loadVendorSubscriptions,
-  mintEventPass,
-  type SubscriptionRow,
-} from "@/lib/entitlements/store";
-import { syncVendorEntitlements } from "@/lib/entitlements/push";
+import { loadVendorSubscriptions } from "@/lib/entitlements/store";
 import { notifyFounder } from "@/lib/founder-alert";
 import {
   confirmCheckout,
@@ -21,35 +11,38 @@ import {
 } from "@/lib/paykit/client";
 import {
   claimGrant,
-  eventPassExists,
+  countOrdersSince,
   findPendingOrder,
   flagCancelledOrder,
   getOrder,
   insertOrder,
   listCancelledCheckouts,
   listOpenOrders,
-  markGranted,
+  listVendorCancelledCheckouts,
   periodStartSupported,
-  readPeriodStart,
   reclaimStaleGrant,
-  releaseGrant,
-  replacePeriodStart,
-  reserveGrantRef,
-  reservePeriodStart,
   setCheckout,
   setProblem,
   transition,
-  unfinishedGrant,
-  vendorEmail,
   type GrantActor,
   type PlanOrder,
 } from "./store";
-import { earlyRenewalCopy, renewalStart, renewalState } from "./renewal";
+import {
+  coveredByOtherPlan,
+  grantClaimed,
+  markStuck,
+  STALE_CLAIM_MS,
+} from "./grant";
+import { NOT_GRANTED, PAID_AFTER_CANCEL } from "./problems";
+import { earlyRenewalCopy, renewalState } from "./renewal";
+
+export { STALE_CLAIM_MS } from "./grant";
 
 const DAY_MS = 86_400_000;
 export const ORDER_TTL_DAYS = 7;
-/** A claim with no recorded grant this old is taken to be a dead run. */
-export const STALE_CLAIM_MS = 10 * 60_000;
+/** Orders one vendor may create in a day, which also bounds how many
+ *  cancelled payment pages the checks have to cover. */
+export const DAILY_ORDER_LIMIT = 10;
 
 /** True when a claim was taken long enough ago to be a dead run, so another
  *  run (or an admin retry) may take it over. */
@@ -83,33 +76,12 @@ export function orderAmountCents(
   return cents > 0 ? cents : null;
 }
 
-function planKits(plan: { includedKits: string[] }): string[] {
-  return plan.includedKits;
-}
-
-/** True when a different plan that has not run out covers a kit this plan
- *  covers; there is no upgrade or proration path here. */
-function coveredByOtherPlan(
-  subs: SubscriptionRow[],
-  plan: Plan,
-  catalog: Plan[],
-  nowMs: number,
-): boolean {
-  const wanted = new Set(planKits(plan));
-  return subs
-    .filter((sub) => sub.planSlug !== plan.slug)
-    .filter((sub) => subscriptionPhase(sub, nowMs).kind !== "expired")
-    .some((sub) => {
-      const owned = catalog.find((p) => p.slug === sub.planSlug);
-      const kits = owned ? planKits(owned) : sub.includedKits;
-      return kits.some((kit) => wanted.has(kit));
-    });
-}
-
 const ACTIVE_PLAN =
   "You already have an active plan for that kit. Contact us to change it.";
 const IN_PROGRESS =
   "You already have a payment in progress for that plan. Wait for it to finish first.";
+const TOO_MANY_ORDERS =
+  "You have started too many orders today. Try again tomorrow, or contact us.";
 
 /** Keep one open order per plan: cancel the unpaid orders at another interval,
  *  and return false when any order for the plan is paid or awaiting
@@ -158,6 +130,25 @@ async function startBlocker(
     return IN_PROGRESS;
   }
   return null;
+}
+
+/** True when the vendor is at the daily limit and has no pending order at this
+ *  quote to reuse. */
+async function overDailyLimit(
+  quote: Parameters<typeof insertOrder>[0],
+): Promise<boolean> {
+  const since = new Date(Date.now() - DAY_MS).toISOString();
+  const created = await countOrdersSince(quote.vendorId, since);
+  if (created < DAILY_ORDER_LIMIT) return false;
+  const pending = await findPendingOrder(
+    quote.vendorId,
+    quote.planSlug,
+    quote.interval,
+  );
+  return (
+    pending?.amountCents !== quote.amountCents ||
+    pending.founder !== quote.founder
+  );
 }
 
 /** The vendor's pending order at the quoted price, reusing one when it still
@@ -212,15 +203,20 @@ export async function startPlanOrder(input: {
   if (!plan || amount === null) {
     return { ok: false, error: "That plan is not available to order." };
   }
-  const blocked = await startBlocker(input.vendorId, plan, catalog, interval);
-  if (blocked) return { ok: false, error: blocked };
-  const order = await openOrder({
+  const quote = {
     vendorId: input.vendorId,
     planSlug: plan.slug,
     amountCents: amount,
     interval,
     founder,
-  });
+  };
+  // Checked before the blocker, which cancels orders and calls paykit.
+  if (await overDailyLimit(quote)) {
+    return { ok: false, error: TOO_MANY_ORDERS };
+  }
+  const blocked = await startBlocker(input.vendorId, plan, catalog, interval);
+  if (blocked) return { ok: false, error: blocked };
+  const order = await openOrder(quote);
   if (typeof order === "string") return { ok: false, error: order };
 
   const checkout = await createCheckout({
@@ -233,171 +229,6 @@ export async function startPlanOrder(input: {
     return { ok: false, error: "Could not start that order." };
   await setCheckout(order.id, checkout.transaction_id, checkout.pay_url);
   return { ok: true, url: checkout.pay_url };
-}
-
-/** Mint the order's event pass under an id fixed before minting, so a retry
- *  finds the pass by id and only mints when the row is missing. */
-async function grantEventPass(
-  order: PlanOrder,
-  terms: NonNullable<Plan["eventPass"]>,
-): Promise<string> {
-  const passId = await reserveGrantRef(order.id, randomUUID());
-  if (await eventPassExists(passId)) return passId;
-  const now = new Date();
-  return mintEventPass({
-    id: passId,
-    vendorId: order.vendorId,
-    startsAt: now,
-    endsAt: new Date(now.getTime() + terms.durationDays * DAY_MS),
-    prepaidCents: order.amountCents,
-    createdBy: order.vendorId,
-  });
-}
-
-/** Stop before fixing a start, leaving a note for the admin that names what
- *  this order waits on. */
-async function holdForEarlierGrant(
-  order: PlanOrder,
-  blocker: string | null,
-): Promise<never> {
-  const reason = blocker
-    ? `waiting for order ${blocker} to be granted first`
-    : "another order for this plan already holds this period start";
-  await setProblem(order.id, reason);
-  throw new Error(reason);
-}
-
-/** The start to grant when a run has already fixed one. */
-async function reuseStart(
-  order: PlanOrder,
-  claimedAt: string,
-  fixed: Date,
-): Promise<Date> {
-  const subs = await loadVendorSubscriptions(order.vendorId);
-  // Subscription rows are never deleted, so with none for the plan no grant
-  // has written this period and a later start costs the vendor nothing.
-  if (!subs.some((sub) => sub.planSlug === order.planSlug)) {
-    const start = new Date();
-    await replacePeriodStart(order.id, claimedAt, start.toISOString());
-    return start;
-  }
-  // The earlier run may have written it, so it cannot move.
-  if (Date.now() - fixed.getTime() > DAY_MS) {
-    await setProblem(
-      order.id,
-      "the paid period starts more than a day before this grant, check the plan end date",
-    );
-  }
-  return fixed;
-}
-
-/** The start of the period this order pays for, fixed on the order before the
- *  grant so a retry reuses it. */
-async function fixPeriodStart(
-  order: PlanOrder,
-  claimedAt: string,
-): Promise<Date> {
-  const fixed = await readPeriodStart(order.id);
-  if (fixed === undefined) return new Date();
-  if (fixed) return reuseStart(order, claimedAt, new Date(fixed));
-  const { vendorId, planSlug, id } = order;
-  const blocker = await unfinishedGrant(vendorId, planSlug, id);
-  if (blocker) return holdForEarlierGrant(order, blocker);
-  // Read after the guard: an earlier grant may have just moved the period end.
-  const subs = await loadVendorSubscriptions(vendorId);
-  const start = renewalStart(subs, planSlug, new Date());
-  const reserved = await reservePeriodStart(id, start.toISOString());
-  if (reserved === null) {
-    return holdForEarlierGrant(
-      order,
-      await unfinishedGrant(vendorId, planSlug, id),
-    );
-  }
-  return new Date(reserved);
-}
-
-/** The grant reference, or null when the vendor now holds a plan for the kit
- *  and nothing was granted. */
-async function grantOrder(
-  order: PlanOrder,
-  claimedAt: string,
-): Promise<string | null> {
-  const catalog = await loadPlanCatalog();
-  const plan = catalog.find((p) => p.slug === order.planSlug);
-  if (!plan) throw new Error(`plan ${order.planSlug} no longer exists`);
-  if (plan.kind === "event_pass") {
-    if (!plan.eventPass) throw new Error("event pass terms missing");
-    return grantEventPass(order, plan.eventPass);
-  }
-  const subs = await loadVendorSubscriptions(order.vendorId);
-  if (coveredByOtherPlan(subs, plan, catalog, Date.now())) return null;
-  const start = await fixPeriodStart(order, claimedAt);
-  const base = {
-    vendorId: order.vendorId,
-    plan,
-    interval: order.interval,
-    priceCents: order.amountCents,
-    periodStart: start,
-    renewalAnchor: start,
-  };
-  try {
-    return await grantSubscription({ ...base, founder: order.founder });
-  } catch (err) {
-    if (
-      !order.founder ||
-      !(err instanceof FounderCapError || err instanceof FounderClosedError)
-    ) {
-      throw err;
-    }
-    // The offer filled or closed between order and confirm. The vendor paid
-    // the founder amount for this period, so they get the period without the
-    // locked-for-life flag rather than a failed or repriced grant; admin sees
-    // the note and decides what to do about the renewal price.
-    await setProblem(
-      order.id,
-      "founder price was charged but the founder offer ended before the grant, so the plan was granted as non-founder at the amount paid; renew at the catalog price",
-    );
-    return grantSubscription({ ...base, founder: false });
-  }
-}
-
-async function release(order: PlanOrder, claimedAt: string): Promise<void> {
-  await releaseGrant(order.id, claimedAt).catch((err: unknown) => {
-    console.error("plan order release failed", order.id, err);
-  });
-}
-
-/** Grant an order this run has claimed at `claimedAt`. A failed or refused
- *  grant gives the claim back; once the plan is granted a retry would grant
- *  it twice, so a run that dies after granting leaves the claim for
- *  `reclaimStaleGrant`. False when nothing was granted. */
-async function grantClaimed(
-  order: PlanOrder,
-  claimedAt: string,
-): Promise<boolean> {
-  let grantRef: string | null;
-  try {
-    grantRef = await grantOrder(order, claimedAt);
-  } catch (err) {
-    await release(order, claimedAt);
-    throw err;
-  }
-  if (grantRef === null) {
-    const reason = "vendor already has an active plan for this kit";
-    console.error("plan order refused", order.id, reason);
-    await setProblem(order.id, reason);
-    await release(order, claimedAt);
-    return false;
-  }
-  try {
-    await markGranted(order.id, grantRef);
-  } catch (err) {
-    console.error("plan order granted, not recorded", order.id, grantRef, err);
-    throw err;
-  }
-  const email = await vendorEmail(order.vendorId).catch(() => null);
-  if (email) await syncVendorEntitlements({ id: order.vendorId, email });
-  return true;
 }
 
 export type ReconcileOutcome =
@@ -418,7 +249,8 @@ function mismatch(order: PlanOrder, remote: PaykitLookup): string | null {
   return null;
 }
 
-/** Store or clear paykit's disagreement; true when it disagrees. */
+/** Store or clear paykit's disagreement; true when it disagrees. Why a paid
+ *  order is stuck stays on it across runs, or every run would alert again. */
 async function recordMismatch(
   order: PlanOrder,
   remote: PaykitLookup,
@@ -426,10 +258,21 @@ async function recordMismatch(
   const conflict = mismatch(order, remote);
   if (conflict) {
     console.error("plan order mismatch", order.id, conflict);
-    await setProblem(order.id, conflict);
+    const paid =
+      ["claimed", "confirmed"].includes(remote.status) ||
+      ["paid_claimed", "confirmed"].includes(order.status);
+    if (paid) await markStuck(order, conflict);
+    else await setProblem(order.id, conflict);
     return true;
   }
-  if (order.problem) await setProblem(order.id, null);
+  const { problem } = order;
+  if (
+    problem &&
+    (!problem.startsWith(NOT_GRANTED) ||
+      problem.startsWith(`${NOT_GRANTED}PayKit `))
+  ) {
+    await setProblem(order.id, null);
+  }
   return false;
 }
 
@@ -531,28 +374,44 @@ export interface SweepResult {
   failed: number;
 }
 
-export const PAID_AFTER_CANCEL =
-  "paid after it was cancelled, refund or grant by hand";
-
 /** A cancelled order's PayNow page stays payable, so a payment on one is
- *  flagged for an admin. It is never granted and its status never changes.
- *  Returns how many checks failed. */
+ *  flagged for an admin. It is never granted and its status never changes. */
+async function flagIfPaid(order: PlanOrder): Promise<void> {
+  const remote = await lookupCheckout(order.id);
+  if (remote?.status !== "claimed" && remote?.status !== "confirmed") return;
+  if (await flagCancelledOrder(order.id, PAID_AFTER_CANCEL)) {
+    await notifyFounder(`Plan order ${order.id}: ${PAID_AFTER_CANCEL}`);
+  }
+}
+
+/** The cancelled orders to check: all of them in pages for the sweep, only the
+ *  newest few for one vendor's return visit. */
+async function* cancelledBatches(vendorId?: string) {
+  if (vendorId) {
+    yield await listVendorCancelledCheckouts(vendorId);
+    return;
+  }
+  let after: string | undefined;
+  for (;;) {
+    const page = await listCancelledCheckouts(after);
+    if (page.length === 0) return;
+    yield page;
+    after = page[page.length - 1].id;
+  }
+}
+
+/** Returns how many checks failed. */
 async function flagPaidCancelledOrders(vendorId?: string): Promise<number> {
   let failed = 0;
   try {
-    for (const order of await listCancelledCheckouts(vendorId)) {
-      if (order.problem === PAID_AFTER_CANCEL) continue;
-      try {
-        const remote = await lookupCheckout(order.id);
-        if (remote?.status !== "claimed" && remote?.status !== "confirmed") {
-          continue;
+    for await (const batch of cancelledBatches(vendorId)) {
+      for (const order of batch) {
+        try {
+          await flagIfPaid(order);
+        } catch (err) {
+          failed += 1;
+          console.error("cancelled order check failed", order.id, err);
         }
-        if (await flagCancelledOrder(order.id, PAID_AFTER_CANCEL)) {
-          await notifyFounder(`Plan order ${order.id}: ${PAID_AFTER_CANCEL}`);
-        }
-      } catch (err) {
-        failed += 1;
-        console.error("cancelled order check failed", order.id, err);
       }
     }
   } catch (err) {

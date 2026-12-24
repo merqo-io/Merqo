@@ -10,11 +10,19 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
 ## Contents
 
 - `flag.ts`: `planOrdersEnabled()`.
+- `problems.ts`: the `problem` texts that code depends on. `NOT_GRANTED` starts
+  the problem of a paid, ungranted order; `PAID_AFTER_CANCEL` and
+  `CLOSED_AS_REFUNDED` take a cancelled order out of the payment check.
 - `renewal.ts`: `renewalState(subs, planSlug, nowMs)` says whether a vendor can
   pay again for a plan (`none` for a first purchase, `contact` when paused or
   scheduled to change, `early` more than `RENEW_WINDOW_DAYS` before the end,
   then `due`, `grace`, `ended`) and `renewalStart` gives when the paid period
   begins. Shared by the service and the dashboard section.
+- `grant.ts`: grants a claimed order (subscription or event pass), records why
+  a paid one is stuck, and holds `STALE_CLAIM_MS`.
+- `close.ts`: `closeAsRefunded`.
+- `stuck-store.ts`: the writes for stuck and refunded orders
+  (`raiseStuckProblem`, `clearStuckProblem`, `closeAsRefundedOrder`).
 - `store.ts`: `merqo.plan_orders` reads and writes (migrations `0049`, `0059`).
   `listOwnOrders` uses the session client so RLS scopes it to the vendor; the
   rest use the service client. `transition` and `claimGrant` are conditional
@@ -30,7 +38,14 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   still-running event passes behind a vendor's granted orders' `grant_ref`s.
   `reservePeriodStart` fixes `period_start` (first writer wins, null when a
   unique index refuses it) before a subscription grant and
-  `replacePeriodStart` moves it for the claim holder only.
+  `replacePeriodStart` moves it for the claim holder only. `setProblem` never
+  writes to a cancelled order. `raiseStuckProblem` is true only for the run
+  that first made an order stuck, `clearStuckProblem` drops only that kind of
+  problem, and `closeAsRefundedOrder` is conditional on the caller's claim.
+  `markGranted` only records on a `confirmed` order. No update uses a root `or`
+  filter (PostgREST before 14.4 applies it to the returned row too).
+  `countOrdersSince` backs the daily limit. `listCancelledCheckouts` pages by
+  id for the sweep; `listVendorCancelledCheckouts` returns a vendor's newest 5.
   `listCancelledCheckouts` (at most 50, newest first) and
   `flagCancelledOrder` serve the paid-after-cancel check. `periodStartSupported` and `readPeriodStart` treat only
   Postgres `42703` and PostgREST `PGRST204` as "column not there yet".
@@ -62,14 +77,20 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   unfinished;
   pending orders older than 7 days expire but are still looked up, so a late
   payment grants; a PayKit answer whose amount or order reference differs is
-  refused and stored in `problem`; a founder order whose offer filled or closed before the grant is granted as a non-founder at the paid amount and flagged in `problem`), `confirmAndGrantOrder` (admin; see below),
+  refused and stored in `problem`; a paid order that is held, refused,
+  mismatched or whose grant throws is marked `not granted: ` and alerts the
+  founder once; a founder order whose offer filled or closed before the grant is granted as a non-founder at the paid amount and flagged in `problem`), `confirmAndGrantOrder` (admin; see below),
   `reconcileOpenOrders` (cron, return URL),
   `cancelOrder` (asks PayKit first and refuses a paid or claimed order),
+  `closeAsRefunded` (admin; takes the grant claim, refuses when a subscription
+  or event pass carries the order, then cancels it and frees its period start),
   `isStuckGrant` (claim past the stale window),
   `orderAmountCents`. `startPlanOrder` refuses a subscription plan for a kit
   covered by a different plan that has not run out, a same-plan renewal that is
   too early, paused, scheduled to change or (before `0059`) any renewal, and a
-  second order while one for the plan is paid or claimed; event passes are always allowed and are charged the catalog `priceCents`.
+  second order while one for the plan is paid or claimed. It also refuses a new
+  order once the vendor has created `DAILY_ORDER_LIMIT` (10) in 24 hours,
+  while still reusing a payable pending one; event passes are always allowed and are charged the catalog `priceCents`.
 - Tests: `renewal.test.ts`, `service.test.ts`, `store.test.ts` (including the error branch of every query).
 
 `confirmAndGrantOrder(id, { actor, onConfirmed })` returns a
@@ -97,7 +118,7 @@ It does not run for any refusal or `mismatch`.
 Every grant records its actor on the order row (`granted_by` of `cron`,
 `return` or `admin`, plus `granted_by_admin_id`). `admin_audit` needs an auth
 user, so cron and return grants have no row there; admin Check, Confirm payment, Retry grant
-and Cancel are audited.
+Cancel and Close as refunded are audited.
 
 Orders for the retired `starter` plan no longer exist: `0050` moves them to `qkit`, and `orderAmountCents` and `planKits` have no starter branch.
 

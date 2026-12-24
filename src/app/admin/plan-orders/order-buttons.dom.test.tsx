@@ -8,12 +8,14 @@ const m = vi.hoisted(() => ({
   confirm: vi.fn(),
   retry: vi.fn(),
   cancel: vi.fn(),
+  close: vi.fn(),
 }));
 vi.mock("./actions", () => ({
   checkPlanOrderAction: m.check,
   confirmPlanOrderAction: m.confirm,
   retryPlanOrderGrantAction: m.retry,
   cancelPlanOrderAction: m.cancel,
+  closeRefundedPlanOrderAction: m.close,
 }));
 
 import { OrderButtons } from "./order-buttons";
@@ -24,6 +26,7 @@ beforeEach(() => {
   m.confirm.mockResolvedValue({ success: true });
   m.retry.mockResolvedValue({ success: true });
   m.cancel.mockResolvedValue({ success: true });
+  m.close.mockResolvedValue({ success: true });
 });
 
 it("renders nothing for a closed order", () => {
@@ -84,4 +87,32 @@ it("backs out of the confirm step", async () => {
   await user.click(screen.getByRole("button", { name: "Not yet" }));
   expect(m.confirm).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Confirm payment" })).toBeTruthy();
+});
+
+it("offers closing as refunded only when the order allows it", () => {
+  const name = { name: "Close as refunded" };
+  const { rerender } = render(
+    <OrderButtons id="o1" open cancellable={false} stuck={false} />,
+  );
+  expect(screen.queryByRole("button", name)).toBeNull();
+  rerender(
+    <OrderButtons id="o1" open cancellable={false} stuck={false} closable />,
+  );
+  expect(screen.getByRole("button", name)).toBeTruthy();
+});
+
+it("says to refund first before closing", async () => {
+  const user = userEvent.setup();
+  render(
+    <OrderButtons id="o1" open cancellable={false} stuck={false} closable />,
+  );
+  await user.click(screen.getByRole("button", { name: "Close as refunded" }));
+  expect(
+    screen.getByText("Refund the vendor first. This does not move money."),
+  ).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Keep order" }));
+  expect(m.close).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Close as refunded" }));
+  await user.click(screen.getByRole("button", { name: "Yes, I refunded it" }));
+  await waitFor(() => expect(m.close).toHaveBeenCalledWith({ id: "o1" }));
 });

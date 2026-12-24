@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   reconcileOrder: vi.fn(),
   confirmAndGrantOrder: vi.fn(),
   cancelOrder: vi.fn(),
+  closeAsRefunded: vi.fn(),
   getOrder: vi.fn(),
   isStuckGrant: vi.fn(),
   revalidatePath: vi.fn(),
@@ -18,12 +19,16 @@ vi.mock("@/lib/plan-orders/service", () => ({
   cancelOrder: m.cancelOrder,
   isStuckGrant: m.isStuckGrant,
 }));
+vi.mock("@/lib/plan-orders/close", () => ({
+  closeAsRefunded: m.closeAsRefunded,
+}));
 vi.mock("@/lib/plan-orders/store", () => ({ getOrder: m.getOrder }));
 vi.mock("next/cache", () => ({ revalidatePath: m.revalidatePath }));
 
 import {
   cancelPlanOrderAction,
   checkPlanOrderAction,
+  closeRefundedPlanOrderAction,
   confirmPlanOrderAction,
   retryPlanOrderGrantAction,
 } from "./actions";
@@ -40,6 +45,7 @@ beforeEach(() => {
   m.confirmAndGrantOrder.mockResolvedValue("granted");
   m.cancelOrder.mockResolvedValue(true);
   m.isStuckGrant.mockReturnValue(true);
+  m.closeAsRefunded.mockResolvedValue("closed");
 });
 
 describe("confirmPlanOrderAction", () => {
@@ -229,5 +235,61 @@ describe("retryPlanOrderGrantAction", () => {
     vi.stubEnv("PLAN_ORDERS_ENABLED", "false");
     expect((await retryPlanOrderGrantAction({ id: ID })).success).toBe(false);
     expect(m.reconcileOrder).not.toHaveBeenCalled();
+  });
+});
+
+describe("closeRefundedPlanOrderAction", () => {
+  it("closes as the admin and audits it", async () => {
+    expect(await closeRefundedPlanOrderAction({ id: ID })).toEqual({
+      success: true,
+    });
+    expect(m.closeAsRefunded).toHaveBeenCalledWith(ID, {
+      by: "admin",
+      adminId: "admin-1",
+    });
+    expect(m.recordAudit).toHaveBeenCalledWith(
+      "admin-1",
+      "close_plan_order_as_refunded",
+      ID,
+      {},
+    );
+    expect(m.revalidatePath).toHaveBeenCalledWith("/admin/plan-orders");
+  });
+
+  it.each([
+    ["not_closable", /confirmed order/],
+    ["in_progress", /still in progress/],
+    ["delivered", /already has/],
+  ])("explains a %s refusal without auditing", async (outcome, message) => {
+    m.closeAsRefunded.mockResolvedValue(outcome);
+    const res = await closeRefundedPlanOrderAction({ id: ID });
+    expect(res.success === false && res.error).toMatch(message);
+    expect(m.recordAudit).not.toHaveBeenCalled();
+  });
+
+  it("does nothing with the flag off or a malformed id", async () => {
+    expect((await closeRefundedPlanOrderAction({ id: "nope" })).success).toBe(
+      false,
+    );
+    vi.stubEnv("PLAN_ORDERS_ENABLED", "false");
+    expect((await closeRefundedPlanOrderAction({ id: ID })).success).toBe(
+      false,
+    );
+    expect(m.closeAsRefunded).not.toHaveBeenCalled();
+  });
+
+  it("rejects a non-team caller before doing anything", async () => {
+    m.requireMerqoTeam.mockRejectedValue(new Error("redirect"));
+    await expect(closeRefundedPlanOrderAction({ id: ID })).rejects.toThrow();
+    expect(m.closeAsRefunded).not.toHaveBeenCalled();
+  });
+
+  it("says the order is not closed when closing fails", async () => {
+    m.closeAsRefunded.mockRejectedValue(new Error("down"));
+    const res = await closeRefundedPlanOrderAction({ id: ID });
+    expect(res.success === false && res.error).toMatch(
+      /NOT closed.*again now.*before the next check grants it/,
+    );
+    expect(m.recordAudit).not.toHaveBeenCalled();
   });
 });

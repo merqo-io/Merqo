@@ -12,6 +12,9 @@ the focused authorization regression files; they do not prove effective grants.
 
 ## Contents
 
+- `plan-orders-rest.test.ts`: the exception to the above. It runs the filtered
+  `plan_orders` updates against a real local PostgREST, and is skipped unless
+  `MERQO_E2E_AUTH=1` (CI's `e2e-admin` job, via `e2e/plan-orders-db.spec.ts`).
 - `0013_fix_loopkit_live_status_and_provision_secret.test.ts` — asserts the
   `status = 'live'` flip for `loopkit` and the new `provision_secret` column.
 - `0014_paykit_live_and_needs_setup_status.test.ts` — asserts the `status

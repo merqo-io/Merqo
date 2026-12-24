@@ -4,6 +4,7 @@ import { Button } from "@merqo/ui/primitives";
 import {
   cancelPlanOrderAction,
   checkPlanOrderAction,
+  closeRefundedPlanOrderAction,
   confirmPlanOrderAction,
   retryPlanOrderGrantAction,
 } from "./actions";
@@ -14,20 +15,24 @@ export function OrderButtons({
   cancellable,
   stuck,
   confirmable = false,
+  closable = false,
 }: {
   id: string;
   open: boolean;
   cancellable: boolean;
   stuck: boolean;
   confirmable?: boolean;
+  closable?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [closing, setClosing] = useState(false);
 
   function run(action: typeof checkPlanOrderAction) {
     setError(null);
     setConfirming(false);
+    setClosing(false);
     startTransition(async () => {
       const res = await action({ id });
       if (!res.success) setError(res.error);
@@ -101,6 +106,42 @@ export function OrderButtons({
           Cancel
         </Button>
       )}
+      {closable &&
+        (closing ? (
+          <>
+            <span className="text-xs">
+              Refund the vendor first. This does not move money.
+            </span>
+            <Button
+              type="button"
+              size="xs"
+              variant="destructive"
+              disabled={pending}
+              onClick={() => run(closeRefundedPlanOrderAction)}
+            >
+              Yes, I refunded it
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              disabled={pending}
+              onClick={() => setClosing(false)}
+            >
+              Keep order
+            </Button>
+          </>
+        ) : (
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            disabled={pending}
+            onClick={() => setClosing(true)}
+          >
+            Close as refunded
+          </Button>
+        ))}
       {error && <span className="text-xs text-destructive">{error}</span>}
     </div>
   );

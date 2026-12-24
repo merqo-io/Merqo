@@ -5,6 +5,7 @@ import { requireMerqoTeam } from "@/lib/team";
 import { planOrdersEnabled } from "@/lib/plan-orders/flag";
 import { listRecentOrders, vendorEmail } from "@/lib/plan-orders/store";
 import { isStuckGrant } from "@/lib/plan-orders/service";
+import { CLOSED_AS_REFUNDED } from "@/lib/plan-orders/problems";
 import { PagedList } from "../paged-list";
 import { OrderButtons } from "./order-buttons";
 import { intervalLabel, planLabel, shortRef, statusLabel } from "./order-label";
@@ -22,6 +23,14 @@ const STATUS_VARIANT: Record<string, "success" | "warning" | "muted"> = {
   granted: "success",
   cancelled: "muted",
 };
+
+function ProblemLine({ problem }: { problem: string | null }) {
+  if (!problem) return null;
+  if (problem === CLOSED_AS_REFUNDED) {
+    return <p className="text-xs text-muted-foreground">Closed as refunded.</p>;
+  }
+  return <p className="text-xs text-destructive">Needs attention: {problem}</p>;
+}
 
 export default async function PlanOrdersPage() {
   await requireMerqoTeam();
@@ -83,11 +92,7 @@ export default async function PlanOrdersPage() {
                     Paid, but the grant did not finish. Retry it.
                   </p>
                 ) : null}
-                {o.problem ? (
-                  <p className="text-xs text-destructive">
-                    Needs attention: {o.problem}
-                  </p>
-                ) : null}
+                <ProblemLine problem={o.problem} />
               </div>
               <OrderButtons
                 id={o.id}
@@ -97,6 +102,9 @@ export default async function PlanOrdersPage() {
                 stuck={isStuckGrant(o)}
                 confirmable={o.status === "paid_claimed"}
                 cancellable={["pending", "paid_claimed"].includes(o.status)}
+                closable={
+                  o.status === "confirmed" && (!o.grantedAt || isStuckGrant(o))
+                }
               />
             </ElevatedCard>
           ))}

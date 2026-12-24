@@ -12,6 +12,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A plan entitlement that a kit missed now reaches it without an admin: the push retries once on a network error, 429 or 5xx, a new daily cron (`/api/cron/entitlements`, 03:00 UTC) re-sends failed, changed, skipped and never-sent entitlements (leaving a kit that is down alone for the rest of the run), and a vendor's hub sync re-sends their failed ones, including a kit they have just joined.
 - StockKit copy on the site now describes what the kit does (stock in and out, unit cost, total stock value, low-stock flag) and no longer claims per-dish or ingredient cost breakdowns.
 - The CI workflow token is limited to `contents: read`.
+- Fixed: a paid PayNow order that was not granted (held, refused, PayKit mismatch or a failed grant) now alerts the founder once; the cancelled-order payment check covers every order in its window instead of the newest 50; and a vendor can start at most 10 plan orders in 24 hours.
+- An admin who has refunded a confirmed, ungranted plan order by hand can close it with "Close as refunded" on Plan orders. It moves no money.
 - A vendor can renew a PayNow plan from the dashboard in its last 7 days, in grace or after it ends, at their founder price if they hold one. An early renewal starts when the current period ends. Needs migration `0059`, applied by hand; until then a renewal is refused before payment.
 - Fixed: a founder's renewal was refused once the founder offer closed (migration `0059`), a second order could be opened while one was awaiting confirmation, and a pending order kept an old price. A payment on a cancelled order is now flagged for an admin, and two tabs can no longer open two payable orders.
 - Founders copy on the waitlist, FAQ, Which plan and dashboard plan pages now says Pro at S$14.90 a month, locked in while you stay subscribed, with "Limited spots" instead of a spot count, a "first 20" cap or "for life".
@@ -23,6 +25,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `POST /api/merqo/vendor-connect-status`: a kit asks whether a vendor has connected Telegram and gets `{ ok, linked }`, never the chat id.
+- `POST /api/merqo/notify-vendor` takes an optional `button` (`{ text, url }`, https on `merqo.io` or a subdomain only) and now answers `sent` from the send result, with `reason` `not_linked`, `lookup_failed` or `rejected` when it is `false`.
 - `POST /api/merqo/notify-founder` accepts `kind: "print_failure"` (vendor id, label count, failure reason; no free text), so PrintKit can tell the founder on Telegram that a vendor's labels are failing.
 - The vendor dashboard shows a PrintKit tile with the vendor's own print stats and an "Open PrintKit" button, for vendors PrintKit reports stats for. It has no plan badge or upgrade button, since printing comes with the QKit plan, and it stays hidden until PrintKit serves `/api/merqo/vendor-metrics`.
 - A vendor can no longer get a second 30-day Pro trial by signing up with a new email: the daily trial run now reads the PayNow UEN or mobile from PayKit and blocks a trial whose PayNow ID already had one (only against trials started after this release; nothing is backfilled). Needs migration `0057` applied before deploy

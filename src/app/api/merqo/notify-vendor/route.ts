@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { guardBearerRoute } from "@/lib/bearer-guard";
+import { merqoButtonSchema } from "@/lib/merqo-button";
 import { TELEGRAM_MESSAGE_MAX } from "@/lib/telegram-limits";
 import { createServiceClient } from "@/lib/supabase/server";
 import { sendTelegramMessage } from "@/lib/telegram";
@@ -10,6 +11,7 @@ export const revalidate = 0;
 const bodySchema = z.object({
   vendor_id: z.uuid(),
   message: z.string().min(1).max(TELEGRAM_MESSAGE_MAX),
+  button: merqoButtonSchema.optional(),
 });
 
 /**
@@ -18,10 +20,9 @@ const bodySchema = z.object({
  * to that vendor — the Phase A2 replacement for each kit's own per-kit
  * vendor-alert bot. Simpler than `notify-customer`: one lookup key
  * (`vendor_id`), no dual mode, nothing to clear (a vendor's link is a
- * standing connection, not a single-use ref). Never throws to its caller
- * in a way that could look like a hard failure to retry — a missing link
- * or a lookup error is a silent `{ ok: true, sent: false }`, same rule as
- * `notify-customer`.
+ * standing connection, not a single-use ref). A valid call always gets a
+ * 200, so the kit's own event never fails over an alert; `sent` and `reason`
+ * tell a kit that wants to retry what happened.
  */
 export async function POST(request: Request): Promise<Response> {
   const rejected = await guardBearerRoute(request, "notify-vendor");
@@ -41,7 +42,7 @@ export async function POST(request: Request): Promise<Response> {
       { status: 400 },
     );
   }
-  const { vendor_id, message } = parsed.data;
+  const { vendor_id, message, button } = parsed.data;
 
   const supabase = await createServiceClient();
   const { data, error } = await supabase
@@ -55,12 +56,19 @@ export async function POST(request: Request): Promise<Response> {
       "notify-vendor: vendor_telegram lookup failed",
       error.message,
     );
-    return NextResponse.json({ ok: true, sent: false });
+    return NextResponse.json({
+      ok: true,
+      sent: false,
+      reason: "lookup_failed",
+    });
   }
   if (!data) {
-    return NextResponse.json({ ok: true, sent: false });
+    return NextResponse.json({ ok: true, sent: false, reason: "not_linked" });
   }
 
-  await sendTelegramMessage(data.chat_id, message);
+  const sent = await sendTelegramMessage(data.chat_id, message, button);
+  if (!sent) {
+    return NextResponse.json({ ok: true, sent: false, reason: "rejected" });
+  }
   return NextResponse.json({ ok: true, sent: true });
 }
