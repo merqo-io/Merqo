@@ -4,7 +4,8 @@ merqo runs one Telegram bot. It sends customer order and reward updates,
 vendor alerts and founder alerts (Feedback and Get-help sheets). No other kit
 holds a bot token; kits call merqo's `/api/merqo/notify-customer` and
 `/api/merqo/notify-vendor` instead (and `/api/merqo/notify-founder` for
-founder alerts, below).
+founder alerts, below). A kit can ask
+`/api/merqo/vendor-connect-status` whether a vendor is connected.
 
 First-time setup steps are in [DEPLOY.md](DEPLOY.md) (Customer Telegram connect
 and Founder Telegram alerts). This file covers running the bot after that.

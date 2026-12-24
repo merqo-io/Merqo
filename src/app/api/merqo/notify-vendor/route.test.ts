@@ -6,7 +6,7 @@ vi.mock("@/lib/customer-notify-auth", () => ({
     customerNotifySecretOk(...args),
 }));
 
-const sendTelegramMessage = vi.fn().mockResolvedValue(undefined);
+const sendTelegramMessage = vi.fn();
 vi.mock("@/lib/telegram", () => ({
   sendTelegramMessage: (...args: unknown[]) => sendTelegramMessage(...args),
 }));
@@ -45,7 +45,8 @@ beforeEach(() => {
   customerNotifySecretOk.mockReturnValue(true);
   maybeSingleResult = { data: null, error: null };
   from.mockClear();
-  sendTelegramMessage.mockClear();
+  sendTelegramMessage.mockReset();
+  sendTelegramMessage.mockResolvedValue(true);
 });
 
 describe("POST /api/merqo/notify-vendor", () => {
@@ -81,7 +82,11 @@ describe("POST /api/merqo/notify-vendor", () => {
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json).toEqual({ ok: true, sent: true });
-    expect(sendTelegramMessage).toHaveBeenCalledWith(4242, "New order placed!");
+    expect(sendTelegramMessage).toHaveBeenCalledWith(
+      4242,
+      "New order placed!",
+      undefined,
+    );
   });
 
   it("is a silent 200 (no send, no error) when the vendor has no linked chat", async () => {
@@ -91,7 +96,7 @@ describe("POST /api/merqo/notify-vendor", () => {
     );
     expect(res.status).toBe(200);
     const json = await res.json();
-    expect(json).toEqual({ ok: true, sent: false });
+    expect(json).toEqual({ ok: true, sent: false, reason: "not_linked" });
     expect(sendTelegramMessage).not.toHaveBeenCalled();
   });
 
@@ -102,7 +107,53 @@ describe("POST /api/merqo/notify-vendor", () => {
     );
     expect(res.status).toBe(200);
     const json = await res.json();
-    expect(json).toEqual({ ok: true, sent: false });
+    expect(json).toEqual({ ok: true, sent: false, reason: "lookup_failed" });
+    expect(sendTelegramMessage).not.toHaveBeenCalled();
+  });
+
+  it("reports rejected when the send returns false", async () => {
+    maybeSingleResult = { data: { chat_id: 4242 }, error: null };
+    sendTelegramMessage.mockResolvedValue(false);
+    const res = await POST(
+      makeRequest({ vendor_id: VENDOR_ID, message: "Low stock" }),
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      ok: true,
+      sent: false,
+      reason: "rejected",
+    });
+  });
+
+  it("passes a merqo.io button through to the send", async () => {
+    maybeSingleResult = { data: { chat_id: 4242 }, error: null };
+    const button = {
+      text: "Open StockKit",
+      url: "https://stockkit.merqo.io/dashboard",
+    };
+    const res = await POST(
+      makeRequest({ vendor_id: VENDOR_ID, message: "Low stock", button }),
+    );
+    expect(await res.json()).toEqual({ ok: true, sent: true });
+    expect(sendTelegramMessage).toHaveBeenCalledWith(4242, "Low stock", button);
+  });
+
+  it.each([
+    "http://merqo.io",
+    "https://merqo.io.evil.com",
+    "https://evilmerqo.io",
+    "https://user@merqo.io",
+    "not a url",
+  ])("400s on a button URL of %s", async (url) => {
+    const res = await POST(
+      makeRequest({
+        vendor_id: VENDOR_ID,
+        message: "Low stock",
+        button: { text: "Open", url },
+      }),
+    );
+    expect(res.status).toBe(400);
+    expect(from).not.toHaveBeenCalled();
     expect(sendTelegramMessage).not.toHaveBeenCalled();
   });
 });

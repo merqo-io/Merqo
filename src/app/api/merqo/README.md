@@ -25,6 +25,8 @@ QKit/LoopKit), for the legal-acceptance gate rather than Telegram.
   README.
 - `vendor-connect-token/` — mints a standing Telegram deep-link token for
   a vendor's own activity alerts; see its own README.
+- `vendor-connect-status/` — read-only `{ ok, linked }` check for whether a
+  vendor has connected Telegram; see its own README.
 - `notify-vendor/` — fires a Telegram notification for a vendor who's
   already connected, once the underlying event happens; see its own
   README.
@@ -50,7 +52,8 @@ own doc comment). `customer-connect-token`/`vendor-connect-token` write
 resolved by `../telegram/webhook/route.ts`'s `/start` handler.
 `notify-customer` reads `merqo.customers` (via the
 `claim_customer_by_notify_ref`/`find_customer_telegram_by_phone` RPCs);
-`notify-vendor` reads `merqo.vendor_telegram` directly. Both notify routes
+`notify-vendor` and `vendor-connect-status` read `merqo.vendor_telegram`
+directly. Both notify routes
 (and `notify-founder`, which sends to the env founder chat and reads no table)
 call `@/lib/telegram`'s `sendTelegramMessage`.
 
