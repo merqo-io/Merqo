@@ -137,12 +137,12 @@ export const KITS: Kit[] = [
     slug: "stockkit",
     name: "StockKit",
     outcome: "Know your stock",
-    tagline: "Track stock in and out, and know what each dish really costs.",
+    tagline: "Track stock in and out, and know what your stock is worth.",
     description:
-      "Keep a count of what's on your shelves or in your kitchen, and see the true cost of every dish or product, so you know what's actually making you money.",
+      "Keep a running count of what you have, log restocks and waste, and see what your stock is worth and what is running low.",
     features: [
       "Stock in and out",
-      "Ingredient and product cost breakdown",
+      "Unit cost and total stock value",
       "Low-stock flag on your dashboard",
     ],
     status: "early-access",
