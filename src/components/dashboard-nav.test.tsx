@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DashboardNav } from "./dashboard-nav";
@@ -29,6 +29,20 @@ vi.mock("@/app/actions/support", () => ({
 }));
 vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
 vi.mock("next/navigation", () => ({ usePathname: () => mocks.pathname() }));
+
+// Decorations follow the calendar, so the clock is pinned: ORDINARY_DAY by
+// default, CHRISTMAS_DAY where a run is wanted.
+const ORDINARY_DAY = new Date("2027-04-15T04:00:00Z");
+const CHRISTMAS_DAY = new Date("2026-12-10T04:00:00Z");
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(ORDINARY_DAY);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const LINKS = [
   { href: "/admin", label: "Overview" },
@@ -323,5 +337,56 @@ describe("AccountMenu", () => {
     await waitFor(() =>
       expect(toastErrorMock).toHaveBeenCalledWith("Network error"),
     );
+  });
+});
+
+describe("DashboardNav festive decorations", () => {
+  beforeEach(() => {
+    vi.setSystemTime(CHRISTMAS_DAY);
+  });
+
+  // Only the vendor layout passes `now`; the admin console leaves it out.
+  const openMenu = async (now?: string) => {
+    const user = userEvent.setup();
+    const view = render(
+      <DashboardNav
+        accountLabel="Kopi & Co"
+        homeHref="/dashboard"
+        homeLabel="merqo dashboard home"
+        navLinks={LINKS}
+        now={now}
+      />,
+    );
+    await user.pointer({
+      keys: "[TouchA]",
+      target: screen.getByRole("button", { name: /account menu/i }),
+    });
+    return view;
+  };
+  const row = () =>
+    screen.queryByRole("menuitem", { name: /Festive decorations/ });
+
+  it("offers the choice and hangs the ornament during a run", async () => {
+    const { container } = await openMenu(CHRISTMAS_DAY.toISOString());
+
+    expect(row()).toHaveTextContent("Subtle");
+    expect(container.querySelector(".festive-beside")).not.toBeNull();
+  });
+
+  it("offers nothing outside a run", async () => {
+    vi.setSystemTime(ORDINARY_DAY);
+    const { container } = await openMenu(ORDINARY_DAY.toISOString());
+
+    expect(screen.getByRole("menuitem", { name: /Theme/ })).toBeInTheDocument();
+    expect(row()).toBeNull();
+    expect(container.querySelector(".festive-beside")).toBeNull();
+  });
+
+  it("stays plain for the admin console, even during a run", async () => {
+    const { container } = await openMenu();
+
+    expect(screen.getByRole("menuitem", { name: /Theme/ })).toBeInTheDocument();
+    expect(row()).toBeNull();
+    expect(container.querySelector(".festive-beside")).toBeNull();
   });
 });

@@ -120,3 +120,5 @@ The kit card outline is a `ring-1 ring-foreground/5` token ring, and its badges 
 The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. `loading.tsx` uses `Skeleton` and the shared `ListSkeleton`.
 
 Small labels use `text-xs`, the 12px floor, not an arbitrary size below it.
+
+During a festival run the layout adds the shared festive decorations: `FestiveStrip` under the nav, `FestiveBackdrop` as the last child of `<main>` (a flex column so the pattern can fill a short page, a block in print) and, through the nav's `now` prop, the ornament beside the wordmark and the account menu's "Festive decorations" choice. One server instant feeds all three so the server HTML already holds them. Outside a run nothing is rendered.
