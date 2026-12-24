@@ -15,6 +15,8 @@ import {
   replacePeriodStart,
   listCancelledCheckouts,
   flagCancelledOrder,
+  listVendorCancelledCheckouts,
+  countOrdersSince,
   periodStartSupported,
   readPeriodStart,
   reservePeriodStart,
@@ -32,6 +34,11 @@ import {
   transition,
   vendorEmail,
 } from "./store";
+import {
+  clearStuckProblem,
+  closeAsRefundedOrder,
+  raiseStuckProblem,
+} from "./stuck-store";
 
 /** A thenable query builder that records every call made on it. */
 function builder(result: { data: unknown; error: unknown }) {
@@ -50,6 +57,7 @@ function builder(result: { data: unknown; error: unknown }) {
     "lte",
     "gte",
     "gt",
+    "like",
     "not",
     "neq",
     "order",
@@ -63,6 +71,16 @@ function builder(result: { data: unknown; error: unknown }) {
     };
   }
   return { client: { from: () => q }, calls };
+}
+
+/** One result per update, in order. */
+function updates(...rows: unknown[][]) {
+  const made = rows.map((data) => builder({ data, error: null }));
+  let next = 0;
+  m.createServiceClient.mockResolvedValue({
+    from: () => made[next++].client.from(),
+  });
+  return () => made.flatMap((q) => q.calls);
 }
 
 beforeEach(() => vi.clearAllMocks());
@@ -492,30 +510,152 @@ describe("period start", () => {
 });
 
 describe("cancelled checkouts", () => {
-  it("reads a bounded set of recent cancelled orders with a page", async () => {
+  const UNCHECKED =
+    'problem.is.null,problem.not.in.("paid after it was cancelled, refund or grant by hand","closed as refunded")';
+
+  it("reads a vendor's newest five that are not yet settled", async () => {
     const q = builder({ data: [], error: null });
     m.createServiceClient.mockResolvedValue(q.client);
-    expect(await listCancelledCheckouts("v1")).toEqual([]);
+    expect(await listVendorCancelledCheckouts("v1")).toEqual([]);
     expect(q.calls).toContainEqual(["eq", ["status", "cancelled"]]);
     expect(q.calls).toContainEqual([
       "not",
       ["paykit_transaction_id", "is", null],
     ]);
-    expect(q.calls).toContainEqual(["limit", [50]]);
+    expect(q.calls).toContainEqual(["or", [UNCHECKED]]);
+    expect(q.calls).toContainEqual([
+      "order",
+      ["created_at", { ascending: false }],
+    ]);
+    expect(q.calls).toContainEqual(["limit", [5]]);
     expect(q.calls).toContainEqual(["eq", ["vendor_id", "v1"]]);
   });
 
-  it("reports whether this run set the problem", async () => {
-    const q = builder({ data: [{ id: "o1" }], error: null });
+  it("pages every vendor's by id, back 37 days", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-24T00:00:00Z") });
+    const q = builder({ data: [], error: null });
     m.createServiceClient.mockResolvedValue(q.client);
-    expect(await flagCancelledOrder("o1", "late, payment")).toBe(true);
+    await listCancelledCheckouts("o9");
+    vi.useRealTimers();
     expect(q.calls).toContainEqual([
-      "or",
-      ['problem.is.null,problem.neq."late, payment"'],
+      "gte",
+      ["created_at", "2026-11-17T00:00:00.000Z"],
     ]);
-    m.createServiceClient.mockResolvedValue(
-      builder({ data: [], error: null }).client,
-    );
+    expect(q.calls).toContainEqual(["or", [UNCHECKED]]);
+    expect(q.calls).toContainEqual(["order", ["id", { ascending: true }]]);
+    expect(q.calls).toContainEqual(["gt", ["id", "o9"]]);
+  });
+
+  it("flags an order with no problem", async () => {
+    const calls = updates([{ id: "o1" }]);
+    expect(await flagCancelledOrder("o1", "late, payment")).toBe(true);
+    expect(calls()).toContainEqual(["is", ["problem", null]]);
+    expect(calls().some(([name]) => name === "or")).toBe(false);
+  });
+
+  it("flags an order holding another problem", async () => {
+    const calls = updates([], [{ id: "o1" }]);
+    expect(await flagCancelledOrder("o1", "late, payment")).toBe(true);
+    expect(calls()).toContainEqual(["neq", ["problem", "late, payment"]]);
+    expect(calls().some(([name]) => name === "or")).toBe(false);
+  });
+
+  it("reports an order already flagged", async () => {
+    updates([], []);
     expect(await flagCancelledOrder("o1", "late")).toBe(false);
+  });
+});
+
+describe("stuck orders", () => {
+  const problem = "not granted: waiting";
+
+  it("raises the problem on an open order with none", async () => {
+    const calls = updates([{ id: "o1" }]);
+    expect(await raiseStuckProblem("o1", problem)).toBe(true);
+    expect(calls()).toContainEqual(["update", [{ problem }]]);
+    expect(calls()).toContainEqual([
+      "not",
+      ["status", "in", "(granted,cancelled)"],
+    ]);
+    expect(calls()).toContainEqual(["is", ["problem", null]]);
+    expect(calls().some(([name]) => name === "or")).toBe(false);
+  });
+
+  it("raises it over a note", async () => {
+    const calls = updates([], [{ id: "o1" }]);
+    expect(await raiseStuckProblem("o1", problem)).toBe(true);
+    expect(calls()).toContainEqual([
+      "not",
+      ["problem", "like", "not granted: %"],
+    ]);
+    expect(calls().some(([name]) => name === "or")).toBe(false);
+  });
+
+  it("only rewrites the reason of one already stuck", async () => {
+    const calls = updates([], [], []);
+    expect(await raiseStuckProblem("o1", problem)).toBe(false);
+    expect(calls()).toContainEqual(["like", ["problem", "not granted: %"]]);
+    expect(calls().some(([name]) => name === "or")).toBe(false);
+  });
+
+  it("throws when the write fails", async () => {
+    m.createServiceClient.mockResolvedValue(
+      builder({ data: null, error: { message: "boom" } }).client,
+    );
+    await expect(raiseStuckProblem("o1", problem)).rejects.toThrow("boom");
+    await expect(clearStuckProblem("o1")).rejects.toThrow("boom");
+    await expect(closeAsRefundedOrder("o1", "t", true)).rejects.toThrow("boom");
+    await expect(countOrdersSince("v1", "t")).rejects.toThrow("boom");
+  });
+
+  it("clears only a not-granted problem", async () => {
+    const q = builder({ data: null, error: null });
+    m.createServiceClient.mockResolvedValue(q.client);
+    await clearStuckProblem("o1");
+    expect(q.calls).toContainEqual(["like", ["problem", "not granted: %"]]);
+  });
+
+  it("does not overwrite the problem of a cancelled order", async () => {
+    const q = builder({ data: null, error: null });
+    m.createServiceClient.mockResolvedValue(q.client);
+    await setProblem("o1", null);
+    expect(q.calls).toContainEqual(["neq", ["status", "cancelled"]]);
+  });
+
+  it.each([
+    [true, { period_start: null }],
+    [false, {}],
+  ])(
+    "closes under the claim, freeing the period start (column: %s)",
+    async (hasColumn, extra) => {
+      const q = builder({ data: [{ id: "o1" }], error: null });
+      m.createServiceClient.mockResolvedValue(q.client);
+      expect(await closeAsRefundedOrder("o1", "claim", hasColumn)).toBe(true);
+      expect(q.calls).toContainEqual([
+        "update",
+        [
+          {
+            status: "cancelled",
+            problem: "closed as refunded",
+            granted_at: null,
+            granted_by: null,
+            granted_by_admin_id: null,
+            ...extra,
+          },
+        ],
+      ]);
+      expect(q.calls).toContainEqual(["eq", ["status", "confirmed"]]);
+      expect(q.calls).toContainEqual(["eq", ["granted_at", "claim"]]);
+    },
+  );
+
+  it("counts the vendor's orders since a time", async () => {
+    const q = builder({ count: 3, error: null } as never);
+    m.createServiceClient.mockResolvedValue(q.client);
+    expect(await countOrdersSince("v1", "2026-12-23T00:00:00Z")).toBe(3);
+    expect(q.calls).toContainEqual([
+      "gte",
+      ["created_at", "2026-12-23T00:00:00Z"],
+    ]);
   });
 });

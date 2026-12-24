@@ -11,6 +11,7 @@ import {
   isStuckGrant,
   reconcileOrder,
 } from "@/lib/plan-orders/service";
+import { closeAsRefunded } from "@/lib/plan-orders/close";
 import { getOrder } from "@/lib/plan-orders/store";
 
 const GENERIC_ERROR = "Could not check that. Try again.";
@@ -142,5 +143,47 @@ export async function cancelPlanOrderAction(
   } catch (err) {
     console.error("cancelPlanOrderAction failed", err);
     return { success: false, error: GENERIC_ERROR };
+  }
+}
+
+const NOT_CLOSED =
+  "The order is NOT closed. Close it as refunded again now, before the next check grants it.";
+
+const CLOSE_REFUSALS = {
+  not_closable:
+    "Only a confirmed order that was not granted can be closed as refunded.",
+  in_progress: "That grant is still in progress. Try again in a few minutes.",
+  delivered:
+    "The vendor already has what this order paid for. Use Check payment or Retry grant instead.",
+};
+
+export async function closeRefundedPlanOrderAction(
+  input: z.input<typeof idSchema>,
+): Promise<ActionResult> {
+  const { user } = await requireMerqoTeam();
+  const parsed = idSchema.safeParse(input);
+  if (!planOrdersEnabled() || !parsed.success) {
+    return { success: false, error: GENERIC_ERROR };
+  }
+  try {
+    const outcome = await closeAsRefunded(parsed.data.id, {
+      by: "admin",
+      adminId: user.id,
+    });
+    if (outcome !== "closed") {
+      return { success: false, error: CLOSE_REFUSALS[outcome] };
+    }
+    await recordAudit(
+      user.id,
+      "close_plan_order_as_refunded",
+      parsed.data.id,
+      {},
+    );
+    revalidatePath("/admin/plan-orders");
+    return { success: true };
+  } catch (err) {
+    console.error("closeRefundedPlanOrderAction failed", err);
+    // The order stays confirmed, so the next check would grant it.
+    return { success: false, error: NOT_CLOSED };
   }
 }
