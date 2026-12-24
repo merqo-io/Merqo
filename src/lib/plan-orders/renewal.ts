@@ -5,6 +5,12 @@ import type { SubscriptionRow } from "@/lib/entitlements/store";
 export const RENEW_WINDOW_DAYS = 7;
 
 const DAY_MS = 86_400_000;
+const SGT_OFFSET_MS = 8 * 3_600_000;
+
+/** Singapore midnight at the start of the day `ms` falls on there. */
+function sgMidnight(ms: number): number {
+  return Math.floor((ms + SGT_OFFSET_MS) / DAY_MS) * DAY_MS - SGT_OFFSET_MS;
+}
 
 export function sgDate(value: string | number): string {
   return new Intl.DateTimeFormat("en-SG", {
@@ -48,7 +54,8 @@ export function renewalState(
   if (phase.kind === "grace") {
     return { kind: "grace", graceEndMs: endMs + GRACE_DAYS * DAY_MS };
   }
-  const opensMs = endMs - RENEW_WINDOW_DAYS * DAY_MS;
+  // The vendor is told a date, so the window opens as that date begins.
+  const opensMs = sgMidnight(endMs - RENEW_WINDOW_DAYS * DAY_MS);
   return nowMs < opensMs
     ? { kind: "early", endMs, opensMs }
     : { kind: "due", endMs };

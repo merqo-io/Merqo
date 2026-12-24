@@ -22,6 +22,7 @@ import {
 import {
   listActivePasses,
   listOwnOrders,
+  periodStartSupported,
   type ActivePass,
   type PlanOrder,
 } from "@/lib/plan-orders/store";
@@ -92,14 +93,20 @@ function subscriptionLine(
   }
 }
 
-function renewalCopy(state: RenewalState): string | null {
+/** `canRenew` is false while a renewal would be refused at the server, so the
+ *  text then asks for nothing. */
+function renewalCopy(state: RenewalState, canRenew: boolean): string | null {
   switch (state.kind) {
     case "contact":
       return "Contact us to change or renew this plan.";
     case "early":
-      return earlyRenewalCopy(state.endMs, state.opensMs);
-    case "due":
-      return `Active until ${sgDate(state.endMs)}. Renew now to keep it going.`;
+      return canRenew
+        ? earlyRenewalCopy(state.endMs, state.opensMs)
+        : `Active until ${sgDate(state.endMs)}.`;
+    case "due": {
+      const until = `Active until ${sgDate(state.endMs)}.`;
+      return canRenew ? `${until} Renew now to keep it going.` : until;
+    }
     case "grace":
       return `Renewal due. Your plan stays on until ${sgDate(state.graceEndMs)}.`;
     case "ended":
@@ -143,7 +150,12 @@ export async function PlanOrdersSection({ vendorId }: { vendorId: string }) {
   let orders: PlanOrder[] = [];
   let subs: SubscriptionRow[] = [];
   let spotsLeft = 0;
+  let canRenew = true;
   const nowMs = readNow();
+  const stateOf = (p: { slug: string; kind: string }): RenewalState =>
+    p.kind === "event_pass"
+      ? { kind: "none" }
+      : renewalState(subs, p.slug, nowMs);
   try {
     const [catalog, ownOrders, ownSubs, offer] = await Promise.all([
       loadPlanCatalog(),
@@ -176,6 +188,9 @@ export async function PlanOrdersSection({ vendorId }: { vendorId: string }) {
         },
       ];
     });
+    if (plans.some((p) => stateOf(p).kind !== "none")) {
+      canRenew = await periodStartSupported();
+    }
   } catch (err) {
     console.error("plan orders section failed", err);
     return null;
@@ -221,14 +236,13 @@ export async function PlanOrdersSection({ vendorId }: { vendorId: string }) {
     }
   }
   const rows = plans.map((p) => {
-    const state: RenewalState =
-      p.kind === "event_pass"
-        ? { kind: "none" }
-        : renewalState(subs, p.slug, nowMs);
+    const state = stateOf(p);
     return {
       plan: p,
-      note: renewalCopy(state),
-      payable: state.kind !== "early" && state.kind !== "contact",
+      note: renewalCopy(state, canRenew),
+      payable:
+        state.kind === "none" ||
+        (canRenew && state.kind !== "early" && state.kind !== "contact"),
     };
   });
 

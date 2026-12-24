@@ -38,6 +38,9 @@ export interface GrantActor {
 }
 
 const LATE_PAYMENT_DAYS = 30;
+/** 30 days after a cancel, plus the 7 an order can stay pending before it. */
+const CANCELLED_CHECK_DAYS = 37;
+const CANCELLED_CHECK_LIMIT = 50;
 
 const COLUMNS =
   "id, vendor_id, plan_slug, amount_cents, interval, founder, status, paykit_transaction_id, pay_url, grant_ref, created_at, confirmed_at, granted_at, granted_by, granted_by_admin_id, problem";
@@ -392,30 +395,55 @@ export async function readPeriodStart(
 
 /** Fix the start of the period this order pays for, before granting it, so a
  *  retry after a crash writes the same period. The first write wins and is the
- *  one returned. */
+ *  one returned. Null when a unique index refuses it: another order for the
+ *  plan is being granted, or already holds that start. */
 export async function reservePeriodStart(
   id: string,
   candidate: string,
-): Promise<string> {
+): Promise<string | null> {
   const supabase = await createServiceClient();
   const { error } = await supabase
     .from("plan_orders")
     .update({ period_start: candidate })
     .eq("id", id)
     .is("period_start", null);
-  if (error) throw new Error(`plan order period: ${error.message}`);
+  if (error) {
+    if (error.code === "23505") return null;
+    throw new Error(`plan order period: ${error.message}`);
+  }
   const start = await readPeriodStart(id);
   if (!start) throw new Error("plan order period: no period start");
   return start;
 }
 
-/** True when another paid order for the plan has a period start fixed but no
- *  recorded grant. Granting past it would let its retry overwrite this one. */
-export async function otherGrantUnfinished(
+/** Move a fixed period start. Only the run holding the claim taken at
+ *  `claimedAt` may; any other throws. */
+export async function replacePeriodStart(
+  id: string,
+  claimedAt: string,
+  start: string,
+): Promise<void> {
+  const supabase = await createServiceClient();
+  const { data, error } = await supabase
+    .from("plan_orders")
+    .update({ period_start: start })
+    .eq("id", id)
+    .eq("granted_at", claimedAt)
+    .select("id");
+  if (error) throw new Error(`plan order period: ${error.message}`);
+  if ((data ?? []).length === 0) {
+    throw new Error("plan order period: claim no longer held");
+  }
+}
+
+/** The id of another paid order for the plan that has a period start fixed but
+ *  no recorded grant, or null. Granting past it would let its retry overwrite
+ *  this one. */
+export async function unfinishedGrant(
   vendorId: string,
   planSlug: string,
   orderId: string,
-): Promise<boolean> {
+): Promise<string | null> {
   const supabase = await createServiceClient();
   const { data, error } = await supabase
     .from("plan_orders")
@@ -427,6 +455,48 @@ export async function otherGrantUnfinished(
     .neq("id", orderId)
     .limit(1);
   if (error) throw new Error(`plan order read: ${error.message}`);
+  return ((data ?? []) as { id: string }[])[0]?.id ?? null;
+}
+
+/** Cancelled orders that had a payment page, newest first. A cancel can only
+ *  happen while an order is young, so the creation date bounds how long ago it
+ *  was cancelled. */
+export async function listCancelledCheckouts(
+  vendorId?: string,
+): Promise<PlanOrder[]> {
+  const supabase = await createServiceClient();
+  const cutoff = new Date(
+    Date.now() - CANCELLED_CHECK_DAYS * 86_400_000,
+  ).toISOString();
+  let query = supabase
+    .from("plan_orders")
+    .select(COLUMNS)
+    .eq("status", "cancelled")
+    .not("paykit_transaction_id", "is", null)
+    .gte("created_at", cutoff)
+    .order("created_at", { ascending: false })
+    .limit(CANCELLED_CHECK_LIMIT);
+  if (vendorId) query = query.eq("vendor_id", vendorId);
+  const { data, error } = await query;
+  if (error) throw new Error(`plan orders read: ${error.message}`);
+  return ((data ?? []) as Row[]).map(toOrder);
+}
+
+/** Set a problem on a cancelled order. True only for the run that changed it,
+ *  so whatever follows happens once. */
+export async function flagCancelledOrder(
+  id: string,
+  problem: string,
+): Promise<boolean> {
+  const supabase = await createServiceClient();
+  const { data, error } = await supabase
+    .from("plan_orders")
+    .update({ problem })
+    .eq("id", id)
+    .eq("status", "cancelled")
+    .or(`problem.is.null,problem.neq."${problem}"`)
+    .select("id");
+  if (error) throw new Error(`plan order problem: ${error.message}`);
   return (data ?? []).length > 0;
 }
 

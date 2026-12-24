@@ -17,7 +17,8 @@ and restart from the payment date after it
 
 1. Same plan, one active row, phase from `subscriptionPhase`:
    - active, more than 7 days left: no pay buttons; "Active until D. You can
-     renew from D-7."
+     renew from D-7." The window opens at Singapore midnight of the shown
+     date.
    - active, 7 days or less left: renewal allowed. Grace: allowed, "Renewal
      due. Your plan stays on until <grace end>."
    - expired: allowed, "Your plan ended on D."
@@ -36,10 +37,16 @@ and restart from the payment date after it
    nullable column `plan_orders.period_start` (migration `0059`), first write
    wins and it is read back. A retry reuses it, so a period is never extended
    twice. While an earlier order for the plan has a start but no recorded
-   grant, a later order waits, so the earlier retry cannot overwrite it.
+   grant, a later order waits with a `problem` naming it, so the earlier retry
+   cannot overwrite it; fix the cause, then Check payment on the first order.
+   Unique indexes allow one confirmed order with a start per vendor and plan,
+   and no shared start. The subscription is read again after that check. A
+   fixed start moves only while the vendor has no subscription row for the
+   plan; otherwise it is kept, with a `problem` once it is a day old.
 6. Hosted migrations are applied by hand, so the code runs before `0059`. While
    the column is missing, a renewal is refused when it starts, before money
-   moves, and first purchases grant as before.
+   moves, the dashboard shows the renewal text without pay buttons, and
+   first purchases grant as before.
 7. The server decides everything; the button sends only plan slug and interval.
 8. `0059` replaces `enforce_founder_cap()`: updating a row that is already the
    vendor's founder row skips the offer and cap checks (the plan check stays),
@@ -47,7 +54,9 @@ and restart from the payment date after it
    enforced, and only they can fall back to a non-founder grant.
 9. A renewal moves `founder_until` to the period start plus 12 months.
 10. One open order per plan: a new order is blocked while one for the plan is
-    paid-claimed or confirmed, at any interval. A pending one is reused.
+    paid-claimed or confirmed, at any interval. A pending one is reused, and
+    `0059` allows only one pending order per vendor and plan. It refuses to
+    run, changing nothing, while duplicates exist.
 11. A reused pending order whose amount or founder flag differs from the
     current quote is cancelled and replaced.
 12. A paid order refused at the grant (a different live plan covers the kit)
@@ -57,3 +66,7 @@ and restart from the payment date after it
     phase, never "renews" with a past date.
 14. An upgrade quote during a period that starts in the future is capped at one
     full price difference.
+15. A cancelled order's PayNow page stays payable. The cron and the return
+    route look up orders cancelled in the last 30 days (at most 50, chosen by
+    creation date); a claimed or confirmed one gets a `problem` and one founder
+    alert. It is never granted and its status does not change.

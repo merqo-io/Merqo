@@ -28,11 +28,21 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   keeps orders that expired in the last 30 days so a late payment is granted.
   `listActivePasses` (service role, filtered by `vendor_id`) returns the
   still-running event passes behind a vendor's granted orders' `grant_ref`s.
-  `reservePeriodStart` fixes `period_start` (first writer wins) before a
-  subscription grant. `periodStartSupported` and `readPeriodStart` treat only
+  `reservePeriodStart` fixes `period_start` (first writer wins, null when a
+  unique index refuses it) before a subscription grant and
+  `replacePeriodStart` moves it for the claim holder only.
+  `listCancelledCheckouts` (at most 50, newest first) and
+  `flagCancelledOrder` serve the paid-after-cancel check. `periodStartSupported` and `readPeriodStart` treat only
   Postgres `42703` and PostgREST `PGRST204` as "column not there yet".
-  `otherGrantUnfinished` finds another paid order for the plan whose start is
+  `unfinishedGrant` names another paid order for the plan whose start is
   fixed but not granted.
+- `service.ts` (renewal and late payments): a waiting order records the
+  blocking order in `problem`; an admin fixes the cause, then runs Check
+  payment on the blocking order first. A fixed start moves only when the vendor
+  has no subscription row for the plan; otherwise it is kept, with a `problem`
+  once it is a day old. `reconcileOpenOrders` also looks up orders cancelled
+  recently: a claimed or confirmed payment on one gets a `problem` and one
+  founder alert, and is never granted.
 - `service.ts`: `orderAmountCents(plan, interval, founder)` (the only place an
   order amount is computed: monthly, or `annualCents` for a year, from the
   founder price when `founder`),

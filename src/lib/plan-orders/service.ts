@@ -12,6 +12,7 @@ import {
   type SubscriptionRow,
 } from "@/lib/entitlements/store";
 import { syncVendorEntitlements } from "@/lib/entitlements/push";
+import { notifyFounder } from "@/lib/founder-alert";
 import {
   confirmCheckout,
   createCheckout,
@@ -22,20 +23,23 @@ import {
   claimGrant,
   eventPassExists,
   findPendingOrder,
+  flagCancelledOrder,
   getOrder,
   insertOrder,
+  listCancelledCheckouts,
   listOpenOrders,
   markGranted,
-  otherGrantUnfinished,
   periodStartSupported,
   readPeriodStart,
   reclaimStaleGrant,
   releaseGrant,
+  replacePeriodStart,
   reserveGrantRef,
   reservePeriodStart,
   setCheckout,
   setProblem,
   transition,
+  unfinishedGrant,
   vendorEmail,
   type GrantActor,
   type PlanOrder,
@@ -171,10 +175,15 @@ async function openOrder(
     // The price can move between orders, so a stale one is never paid.
     if (!(await cancelOrder(pending.id))) return IN_PROGRESS;
   }
-  const order =
-    (await insertOrder(quote)) ??
-    (await findPendingOrder(vendorId, planSlug, interval));
-  return order ?? "Could not start that order.";
+  const order = await insertOrder(quote);
+  if (order) return order;
+  // Another request inserted first, possibly at another interval or price.
+  const winner = await findPendingOrder(vendorId, planSlug, interval);
+  return winner &&
+    winner.amountCents === quote.amountCents &&
+    winner.founder === quote.founder
+    ? winner
+    : IN_PROGRESS;
 }
 
 export type StartResult =
@@ -245,25 +254,74 @@ async function grantEventPass(
   });
 }
 
+/** Stop before fixing a start, leaving a note for the admin that names what
+ *  this order waits on. */
+async function holdForEarlierGrant(
+  order: PlanOrder,
+  blocker: string | null,
+): Promise<never> {
+  const reason = blocker
+    ? `waiting for order ${blocker} to be granted first`
+    : "another order for this plan already holds this period start";
+  await setProblem(order.id, reason);
+  throw new Error(reason);
+}
+
+/** The start to grant when a run has already fixed one. */
+async function reuseStart(
+  order: PlanOrder,
+  claimedAt: string,
+  fixed: Date,
+): Promise<Date> {
+  const subs = await loadVendorSubscriptions(order.vendorId);
+  // Subscription rows are never deleted, so with none for the plan no grant
+  // has written this period and a later start costs the vendor nothing.
+  if (!subs.some((sub) => sub.planSlug === order.planSlug)) {
+    const start = new Date();
+    await replacePeriodStart(order.id, claimedAt, start.toISOString());
+    return start;
+  }
+  // The earlier run may have written it, so it cannot move.
+  if (Date.now() - fixed.getTime() > DAY_MS) {
+    await setProblem(
+      order.id,
+      "the paid period starts more than a day before this grant, check the plan end date",
+    );
+  }
+  return fixed;
+}
+
 /** The start of the period this order pays for, fixed on the order before the
  *  grant so a retry reuses it. */
 async function fixPeriodStart(
   order: PlanOrder,
-  subs: SubscriptionRow[],
+  claimedAt: string,
 ): Promise<Date> {
   const fixed = await readPeriodStart(order.id);
   if (fixed === undefined) return new Date();
-  if (fixed) return new Date(fixed);
-  if (await otherGrantUnfinished(order.vendorId, order.planSlug, order.id)) {
-    throw new Error("an earlier payment for this plan is not granted yet");
+  if (fixed) return reuseStart(order, claimedAt, new Date(fixed));
+  const { vendorId, planSlug, id } = order;
+  const blocker = await unfinishedGrant(vendorId, planSlug, id);
+  if (blocker) return holdForEarlierGrant(order, blocker);
+  // Read after the guard: an earlier grant may have just moved the period end.
+  const subs = await loadVendorSubscriptions(vendorId);
+  const start = renewalStart(subs, planSlug, new Date());
+  const reserved = await reservePeriodStart(id, start.toISOString());
+  if (reserved === null) {
+    return holdForEarlierGrant(
+      order,
+      await unfinishedGrant(vendorId, planSlug, id),
+    );
   }
-  const start = renewalStart(subs, order.planSlug, new Date());
-  return new Date(await reservePeriodStart(order.id, start.toISOString()));
+  return new Date(reserved);
 }
 
 /** The grant reference, or null when the vendor now holds a plan for the kit
  *  and nothing was granted. */
-async function grantOrder(order: PlanOrder): Promise<string | null> {
+async function grantOrder(
+  order: PlanOrder,
+  claimedAt: string,
+): Promise<string | null> {
   const catalog = await loadPlanCatalog();
   const plan = catalog.find((p) => p.slug === order.planSlug);
   if (!plan) throw new Error(`plan ${order.planSlug} no longer exists`);
@@ -273,7 +331,7 @@ async function grantOrder(order: PlanOrder): Promise<string | null> {
   }
   const subs = await loadVendorSubscriptions(order.vendorId);
   if (coveredByOtherPlan(subs, plan, catalog, Date.now())) return null;
-  const start = await fixPeriodStart(order, subs);
+  const start = await fixPeriodStart(order, claimedAt);
   const base = {
     vendorId: order.vendorId,
     plan,
@@ -319,7 +377,7 @@ async function grantClaimed(
 ): Promise<boolean> {
   let grantRef: string | null;
   try {
-    grantRef = await grantOrder(order);
+    grantRef = await grantOrder(order, claimedAt);
   } catch (err) {
     await release(order, claimedAt);
     throw err;
@@ -473,6 +531,37 @@ export interface SweepResult {
   failed: number;
 }
 
+export const PAID_AFTER_CANCEL =
+  "paid after it was cancelled, refund or grant by hand";
+
+/** A cancelled order's PayNow page stays payable, so a payment on one is
+ *  flagged for an admin. It is never granted and its status never changes.
+ *  Returns how many checks failed. */
+async function flagPaidCancelledOrders(vendorId?: string): Promise<number> {
+  let failed = 0;
+  try {
+    for (const order of await listCancelledCheckouts(vendorId)) {
+      if (order.problem === PAID_AFTER_CANCEL) continue;
+      try {
+        const remote = await lookupCheckout(order.id);
+        if (remote?.status !== "claimed" && remote?.status !== "confirmed") {
+          continue;
+        }
+        if (await flagCancelledOrder(order.id, PAID_AFTER_CANCEL)) {
+          await notifyFounder(`Plan order ${order.id}: ${PAID_AFTER_CANCEL}`);
+        }
+      } catch (err) {
+        failed += 1;
+        console.error("cancelled order check failed", order.id, err);
+      }
+    }
+  } catch (err) {
+    failed += 1;
+    console.error("cancelled orders read failed", err);
+  }
+  return failed;
+}
+
 /** Reconcile every open order (or one vendor's); one failure never stops the
  *  rest. */
 export async function reconcileOpenOrders(
@@ -496,5 +585,6 @@ export async function reconcileOpenOrders(
       console.error("plan order reconcile failed", order.id, err);
     }
   }
+  result.failed += await flagPaidCancelledOrders(vendorId);
   return result;
 }

@@ -37,3 +37,5 @@ The login tests expect the Google-specific and sign-up fallback errors from the 
 Tests assert display copy with the brand standard: kit names as QKit, PayKit, PrintKit, LoopKit and StockKit, and the umbrella brand as lowercase "merqo". Slugs such as `qkit` stay lowercase.
 
 `access-team-states.test.tsx` marks the signed-in team member with a "You" badge.
+
+`plan-orders-pages.test.tsx` renders the admin Plan orders page and the dashboard plan section with the order store, subscriptions and founder offer mocked.

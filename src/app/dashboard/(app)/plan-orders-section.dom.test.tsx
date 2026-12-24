@@ -8,6 +8,7 @@ const m = vi.hoisted(() => ({
   listOwnOrders: vi.fn(),
   listActivePasses: vi.fn(),
   loadVendorSubscriptions: vi.fn(),
+  periodStartSupported: vi.fn(),
   loadFounderOffer: vi.fn(),
 }));
 vi.mock("@/lib/pricing/catalog", () => ({
@@ -34,6 +35,7 @@ vi.mock("@/lib/plan-orders/service", () => ({
 vi.mock("@/lib/plan-orders/store", () => ({
   listOwnOrders: m.listOwnOrders,
   listActivePasses: m.listActivePasses,
+  periodStartSupported: m.periodStartSupported,
 }));
 vi.mock("@/app/actions/plan-orders", () => ({ startPlanOrderAction: vi.fn() }));
 
@@ -101,6 +103,7 @@ beforeEach(() => {
   ]);
   m.listActivePasses.mockResolvedValue([]);
   m.loadVendorSubscriptions.mockResolvedValue([]);
+  m.periodStartSupported.mockResolvedValue(true);
   m.loadFounderOffer.mockResolvedValue({ open: false, spotsLeft: 0 });
   m.loadFounderOffer.mockResolvedValue({ cap: 20, spotsLeft: 7 });
 });
@@ -277,5 +280,27 @@ describe("PlanOrdersSection renewal", () => {
       screen.getByRole("button", { name: "Pay monthly (S$14.90 a month)" }),
     ).toBeTruthy();
     expect(screen.queryByText(/Limited spots/)).toBeNull();
+  });
+
+  it.each([
+    [20, () => `Active until ${sg(inDays(20))}.`],
+    [3, () => `Active until ${sg(inDays(3))}.`],
+    [-2, () => `Renewal due. Your plan stays on until ${sg(inDays(5))}.`],
+    [-30, () => `Your plan ended on ${sg(inDays(-30))}.`],
+  ])(
+    "offers no renewal before the column exists, %i days left",
+    async (days, copy) => {
+      m.periodStartSupported.mockResolvedValue(false);
+      await show({ currentPeriodEnd: inDays(days) });
+      expect(screen.getByText(copy())).toBeTruthy();
+      expect(monthly()).toBeNull();
+    },
+  );
+
+  it("keeps first purchase buttons before the column exists", async () => {
+    m.periodStartSupported.mockResolvedValue(false);
+    m.listOwnOrders.mockResolvedValue([]);
+    await renderSection();
+    expect(monthly()).toBeTruthy();
   });
 });

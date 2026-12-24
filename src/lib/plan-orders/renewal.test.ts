@@ -19,11 +19,16 @@ const kind = (over: Partial<SubscriptionRow>) =>
   renewalState([sub(over)], "qkit", NOW.getTime()).kind;
 
 describe("renewalState", () => {
-  it("opens exactly 7 days before the end", () => {
-    expect(kind({})).toBe("due");
-    expect(kind({ currentPeriodEnd: "2026-12-31T00:00:01.000Z" })).toBe(
-      "early",
+  it("opens at Singapore midnight of the date the vendor is shown", () => {
+    // Ends 31 Dec 23:00 in Singapore, so renewal opens as 24 Dec begins there.
+    const subs = [sub({ currentPeriodEnd: "2026-12-31T15:00:00.000Z" })];
+    const at = (iso: string) => renewalState(subs, "qkit", Date.parse(iso));
+    const before = at("2026-12-23T15:59:59.999Z");
+    expect(before.kind).toBe("early");
+    expect(before.kind === "early" && new Date(before.opensMs)).toEqual(
+      new Date("2026-12-23T16:00:00.000Z"),
     );
+    expect(at("2026-12-23T16:00:00.000Z").kind).toBe("due");
   });
 
   it("gives grace only to a plan collected by hand", () => {

@@ -11,7 +11,10 @@ import {
   eventPassExists,
   findPendingOrder,
   listActivePasses,
-  otherGrantUnfinished,
+  unfinishedGrant,
+  replacePeriodStart,
+  listCancelledCheckouts,
+  flagCancelledOrder,
   periodStartSupported,
   readPeriodStart,
   reservePeriodStart,
@@ -439,9 +442,10 @@ describe("period start", () => {
     await expect(periodStartSupported()).rejects.toThrow("boom");
     await expect(readPeriodStart("o1")).rejects.toThrow("boom");
     await expect(reservePeriodStart("o1", "x")).rejects.toThrow("boom");
-    await expect(otherGrantUnfinished("v1", "qkit", "o1")).rejects.toThrow(
-      "boom",
-    );
+    await expect(unfinishedGrant("v1", "qkit", "o1")).rejects.toThrow("boom");
+    await expect(replacePeriodStart("o1", "c", "x")).rejects.toThrow("boom");
+    await expect(listCancelledCheckouts("v1")).rejects.toThrow("boom");
+    await expect(flagCancelledOrder("o1", "p")).rejects.toThrow("boom");
   });
 
   it("reports the column present", async () => {
@@ -462,10 +466,56 @@ describe("period start", () => {
     );
   });
 
-  it("finds another confirmed order with a fixed start", async () => {
+  it("names another confirmed order with a fixed start", async () => {
     const q = use({ data: [{ id: "o2" }], error: null });
-    expect(await otherGrantUnfinished("v1", "qkit", "o1")).toBe(true);
+    expect(await unfinishedGrant("v1", "qkit", "o1")).toBe("o2");
     expect(q.calls).toContainEqual(["neq", ["id", "o1"]]);
     expect(q.calls).toContainEqual(["eq", ["status", "confirmed"]]);
+    use({ data: [], error: null });
+    expect(await unfinishedGrant("v1", "qkit", "o1")).toBeNull();
+  });
+
+  it("returns null when a unique index refuses the start", async () => {
+    use({ data: null, error: { code: "23505", message: "duplicate" } });
+    expect(await reservePeriodStart("o1", "x")).toBeNull();
+  });
+
+  it("moves a start only for the claim holder", async () => {
+    const q = use({ data: [{ id: "o1" }], error: null });
+    await replacePeriodStart("o1", "claim", "later");
+    expect(q.calls).toContainEqual(["eq", ["granted_at", "claim"]]);
+    use({ data: [], error: null });
+    await expect(replacePeriodStart("o1", "claim", "x")).rejects.toThrow(
+      "claim no longer held",
+    );
+  });
+});
+
+describe("cancelled checkouts", () => {
+  it("reads a bounded set of recent cancelled orders with a page", async () => {
+    const q = builder({ data: [], error: null });
+    m.createServiceClient.mockResolvedValue(q.client);
+    expect(await listCancelledCheckouts("v1")).toEqual([]);
+    expect(q.calls).toContainEqual(["eq", ["status", "cancelled"]]);
+    expect(q.calls).toContainEqual([
+      "not",
+      ["paykit_transaction_id", "is", null],
+    ]);
+    expect(q.calls).toContainEqual(["limit", [50]]);
+    expect(q.calls).toContainEqual(["eq", ["vendor_id", "v1"]]);
+  });
+
+  it("reports whether this run set the problem", async () => {
+    const q = builder({ data: [{ id: "o1" }], error: null });
+    m.createServiceClient.mockResolvedValue(q.client);
+    expect(await flagCancelledOrder("o1", "late, payment")).toBe(true);
+    expect(q.calls).toContainEqual([
+      "or",
+      ['problem.is.null,problem.neq."late, payment"'],
+    ]);
+    m.createServiceClient.mockResolvedValue(
+      builder({ data: [], error: null }).client,
+    );
+    expect(await flagCancelledOrder("o1", "late")).toBe(false);
   });
 });

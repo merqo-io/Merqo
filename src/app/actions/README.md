@@ -17,3 +17,5 @@ Server Actions here return the shared `ActionResult` from `@merqo/ui/kit-api`.
 `landing-account.ts` adapts the shared account menu's `{ category, message }` support payload to `submitSupportMessageAction`'s `{ category, body }`.
 
 `plan-orders.ts` holds `startPlanOrderAction`, which creates the signed-in vendor's PayNow order for a plan and a `month` or `year` interval (the amount and founder flag are decided server-side) and returns the pay page URL; it refuses unless `PLAN_ORDERS_ENABLED=true`. The return URL is built from the server env `PLAN_ORDERS_RETURN_ORIGIN`, never from request headers.
+
+`downgrade.ts` names the plan in the cancel request: a plan that has not run out wins over a lapsed one still marked active (`downgrade.test.ts`).
