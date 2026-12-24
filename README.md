@@ -245,7 +245,7 @@ secrets and administrative writes use server-only service clients, so
 - Deploy runbook: `docs/DEPLOY.md`. Git deploys only `main` (`vercel.json`
   `git.deploymentEnabled` turns every other branch off, previews included);
   staging deploys through the `staging-sync` deploy hook and on-demand
-  previews come from the `vercel` CLI. `vercel.json` also registers the daily `/api/cron/trials` cron (Bearer `CRON_SECRET`), which also emails vendors whose trial ends within 3 days through Resend (env: `RESEND_API_KEY`, `RESEND_FROM`; skipped when unset).
+  previews come from the `vercel` CLI. `vercel.json` also registers the daily `/api/cron/trials` cron (Bearer `CRON_SECRET`), which also emails vendors whose trial ends within 3 days through Resend (env: `RESEND_API_KEY`, `RESEND_FROM`; skipped when unset). It also registers `/api/cron/plan-orders` and `/api/cron/entitlements` (the daily re-send of kit entitlements), with the same secret.
 - Staging setup, the env model, the rollout checklist for every kit and the
   migration gate: `docs/STAGING.md`. `.gitattributes`
   keeps `*.sh` on LF line endings so the staging script runs in a Linux

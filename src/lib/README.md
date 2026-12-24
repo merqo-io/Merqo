@@ -41,7 +41,7 @@ into per-vendor incident rows for `/admin/products`, never throwing on a dead ki
 `event-pass-usage-client.ts` reads the cups a vendor sold on QKit inside an Event Pass window (`getEventPassUsage`, never throws, `ok: false` when unavailable) for the admin settle view;
 `entitlements/` derives what each vendor may use per kit and pushes it to the kits (see its README);
 `vendor-sync.ts` refreshes grants against the live registry with an email-scoped
-throttle. `vendor-grants.ts` provides client-safe grant-state helpers.
+throttle, then re-sends the vendor's failed entitlements after the response. `vendor-grants.ts` provides client-safe grant-state helpers.
 
 `customer-notify-auth.ts` verifies the shared bearer secret for inbound Telegram
 and legal endpoints. It authenticates a participating server, not an end user.
