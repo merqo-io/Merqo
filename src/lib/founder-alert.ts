@@ -40,6 +40,29 @@ export function vendorFeedbackAlertText(
   return `New feedback on ${kitSlug}, NPS ${nps}${suffix}`;
 }
 
+/**
+ * PrintKit's job failure reasons, less `cancelled` (a vendor withdrawing a job
+ * is not a fault), plus `unknown` for a failure it cannot classify.
+ */
+export const PRINT_FAILURE_REASONS = [
+  "expired",
+  "printer_offline",
+  "driver_error",
+  "device_reported_error",
+  "unrouted",
+  "unknown",
+] as const;
+
+export function printFailureAlertText(
+  kitSlug: string,
+  vendorId: string,
+  count: number,
+  reason: (typeof PRINT_FAILURE_REASONS)[number],
+): string {
+  const labels = count === 1 ? "label" : "labels";
+  return `Printing failed (${kitSlug}): ${count} ${labels}, vendor ${vendorId}, last reason ${reason}.`;
+}
+
 export function hubFeedbackAlertText(
   nps: number,
   message: string | null | undefined,
