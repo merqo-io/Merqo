@@ -3,11 +3,27 @@ import { ShowMoreList } from "@/components/dashboard/show-more-list";
 import { loadPlanCatalog } from "@/lib/pricing/catalog";
 import { planOrdersEnabled } from "@/lib/plan-orders/flag";
 import { loadFounderOffer } from "@/lib/entitlements/founder-offer";
-import { founderEligible, orderAmountCents } from "@/lib/plan-orders/service";
 import {
-  listActiveHoldings,
+  founderPricingFor,
+  type FounderPricing,
+} from "@/lib/entitlements/founder-pricing";
+import { subscriptionPhase } from "@/lib/entitlements/lifecycle";
+import {
+  loadVendorSubscriptions,
+  type SubscriptionRow,
+} from "@/lib/entitlements/store";
+import { orderAmountCents } from "@/lib/plan-orders/service";
+import {
+  earlyRenewalCopy,
+  renewalState,
+  sgDate,
+  type RenewalState,
+} from "@/lib/plan-orders/renewal";
+import {
+  listActivePasses,
   listOwnOrders,
-  type ActiveHolding,
+  periodStartSupported,
+  type ActivePass,
   type PlanOrder,
 } from "@/lib/plan-orders/store";
 import { PayByPayNowButton } from "./pay-by-paynow-button";
@@ -46,34 +62,58 @@ type PlanRow = {
   /** One-off price for an event pass, the monthly price otherwise. */
   cents: number;
   yearCents: number | null;
-  founder: boolean;
+  pricing: FounderPricing;
   kind: string;
   durationDays: number | null;
 };
 
-function currentOffer() {
-  return loadFounderOffer(Date.now());
+function readNow() {
+  return Date.now();
 }
 
-function sgDate(iso: string): string {
-  return new Intl.DateTimeFormat("en-SG", {
-    timeZone: "Asia/Singapore",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(iso));
-}
-
-function activeCopy(
-  holding: ActiveHolding,
+/** What a granted subscription order still gives, worded by its phase. These
+ *  plans are paid by hand, so nothing here says they renew by themselves. */
+function subscriptionLine(
+  sub: SubscriptionRow,
   planSlug: string,
-  interval: PlanOrder["interval"],
+  nowMs: number,
 ): string {
-  if (holding.kind === "event_pass") {
-    return `Event Pass active until ${sgDate(holding.endsAt)}`;
+  const cadence = sub.interval === "year" ? "yearly" : "monthly";
+  const name = `${planLabel(planSlug)}, ${cadence}`;
+  const phase = subscriptionPhase(sub, nowMs);
+  switch (phase.kind) {
+    case "active":
+      return `${name}, active until ${sgDate(sub.currentPeriodEnd)}`;
+    case "grace":
+      return `${name}, renewal due`;
+    case "paused":
+      return `${name}, paused until ${sgDate(phase.endsOn)}`;
+    default:
+      return `${name}, ended ${sgDate(sub.currentPeriodEnd)}`;
   }
-  const cadence = interval === "year" ? "yearly" : "monthly";
-  return `${planLabel(planSlug)}, ${cadence}, renews ${sgDate(holding.endsAt)}`;
+}
+
+/** `canRenew` is false while a renewal would be refused at the server, so the
+ *  text then asks for nothing. */
+function renewalCopy(state: RenewalState, canRenew: boolean): string | null {
+  switch (state.kind) {
+    case "contact":
+      return "Contact us to change or renew this plan.";
+    case "early":
+      return canRenew
+        ? earlyRenewalCopy(state.endMs, state.opensMs)
+        : `Active until ${sgDate(state.endMs)}.`;
+    case "due": {
+      const until = `Active until ${sgDate(state.endMs)}.`;
+      return canRenew ? `${until} Renew now to keep it going.` : until;
+    }
+    case "grace":
+      return `Renewal due. Your plan stays on until ${sgDate(state.graceEndMs)}.`;
+    case "ended":
+      return `Your plan ended on ${sgDate(state.endMs)}.`;
+    default:
+      return null;
+  }
 }
 
 function payActions(p: PlanRow, running: boolean) {
@@ -108,39 +148,48 @@ export async function PlanOrdersSection({ vendorId }: { vendorId: string }) {
   if (!planOrdersEnabled()) return null;
   let plans: PlanRow[] = [];
   let orders: PlanOrder[] = [];
+  let subs: SubscriptionRow[] = [];
   let spotsLeft = 0;
+  let canRenew = true;
+  const nowMs = readNow();
+  const stateOf = (p: { slug: string; kind: string }): RenewalState =>
+    p.kind === "event_pass"
+      ? { kind: "none" }
+      : renewalState(subs, p.slug, nowMs);
   try {
-    [plans, orders] = await Promise.all([
-      loadPlanCatalog().then((catalog) =>
-        Promise.all(
-          catalog.map(async (p): Promise<PlanRow[]> => {
-            const founder =
-              p.kind === "event_pass"
-                ? false
-                : await founderEligible(vendorId, p);
-            const cents = orderAmountCents(p, "month", founder);
-            if (cents === null) return [];
-            return [
-              {
-                slug: p.slug,
-                cents,
-                yearCents:
-                  p.kind === "event_pass"
-                    ? null
-                    : orderAmountCents(p, "year", founder),
-                founder,
-                kind: p.kind,
-                durationDays: p.eventPass?.durationDays ?? null,
-              },
-            ];
-          }),
-        ).then((rows) => rows.flat()),
-      ),
+    const [catalog, ownOrders, ownSubs, offer] = await Promise.all([
+      loadPlanCatalog(),
       listOwnOrders(),
+      loadVendorSubscriptions(vendorId),
+      loadFounderOffer(nowMs),
     ]);
-    if (plans.some((p) => p.founder)) {
-      const offer = await currentOffer();
-      spotsLeft = offer.spotsLeft;
+    orders = ownOrders;
+    subs = ownSubs;
+    spotsLeft = offer.spotsLeft;
+    plans = catalog.flatMap((p): PlanRow[] => {
+      const pricing =
+        p.kind === "event_pass"
+          ? null
+          : founderPricingFor(p, offer.open, ownSubs);
+      const founder = pricing !== null;
+      const cents = orderAmountCents(p, "month", founder);
+      if (cents === null) return [];
+      return [
+        {
+          slug: p.slug,
+          cents,
+          yearCents:
+            p.kind === "event_pass"
+              ? null
+              : orderAmountCents(p, "year", founder),
+          pricing,
+          kind: p.kind,
+          durationDays: p.eventPass?.durationDays ?? null,
+        },
+      ];
+    });
+    if (plans.some((p) => stateOf(p).kind !== "none")) {
+      canRenew = await periodStartSupported();
     }
   } catch (err) {
     console.error("plan orders section failed", err);
@@ -150,29 +199,52 @@ export async function PlanOrdersSection({ vendorId }: { vendorId: string }) {
   const open = orders.filter((o) =>
     ["pending", "paid_claimed", "confirmed"].includes(o.status),
   );
-  // Orders are RLS-scoped to the vendor, so their own vendorId is the vendor.
-  const granted = orders.filter((o) => o.status === "granted" && o.grantRef);
-  let holdings: ActiveHolding[] = [];
-  if (granted.length > 0) {
-    try {
-      holdings = await listActiveHoldings(
-        granted[0].vendorId,
-        granted.map((o) => o.grantRef as string),
-      );
-    } catch (err) {
-      console.error("plan holdings read failed", err);
+  // Renewals reuse the subscription row, so several orders can share one grant
+  // reference. Orders arrive newest first and only the newest is shown.
+  const byGrant = new Map<string, PlanOrder>();
+  for (const o of orders) {
+    if (o.status === "granted" && o.grantRef && !byGrant.has(o.grantRef)) {
+      byGrant.set(o.grantRef, o);
     }
   }
-  // A granted order whose pass has ended has no holding, so it drops out.
-  const active = granted.flatMap((o) => {
-    const holding = holdings.find((h) => h.grantRef === o.grantRef);
-    return holding ? [{ order: o, holding }] : [];
-  });
-  const runningPassSlugs = new Set(
-    active
-      .filter((a) => a.holding.kind === "event_pass")
-      .map((a) => a.order.planSlug),
+  const liveSubs = new Map(
+    subs.filter((s) => s.status === "active").map((s) => [s.id, s]),
   );
+  let passes: ActivePass[] = [];
+  try {
+    passes = await listActivePasses(
+      vendorId,
+      [...byGrant.keys()].filter((ref) => !liveSubs.has(ref)),
+    );
+  } catch (err) {
+    console.error("plan passes read failed", err);
+  }
+  // A granted order whose pass or plan has ended for good drops out.
+  const active: { id: string; line: string }[] = [];
+  const runningPassSlugs = new Set<string>();
+  for (const [ref, o] of byGrant) {
+    const sub = liveSubs.get(ref);
+    const pass = passes.find((p) => p.grantRef === ref);
+    if (sub) {
+      active.push({ id: o.id, line: subscriptionLine(sub, o.planSlug, nowMs) });
+    } else if (pass) {
+      active.push({
+        id: o.id,
+        line: `Event Pass active until ${sgDate(pass.endsAt)}`,
+      });
+      runningPassSlugs.add(o.planSlug);
+    }
+  }
+  const rows = plans.map((p) => {
+    const state = stateOf(p);
+    return {
+      plan: p,
+      note: renewalCopy(state, canRenew),
+      payable:
+        state.kind === "none" ||
+        (canRenew && state.kind !== "early" && state.kind !== "contact"),
+    };
+  });
 
   return (
     <section className="mt-10 border-t pt-8">
@@ -184,7 +256,7 @@ export async function PlanOrdersSection({ vendorId }: { vendorId: string }) {
         page, and your plan starts once they confirm it.
       </p>
       <ul className="mt-4 space-y-3">
-        {plans.map((p) => (
+        {rows.map(({ plan: p, note, payable }) => (
           <ElevatedCard
             as="li"
             key={p.slug}
@@ -198,13 +270,18 @@ export async function PlanOrdersSection({ vendorId }: { vendorId: string }) {
                   {passLine(p)}
                 </span>
               ) : null}
-              {p.founder ? (
+              {p.pricing ? (
                 <span className="block text-xs font-normal text-muted-foreground">
-                  {`Founder price, locked in while you stay subscribed${spotsLeft > 0 ? " · Limited spots" : ""}`}
+                  {`Founder price, locked in while you stay subscribed${p.pricing === "new" && spotsLeft > 0 ? " · Limited spots" : ""}`}
+                </span>
+              ) : null}
+              {note ? (
+                <span className="block text-xs font-normal text-muted-foreground">
+                  {note}
                 </span>
               ) : null}
             </span>
-            {payActions(p, runningPassSlugs.has(p.slug))}
+            {payable ? payActions(p, runningPassSlugs.has(p.slug)) : null}
           </ElevatedCard>
         ))}
       </ul>
@@ -214,10 +291,8 @@ export async function PlanOrdersSection({ vendorId }: { vendorId: string }) {
           limit={5}
           className="mt-4 space-y-1 text-xs text-muted-foreground"
         >
-          {active.map(({ order, holding }) => (
-            <li key={order.id}>
-              {activeCopy(holding, order.planSlug, order.interval)}
-            </li>
+          {active.map(({ id, line }) => (
+            <li key={id}>{line}</li>
           ))}
           {open.map((o) => (
             <li key={o.id}>

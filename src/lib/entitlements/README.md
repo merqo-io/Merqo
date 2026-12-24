@@ -59,7 +59,21 @@ charges anyone; prices and payment stay manual until billing exists.
   (kit has no route yet), a timeout or a network error is recorded as `failed`,
   a kit with no `app_url` or secret as `skipped`. A failure also stores its
   kind (`last_error_kind`: network, http, parse, schema) so the admin page can
-  tell a missing route from an unparseable reply. `push.test.ts` covers it.
+  tell a missing route from an unparseable reply. A network error, 429 or 5xx is
+  retried once after a short jittered delay with the same body.
+  `deriveVendorPushes()` and `pushAndRecord()` are the two halves of a sync. A
+  record or plan mirror from a later `issued_at` is never overwritten;
+  `last_attempt_at` holds the pushed `issued_at`.
+  `push.test.ts` covers it.
+- `reconcile.ts`: re-sends what a kit is behind on. `reconcileEntitlements()`
+  (daily cron) covers every vendor with an `entitlement_sync` row or an active
+  subscription and pushes kits that failed, were skipped, differ from the derived
+  payload (ignoring `issued_at`) or have no row, within a time budget and least
+  recently attempted first; a kit that is down is left alone for the rest of the
+  run. `resyncFailedKits()` (hub sync) re-pushes one vendor's failed kits. An
+  unchanged 404 is retried daily only while the payload grants more than free,
+  and by hub sync only when the vendor has just joined the kit.
+  `reconcile.test.ts` covers both.
 
 ## Entitlement contract
 
@@ -101,16 +115,19 @@ per vendor, JSON body:
   midnight (UTC+8).
 - `valid_until`: when the tier lapses unless pushed again; `null` for free.
   Kits MUST enforce `valid_until` and the `event_pass` window themselves
-  (treat the tier as `free` once `valid_until` has passed): merqo has no
-  scheduled job, so a lapse takes effect without a fresh push.
+  (treat the tier as `free` once `valid_until` has passed): a lapse takes effect
+  without a fresh push. For an `admin_manual` plan that is not set to cancel it
+  is the end of the 7-day grace week, not the period end, which hub screens
+  keep showing.
 - `issued_at`: ISO timestamp; a kit ignores a payload older than the last one
   it applied.
 - A kit answers `200` with `{ "ok": true }`. Any other answer is recorded as
-  failed and the admin can press Re-push.
+  failed; the daily reconcile and the vendor's hub sync send it again, and the
+  admin can press Re-push.
 
 Subscriptions count while `status` is `active` and `current_period_end` is in
-the future. There is no renewal job: admin-collected (`admin_manual`)
-subscriptions end at `current_period_end` and a renewal is a re-grant.
+the future, plus the 7-day grace week for admin-collected (`admin_manual`)
+ones. There is no renewal job: a renewal is a re-grant.
 
 ## Parent
 

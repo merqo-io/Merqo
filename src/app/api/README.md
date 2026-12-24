@@ -16,6 +16,8 @@ merqo's own pages.
   `Authorization: Bearer ${CRON_SECRET}`; runs the daily free-trial sweep.
 - `cron/plan-orders/` — Vercel cron `GET /api/cron/plan-orders` (same bearer),
   reconciles open PayNow plan orders; 404 unless `PLAN_ORDERS_ENABLED=true`.
+- `cron/entitlements/` — Vercel cron `GET /api/cron/entitlements` (same bearer),
+  re-sends failed, changed and never-sent kit entitlements.
 - `plan-orders/return/` — where PayKit's pay page sends a vendor back; checks
   that vendor's open orders, then redirects to `/dashboard`. 404 when the flag is off.
 - `plans/` — bearer-gated `GET /api/plans` plan catalog for kit

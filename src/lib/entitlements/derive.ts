@@ -1,6 +1,11 @@
 import type { Plan } from "@/lib/pricing/catalog";
 import type { EntitlementPayload } from "./contract";
-import { subscriptionPhase, type PauseWindow } from "./lifecycle";
+import {
+  GRACE_DAYS,
+  subscriptionPhase,
+  type PauseWindow,
+  type Phase,
+} from "./lifecycle";
 import { isTrialLive, type TrialInput } from "./trial";
 
 export interface SubscriptionInput {
@@ -39,6 +44,7 @@ interface Grant {
 const QKIT = "qkit";
 const PRO_PLAN_SLUG = "qkit";
 const PRINTKIT = "printkit";
+const DAY_MS = 86_400_000;
 
 function toTier(kit: string, level: Level): KitEntitlement["tier"] {
   if (kit === QKIT) return level === 2 ? "qkit" : "free";
@@ -67,8 +73,8 @@ function planGrants(
 /** A subscription counts while its status is active and its paid period has
  *  not ended: admin-collected subscriptions have no renewal job to expire them.
  *  Those keep their plan through a short grace after the period ends, and grant
- *  nothing while paused. Founder benefits end with the founder window or the paid period, whichever
- *  comes first. */
+ *  nothing while paused. Founder benefits end with the founder window or the
+ *  plan, whichever comes first. */
 function subscriptionGrants(
   sub: SubscriptionInput,
   plan: Plan,
@@ -78,9 +84,7 @@ function subscriptionGrants(
   const phase = subscriptionPhase(sub, nowMs);
   if (phase.kind === "expired" || phase.kind === "paused") return [];
 
-  const untilMs =
-    phase.kind === "grace" ? phase.untilMs : Date.parse(sub.currentPeriodEnd);
-  const grants = planGrants(sub, plan, allKits, untilMs);
+  const grants = planGrants(sub, plan, allKits, grantEndMs(sub, phase));
   const founderEnd = founderEndMs(sub, nowMs);
   if (founderEnd > nowMs) {
     for (const kit of allKits) {
@@ -90,6 +94,18 @@ function subscriptionGrants(
   return grants;
 }
 
+/** The instant a kit should stop honouring a plan that is active or in grace.
+ *  Kits drop the tier once valid_until passes, so a hand-collected plan carries
+ *  its grace week from the start: a push that only happened on day 0 of grace
+ *  could arrive too late. Screens keep showing the period end. */
+function grantEndMs(sub: SubscriptionInput, phase: Phase): number {
+  if (phase.kind === "grace") return phase.untilMs;
+  const periodEndMs = Date.parse(sub.currentPeriodEnd);
+  return sub.source === "admin_manual" && !sub.cancelAtPeriodEnd
+    ? periodEndMs + GRACE_DAYS * DAY_MS
+    : periodEndMs;
+}
+
 /** When a subscription's founder benefits end; NaN when none are running
  *  (not founder, paused, or no longer granting). They follow the plan, so
  *  they continue through grace. */
@@ -97,8 +113,7 @@ function founderEndMs(sub: SubscriptionInput, nowMs: number): number {
   if (!sub.founder) return NaN;
   const phase = subscriptionPhase(sub, nowMs);
   if (phase.kind !== "active" && phase.kind !== "grace") return NaN;
-  const planEndMs =
-    phase.kind === "grace" ? phase.untilMs : Date.parse(sub.currentPeriodEnd);
+  const planEndMs = grantEndMs(sub, phase);
   const founderUntilMs = sub.founderUntil ? Date.parse(sub.founderUntil) : NaN;
   return Math.min(founderUntilMs, planEndMs);
 }

@@ -11,6 +11,7 @@ and rejects any request without `Authorization: Bearer ${CRON_SECRET}`.
 - `plan-orders/`: the daily PayNow plan order reconcile (`route.ts`,
   `route.test.ts`). 404 unless `PLAN_ORDERS_ENABLED=true`, then the same bearer
   check as `trials/`. Scheduled at 02:30 UTC in `vercel.json`.
+- `entitlements/`: the daily entitlement reconcile; see its own README.
 
 ## Parent
 
