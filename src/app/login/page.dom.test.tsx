@@ -194,7 +194,8 @@ it("logs only the code for an unmapped error and shows the fallback", async () =
 });
 
 describe("LoginPage festive decorations", () => {
-  // jsdom has no matchMedia, which the festive strip reads to size itself.
+  // jsdom has no matchMedia, which the strip inside FestiveLoginDecoration
+  // reads to size itself.
   beforeEach(() => {
     vi.stubGlobal(
       "matchMedia",
@@ -215,10 +216,9 @@ describe("LoginPage festive decorations", () => {
     ).toBeInTheDocument();
     const motifs = container.querySelectorAll(".festive-beside");
     expect(motifs).toHaveLength(1);
-    expect(
-      screen.getByRole("heading", { level: 1 }).parentElement!
-        .firstElementChild,
-    ).toContainHTML("<svg");
+    const corner = screen.getByRole("heading", { level: 1 }).parentElement!
+      .firstElementChild!;
+    expect(corner.querySelector("svg")).not.toBeNull();
   });
 
   it("renders nothing festive outside a run", () => {
