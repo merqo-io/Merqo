@@ -42,6 +42,8 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   writes to a cancelled order. `raiseStuckProblem` is true only for the run
   that first made an order stuck, `clearStuckProblem` drops only that kind of
   problem, and `closeAsRefundedOrder` is conditional on the caller's claim.
+  `markGranted` only records on a `confirmed` order. No update uses a root `or`
+  filter (PostgREST before 14.4 applies it to the returned row too).
   `countOrdersSince` backs the daily limit. `listCancelledCheckouts` pages by
   id for the sweep; `listVendorCancelledCheckouts` returns a vendor's newest 5.
   `listCancelledCheckouts` (at most 50, newest first) and

@@ -18,11 +18,15 @@ async function reachedVendor(
 ): Promise<boolean> {
   if (order.grantRef && (await eventPassExists(order.grantRef))) return true;
   if (!periodStart) return false;
-  // No other order can hold this start, so a subscription showing it was
-  // written for this one.
+  // No other order for the plan can hold this start, so a subscription to it
+  // showing the start was written for this one.
   const started = Date.parse(periodStart);
   const subs = await loadVendorSubscriptions(order.vendorId);
-  return subs.some((sub) => Date.parse(sub.currentPeriodStart) === started);
+  return subs.some(
+    (sub) =>
+      sub.planSlug === order.planSlug &&
+      Date.parse(sub.currentPeriodStart) === started,
+  );
 }
 
 export type CloseOutcome =

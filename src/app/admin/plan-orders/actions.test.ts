@@ -284,10 +284,12 @@ describe("closeRefundedPlanOrderAction", () => {
     expect(m.closeAsRefunded).not.toHaveBeenCalled();
   });
 
-  it("reports a failure without throwing", async () => {
+  it("says the order is not closed when closing fails", async () => {
     m.closeAsRefunded.mockRejectedValue(new Error("down"));
-    expect((await closeRefundedPlanOrderAction({ id: ID })).success).toBe(
-      false,
+    const res = await closeRefundedPlanOrderAction({ id: ID });
+    expect(res.success === false && res.error).toMatch(
+      /NOT closed.*again now.*before the next check grants it/,
     );
+    expect(m.recordAudit).not.toHaveBeenCalled();
   });
 });

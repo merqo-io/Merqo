@@ -165,7 +165,7 @@ beforeEach(() => {
   m.lookupCheckout.mockResolvedValue(null);
   m.loadFounderOffer.mockResolvedValue({ open: false, spotsLeft: 0 });
   m.loadVendorSubscriptions.mockResolvedValue([]);
-  m.markGranted.mockResolvedValue(undefined);
+  m.markGranted.mockResolvedValue(true);
   m.releaseGrant.mockResolvedValue(undefined);
   m.periodStartSupported.mockResolvedValue(true);
   m.readPeriodStart.mockResolvedValue(null);
@@ -1419,6 +1419,7 @@ describe("a paid order that is not granted", () => {
     });
     m.markGranted.mockImplementation(async () => {
       row.status = "granted";
+      return true;
     });
     m.lookupCheckout.mockResolvedValue(remote("confirmed"));
   });
@@ -1491,6 +1492,17 @@ describe("a paid order that is not granted", () => {
     expect(m.releaseGrant).not.toHaveBeenCalled();
   });
 
+  it("alerts without throwing when the order is no longer confirmed", async () => {
+    m.markGranted.mockResolvedValue(false);
+    expect(await reconcileOrder("order-1", run())).toBe("mismatch");
+    expect(m.notifyFounder).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("order-1 (tier-a) was granted but is no longer"),
+    );
+    expect(m.setProblem).not.toHaveBeenCalled();
+    expect(m.clearStuckProblem).not.toHaveBeenCalled();
+    expect(m.releaseGrant).not.toHaveBeenCalled();
+  });
+
   it("is not stopped by a failing alert", async () => {
     m.raiseStuckProblem.mockRejectedValue(new Error("db down"));
     m.grantSubscription.mockRejectedValue(new Error("write failed"));
@@ -1544,6 +1556,13 @@ describe("closeAsRefunded", () => {
     expect(await close()).toBe("delivered");
     expect(m.closeAsRefundedOrder).not.toHaveBeenCalled();
     expect(m.releaseGrant).toHaveBeenCalledWith("order-1", CLAIM);
+  });
+
+  it("closes when only another plan's subscription shares the start", async () => {
+    m.loadVendorSubscriptions.mockResolvedValue([
+      { planSlug: "other", currentPeriodStart: START },
+    ]);
+    expect(await close()).toBe("closed");
   });
 
   it("refuses when an event pass carries the order", async () => {

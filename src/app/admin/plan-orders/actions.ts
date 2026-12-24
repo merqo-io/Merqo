@@ -146,6 +146,9 @@ export async function cancelPlanOrderAction(
   }
 }
 
+const NOT_CLOSED =
+  "The order is NOT closed. Close it as refunded again now, before the next check grants it.";
+
 const CLOSE_REFUSALS = {
   not_closable:
     "Only a confirmed order that was not granted can be closed as refunded.",
@@ -180,6 +183,7 @@ export async function closeRefundedPlanOrderAction(
     return { success: true };
   } catch (err) {
     console.error("closeRefundedPlanOrderAction failed", err);
-    return { success: false, error: GENERIC_ERROR };
+    // The order stays confirmed, so the next check would grant it.
+    return { success: false, error: NOT_CLOSED };
   }
 }

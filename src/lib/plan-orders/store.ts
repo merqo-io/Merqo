@@ -303,13 +303,22 @@ export async function releaseGrant(
   if (error) throw new Error(`plan order release: ${error.message}`);
 }
 
-export async function markGranted(id: string, grantRef: string): Promise<void> {
+/** Record the grant on a confirmed order. False when the order has since left
+ *  that status, for instance closed by an admin while this run was still
+ *  granting. */
+export async function markGranted(
+  id: string,
+  grantRef: string,
+): Promise<boolean> {
   const supabase = await createServiceClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("plan_orders")
     .update({ status: "granted", grant_ref: grantRef })
-    .eq("id", id);
+    .eq("id", id)
+    .eq("status", "confirmed")
+    .select("id");
   if (error) throw new Error(`plan order grant mark: ${error.message}`);
+  return (data ?? []).length > 0;
 }
 
 /** Record, or clear with null, a note on an order. A cancelled order is left
@@ -533,15 +542,23 @@ export async function flagCancelledOrder(
   problem: string,
 ): Promise<boolean> {
   const supabase = await createServiceClient();
-  const { data, error } = await supabase
-    .from("plan_orders")
-    .update({ problem })
-    .eq("id", id)
-    .eq("status", "cancelled")
-    .or(`problem.is.null,problem.neq."${problem}"`)
-    .select("id");
-  if (error) throw new Error(`plan order problem: ${error.message}`);
-  return (data ?? []).length > 0;
+  const write = () =>
+    supabase
+      .from("plan_orders")
+      .update({ problem })
+      .eq("id", id)
+      .eq("status", "cancelled");
+  // Two writes with plain filters: PostgREST before 14.4 also applies a root
+  // `or` to the returned row, which fails the whole update.
+  const changed = async (query: ReturnType<typeof write>) => {
+    const { data, error } = await query.select("id");
+    if (error) throw new Error(`plan order problem: ${error.message}`);
+    return (data ?? []).length > 0;
+  };
+  return (
+    (await changed(write().is("problem", null))) ||
+    changed(write().neq("problem", problem))
+  );
 }
 
 /** A granted event pass that is still running. */

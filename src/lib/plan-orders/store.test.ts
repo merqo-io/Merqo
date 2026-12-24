@@ -73,6 +73,16 @@ function builder(result: { data: unknown; error: unknown }) {
   return { client: { from: () => q }, calls };
 }
 
+/** One result per update, in order. */
+function updates(...rows: unknown[][]) {
+  const made = rows.map((data) => builder({ data, error: null }));
+  let next = 0;
+  m.createServiceClient.mockResolvedValue({
+    from: () => made[next++].client.from(),
+  });
+  return () => made.flatMap((q) => q.calls);
+}
+
 beforeEach(() => vi.clearAllMocks());
 
 describe("listOwnOrders", () => {
@@ -536,17 +546,22 @@ describe("cancelled checkouts", () => {
     expect(q.calls).toContainEqual(["gt", ["id", "o9"]]);
   });
 
-  it("reports whether this run set the problem", async () => {
-    const q = builder({ data: [{ id: "o1" }], error: null });
-    m.createServiceClient.mockResolvedValue(q.client);
+  it("flags an order with no problem", async () => {
+    const calls = updates([{ id: "o1" }]);
     expect(await flagCancelledOrder("o1", "late, payment")).toBe(true);
-    expect(q.calls).toContainEqual([
-      "or",
-      ['problem.is.null,problem.neq."late, payment"'],
-    ]);
-    m.createServiceClient.mockResolvedValue(
-      builder({ data: [], error: null }).client,
-    );
+    expect(calls()).toContainEqual(["is", ["problem", null]]);
+    expect(calls().some(([name]) => name === "or")).toBe(false);
+  });
+
+  it("flags an order holding another problem", async () => {
+    const calls = updates([], [{ id: "o1" }]);
+    expect(await flagCancelledOrder("o1", "late, payment")).toBe(true);
+    expect(calls()).toContainEqual(["neq", ["problem", "late, payment"]]);
+    expect(calls().some(([name]) => name === "or")).toBe(false);
+  });
+
+  it("reports an order already flagged", async () => {
+    updates([], []);
     expect(await flagCancelledOrder("o1", "late")).toBe(false);
   });
 });
@@ -554,26 +569,33 @@ describe("cancelled checkouts", () => {
 describe("stuck orders", () => {
   const problem = "not granted: waiting";
 
-  it("raises the problem only on an open order that is not stuck yet", async () => {
-    const q = builder({ data: [{ id: "o1" }], error: null });
-    m.createServiceClient.mockResolvedValue(q.client);
+  it("raises the problem on an open order with none", async () => {
+    const calls = updates([{ id: "o1" }]);
     expect(await raiseStuckProblem("o1", problem)).toBe(true);
-    expect(q.calls).toContainEqual(["update", [{ problem }]]);
-    expect(q.calls).toContainEqual([
+    expect(calls()).toContainEqual(["update", [{ problem }]]);
+    expect(calls()).toContainEqual([
       "not",
       ["status", "in", "(granted,cancelled)"],
     ]);
-    expect(q.calls).toContainEqual([
-      "or",
-      ['problem.is.null,problem.not.like."not granted: *"'],
+    expect(calls()).toContainEqual(["is", ["problem", null]]);
+    expect(calls().some(([name]) => name === "or")).toBe(false);
+  });
+
+  it("raises it over a note", async () => {
+    const calls = updates([], [{ id: "o1" }]);
+    expect(await raiseStuckProblem("o1", problem)).toBe(true);
+    expect(calls()).toContainEqual([
+      "not",
+      ["problem", "like", "not granted: %"],
     ]);
+    expect(calls().some(([name]) => name === "or")).toBe(false);
   });
 
   it("only rewrites the reason of one already stuck", async () => {
-    const q = builder({ data: [], error: null });
-    m.createServiceClient.mockResolvedValue(q.client);
+    const calls = updates([], [], []);
     expect(await raiseStuckProblem("o1", problem)).toBe(false);
-    expect(q.calls.filter(([name]) => name === "update")).toHaveLength(2);
+    expect(calls()).toContainEqual(["like", ["problem", "not granted: %"]]);
+    expect(calls().some(([name]) => name === "or")).toBe(false);
   });
 
   it("throws when the write fails", async () => {

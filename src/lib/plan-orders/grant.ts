@@ -219,7 +219,7 @@ export async function release(
 /** Grant an order this run has claimed at `claimedAt`. A failed or refused
  *  grant gives the claim back; once the plan is granted a retry would grant
  *  it twice, so a run that dies after granting leaves the claim for
- *  `reclaimStaleGrant`. False when nothing was granted. */
+ *  `reclaimStaleGrant`. False when no grant was recorded on the order. */
 export async function grantClaimed(
   order: PlanOrder,
   claimedAt: string,
@@ -246,8 +246,9 @@ export async function grantClaimed(
     return false;
   }
   const { ref, note } = granted;
+  let recorded: boolean;
   try {
-    await markGranted(order.id, ref);
+    recorded = await markGranted(order.id, ref);
   } catch (err) {
     console.error("plan order granted, not recorded", order.id, ref, err);
     await markStuck(
@@ -256,12 +257,21 @@ export async function grantClaimed(
     );
     throw err;
   }
-  await (note ? setProblem(order.id, note) : clearStuckProblem(order.id)).catch(
-    (err: unknown) => {
+  if (recorded) {
+    await (
+      note ? setProblem(order.id, note) : clearStuckProblem(order.id)
+    ).catch((err: unknown) => {
       console.error("plan order problem update failed", order.id, err);
-    },
-  );
+    });
+  } else {
+    // Not thrown: a retry cannot record it either, and the vendor may already
+    // hold what was written.
+    console.error("plan order granted but not confirmed", order.id, ref);
+    await notifyFounder(
+      `Plan order ${order.id} (${order.planSlug}) was granted but is no longer confirmed, so the grant is not recorded. Check the vendor's plan and any refund.`,
+    );
+  }
   const email = await vendorEmail(order.vendorId).catch(() => null);
   if (email) await syncVendorEntitlements({ id: order.vendorId, email });
-  return true;
+  return recorded;
 }

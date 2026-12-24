@@ -20,7 +20,8 @@ Team-only list of vendor PayNow plan orders. Gated by the admin layout's
   then grants; the only way a vendor PayNow order completes; see below), `retryPlanOrderGrantAction` (only once the claim is past the 10 minute stale window)
   `cancelPlanOrderAction` (unpaid orders only; refused when PayKit shows
   the order paid or claimed) and `closeRefundedPlanOrderAction` (refused while a
-  grant is running or once the vendor has what the order paid for). All are
+  grant is running or once the vendor has what the order paid for; an
+  unexpected failure says the order is not closed and to retry at once). All are
   audited.
 - `actions.test.ts`: flag-off refusal and the audited paths.
 - `order-buttons.dom.test.tsx`: the buttons, their confirm steps and the error they show.

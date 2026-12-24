@@ -15,16 +15,19 @@ export async function raiseStuckProblem(
       .update({ problem })
       .eq("id", id)
       .not("status", "in", "(granted,cancelled)");
-  const { data, error } = await write()
-    .or(`problem.is.null,problem.not.like."${NOT_GRANTED}*"`)
-    .select("id");
-  if (error) throw new Error(`plan order problem: ${error.message}`);
-  if ((data ?? []).length > 0) return true;
+  // Two writes with plain filters: PostgREST before 14.4 also applies a root
+  // `or` to the returned row, which fails the whole update.
+  const changed = async (query: ReturnType<typeof write>) => {
+    const { data, error } = await query.select("id");
+    if (error) throw new Error(`plan order problem: ${error.message}`);
+    return (data ?? []).length > 0;
+  };
+  if (await changed(write().is("problem", null))) return true;
+  const stuck = `${NOT_GRANTED}%`;
+  if (await changed(write().not("problem", "like", stuck))) return true;
   // Already stuck: only the reason may have changed.
-  const { error: reasonError } = await write();
-  if (reasonError) {
-    throw new Error(`plan order problem: ${reasonError.message}`);
-  }
+  const { error } = await write().like("problem", stuck);
+  if (error) throw new Error(`plan order problem: ${error.message}`);
   return false;
 }
 
