@@ -12,15 +12,18 @@ Team-only list of vendor PayNow plan orders. Gated by the admin layout's
   Shows orders that are paid but whose grant did not finish (confirmed, claim
   set, no grant reference) and orders PayKit disagreed on (`problem`).
 - `order-buttons.tsx`: "Check payment", "Confirm payment" (paid-claimed orders,
-  behind an "I received it" step), "Retry grant" (stuck orders) and
-  Cancel for open orders.
+  behind an "I received it" step), "Retry grant" (stuck orders), Cancel for
+  open orders and "Close as refunded" (confirmed orders with no live claim,
+  behind a step that says to refund first and that no money moves).
 - `actions.ts`: `checkPlanOrderAction` (reconcile with PayKit, grants once
   confirmed), `confirmPlanOrderAction` (confirms the claimed payment in PayKit,
   then grants; the only way a vendor PayNow order completes; see below), `retryPlanOrderGrantAction` (only once the claim is past the 10 minute stale window)
-  and `cancelPlanOrderAction` (unpaid orders only; refused when PayKit shows
-  the order paid or claimed). All are audited.
+  `cancelPlanOrderAction` (unpaid orders only; refused when PayKit shows
+  the order paid or claimed) and `closeRefundedPlanOrderAction` (refused while a
+  grant is running or once the vendor has what the order paid for). All are
+  audited.
 - `actions.test.ts`: flag-off refusal and the audited paths.
-- `order-buttons.dom.test.tsx`: check, retry and cancel buttons and the error they show.
+- `order-buttons.dom.test.tsx`: the buttons, their confirm steps and the error they show.
 
 ## Confirm payment
 

@@ -21,4 +21,4 @@ Shared UI primitives (button, input, label, select, switch, tooltip, badge) and 
 
 `DATA-MODEL.md` describes the 2027 pricing migration (`0050`): Pro at S$19.90 with a founder price column, a flat S$14 Event Pass, and Starter retired (it lists the pricing data only, with no charging start date); `0051` stores the Event Pass only as `price_cents` and `duration_days`; `0052` records each plan order's interval and founder flag.
 
-DATA-MODEL.md also covers PayNow renewal and the `plan_orders` period start and indexes (`0059`).
+DATA-MODEL.md also covers PayNow renewal and the `plan_orders` period start and indexes (`0059`), and how stuck and refunded plan orders are marked.

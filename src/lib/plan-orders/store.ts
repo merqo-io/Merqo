@@ -1,4 +1,5 @@
 import { createServerClient, createServiceClient } from "@/lib/supabase/server";
+import { CLOSED_AS_REFUNDED, PAID_AFTER_CANCEL } from "./problems";
 
 export const PLAN_ORDER_STATUSES = [
   "pending",
@@ -40,7 +41,9 @@ export interface GrantActor {
 const LATE_PAYMENT_DAYS = 30;
 /** 30 days after a cancel, plus the 7 an order can stay pending before it. */
 const CANCELLED_CHECK_DAYS = 37;
-const CANCELLED_CHECK_LIMIT = 50;
+const CANCELLED_PAGE_SIZE = 100;
+/** A return visit looks each one up in paykit inside a redirect. */
+const VENDOR_CANCELLED_CHECK_LIMIT = 5;
 
 const COLUMNS =
   "id, vendor_id, plan_slug, amount_cents, interval, founder, status, paykit_transaction_id, pay_url, grant_ref, created_at, confirmed_at, granted_at, granted_by, granted_by_admin_id, problem";
@@ -309,7 +312,8 @@ export async function markGranted(id: string, grantRef: string): Promise<void> {
   if (error) throw new Error(`plan order grant mark: ${error.message}`);
 }
 
-/** Record, or clear with null, why an order cannot be granted. */
+/** Record, or clear with null, a note on an order. A cancelled order is left
+ *  alone, so a run that read it while open cannot erase why it was closed. */
 export async function setProblem(
   id: string,
   problem: string | null,
@@ -318,8 +322,24 @@ export async function setProblem(
   const { error } = await supabase
     .from("plan_orders")
     .update({ problem })
-    .eq("id", id);
+    .eq("id", id)
+    .neq("status", "cancelled");
   if (error) throw new Error(`plan order problem: ${error.message}`);
+}
+
+/** How many orders the vendor has created since `since`, in any status. */
+export async function countOrdersSince(
+  vendorId: string,
+  since: string,
+): Promise<number> {
+  const supabase = await createServiceClient();
+  const { count, error } = await supabase
+    .from("plan_orders")
+    .select("id", { count: "exact", head: true })
+    .eq("vendor_id", vendorId)
+    .gte("created_at", since);
+  if (error) throw new Error(`plan orders count: ${error.message}`);
+  return count ?? 0;
 }
 
 /** Fix the id of the event pass this order will mint, before minting it, so
@@ -458,26 +478,50 @@ export async function unfinishedGrant(
   return ((data ?? []) as { id: string }[])[0]?.id ?? null;
 }
 
-/** Cancelled orders that had a payment page, newest first. A cancel can only
- *  happen while an order is young, so the creation date bounds how long ago it
- *  was cancelled. */
-export async function listCancelledCheckouts(
-  vendorId?: string,
-): Promise<PlanOrder[]> {
-  const supabase = await createServiceClient();
+/** Cancelled orders that had a payment page and may still be found paid:
+ *  neither flagged already nor closed as refunded. A cancel can only happen
+ *  while an order is young, so the creation date bounds how long ago it was
+ *  cancelled. */
+function cancelledCheckouts(
+  supabase: Awaited<ReturnType<typeof createServiceClient>>,
+) {
   const cutoff = new Date(
     Date.now() - CANCELLED_CHECK_DAYS * 86_400_000,
   ).toISOString();
-  let query = supabase
+  return supabase
     .from("plan_orders")
     .select(COLUMNS)
     .eq("status", "cancelled")
     .not("paykit_transaction_id", "is", null)
     .gte("created_at", cutoff)
-    .order("created_at", { ascending: false })
-    .limit(CANCELLED_CHECK_LIMIT);
-  if (vendorId) query = query.eq("vendor_id", vendorId);
+    .or(
+      `problem.is.null,problem.not.in.("${PAID_AFTER_CANCEL}","${CLOSED_AS_REFUNDED}")`,
+    );
+}
+
+/** One page of them for the sweep, in id order. Pass the last id seen to get
+ *  the next: flagged rows leave the filter, which would shift offset pages.
+ *  An empty page is the end. */
+export async function listCancelledCheckouts(
+  after?: string,
+): Promise<PlanOrder[]> {
+  let query = cancelledCheckouts(await createServiceClient())
+    .order("id", { ascending: true })
+    .limit(CANCELLED_PAGE_SIZE);
+  if (after) query = query.gt("id", after);
   const { data, error } = await query;
+  if (error) throw new Error(`plan orders read: ${error.message}`);
+  return ((data ?? []) as Row[]).map(toOrder);
+}
+
+/** The vendor's newest few of them. */
+export async function listVendorCancelledCheckouts(
+  vendorId: string,
+): Promise<PlanOrder[]> {
+  const { data, error } = await cancelledCheckouts(await createServiceClient())
+    .eq("vendor_id", vendorId)
+    .order("created_at", { ascending: false })
+    .limit(VENDOR_CANCELLED_CHECK_LIMIT);
   if (error) throw new Error(`plan orders read: ${error.message}`);
   return ((data ?? []) as Row[]).map(toOrder);
 }

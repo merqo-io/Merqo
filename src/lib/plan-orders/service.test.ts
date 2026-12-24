@@ -33,6 +33,11 @@ const m = vi.hoisted(() => ({
   listCancelledCheckouts: vi.fn(),
   flagCancelledOrder: vi.fn(),
   notifyFounder: vi.fn(),
+  listVendorCancelledCheckouts: vi.fn(),
+  raiseStuckProblem: vi.fn(),
+  clearStuckProblem: vi.fn(),
+  closeAsRefundedOrder: vi.fn(),
+  countOrdersSince: vi.fn(),
 }));
 vi.mock("@/lib/pricing/catalog", () => ({
   loadPlanCatalog: m.loadPlanCatalog,
@@ -56,6 +61,11 @@ vi.mock("@/lib/paykit/client", () => ({
   createCheckout: m.createCheckout,
   lookupCheckout: m.lookupCheckout,
 }));
+vi.mock("./stuck-store", () => ({
+  raiseStuckProblem: m.raiseStuckProblem,
+  clearStuckProblem: m.clearStuckProblem,
+  closeAsRefundedOrder: m.closeAsRefundedOrder,
+}));
 vi.mock("./store", () => ({
   claimGrant: m.claimGrant,
   eventPassExists: m.eventPassExists,
@@ -78,6 +88,8 @@ vi.mock("./store", () => ({
   replacePeriodStart: m.replacePeriodStart,
   listCancelledCheckouts: m.listCancelledCheckouts,
   flagCancelledOrder: m.flagCancelledOrder,
+  listVendorCancelledCheckouts: m.listVendorCancelledCheckouts,
+  countOrdersSince: m.countOrdersSince,
 }));
 
 import {
@@ -85,11 +97,12 @@ import {
   confirmAndGrantOrder,
   isStuckGrant,
   orderAmountCents,
-  PAID_AFTER_CANCEL,
   reconcileOpenOrders,
   reconcileOrder,
   startPlanOrder,
 } from "./service";
+import { closeAsRefunded } from "./close";
+import { CLOSED_AS_REFUNDED, NOT_GRANTED, PAID_AFTER_CANCEL } from "./problems";
 
 const plan = (over: object = {}) => ({
   slug: "tier-a",
@@ -162,6 +175,11 @@ beforeEach(() => {
   m.unfinishedGrant.mockResolvedValue(null);
   m.replacePeriodStart.mockResolvedValue(undefined);
   m.listCancelledCheckouts.mockResolvedValue([]);
+  m.listVendorCancelledCheckouts.mockResolvedValue([]);
+  m.raiseStuckProblem.mockResolvedValue(true);
+  m.clearStuckProblem.mockResolvedValue(undefined);
+  m.closeAsRefundedOrder.mockResolvedValue(true);
+  m.countOrdersSince.mockResolvedValue(0);
   m.flagCancelledOrder.mockResolvedValue(true);
   m.transition.mockResolvedValue(true);
   m.grantSubscription.mockResolvedValue("sub-1");
@@ -514,7 +532,7 @@ describe("paykit disagreement", () => {
     );
     expect(await reconcileOrder("order-1", run())).toBe("mismatch");
     expect(m.claimGrant).not.toHaveBeenCalled();
-    expect(m.setProblem).toHaveBeenCalledWith(
+    expect(m.raiseStuckProblem).toHaveBeenCalledWith(
       "order-1",
       expect.stringContaining("100"),
     );
@@ -617,7 +635,7 @@ describe("grant-time checks", () => {
     expect(await reconcileOrder("order-1", run())).toBe("mismatch");
     expect(m.grantSubscription).not.toHaveBeenCalled();
     expect(m.markGranted).not.toHaveBeenCalled();
-    expect(m.setProblem).toHaveBeenCalledWith(
+    expect(m.raiseStuckProblem).toHaveBeenCalledWith(
       "order-1",
       expect.stringContaining("active plan"),
     );
@@ -696,7 +714,7 @@ describe("confirmAndGrantOrder", () => {
       remote("claimed", null, { amount_cents: 99 }),
     );
     expect(await confirmAndGrantOrder("order-1", run())).toBe("mismatch");
-    expect(m.setProblem).toHaveBeenCalledWith(
+    expect(m.raiseStuckProblem).toHaveBeenCalledWith(
       "order-1",
       expect.stringContaining("amount"),
     );
@@ -1178,9 +1196,9 @@ describe("the period a grant starts", () => {
   it("waits behind an earlier payment and names it", async () => {
     m.unfinishedGrant.mockResolvedValue("order-0");
     await expect(reconcileOrder("order-1", run())).rejects.toThrow("order-0");
-    expect(m.setProblem).toHaveBeenCalledWith(
+    expect(m.raiseStuckProblem).toHaveBeenCalledWith(
       "order-1",
-      "waiting for order order-0 to be granted first",
+      "not granted: waiting for order order-0 to be granted first",
     );
     expect(m.reservePeriodStart).not.toHaveBeenCalled();
     expect(m.grantSubscription).not.toHaveBeenCalled();
@@ -1192,7 +1210,7 @@ describe("the period a grant starts", () => {
       order({ status: "confirmed", problem: "waiting for order order-0" }),
     );
     await granted([]);
-    expect(m.setProblem).toHaveBeenCalledWith("order-1", null);
+    expect(m.clearStuckProblem).toHaveBeenCalledWith("order-1");
     expect(m.markGranted).toHaveBeenCalled();
   });
 
@@ -1280,7 +1298,7 @@ describe("a payment on a cancelled order", () => {
 
   beforeEach(() => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    m.listCancelledCheckouts.mockResolvedValue([cancelled()]);
+    m.listVendorCancelledCheckouts.mockResolvedValue([cancelled()]);
     m.lookupCheckout.mockResolvedValue(remote("confirmed"));
   });
 
@@ -1301,7 +1319,7 @@ describe("a payment on a cancelled order", () => {
       m.lookupCheckout.mockResolvedValue(remote(status));
       await sweep();
       flaggedNotGranted();
-      expect(m.listCancelledCheckouts).toHaveBeenCalledWith("vendor-1");
+      expect(m.listVendorCancelledCheckouts).toHaveBeenCalledWith("vendor-1");
       expect(m.notifyFounder).toHaveBeenCalledTimes(1);
     },
   );
@@ -1310,14 +1328,6 @@ describe("a payment on a cancelled order", () => {
     m.flagCancelledOrder.mockResolvedValue(false);
     await sweep();
     expect(m.notifyFounder).not.toHaveBeenCalled();
-  });
-
-  it("does not look up an order already flagged", async () => {
-    m.listCancelledCheckouts.mockResolvedValue([
-      cancelled({ problem: PAID_AFTER_CANCEL }),
-    ]);
-    await sweep();
-    expect(m.lookupCheckout).not.toHaveBeenCalled();
   });
 
   it("ignores an unpaid one", async () => {
@@ -1329,7 +1339,7 @@ describe("a payment on a cancelled order", () => {
   it("counts a failed check and a failed read without throwing", async () => {
     m.lookupCheckout.mockRejectedValue(new Error("paykit down"));
     expect((await sweep()).failed).toBe(1);
-    m.listCancelledCheckouts.mockRejectedValue(new Error("db down"));
+    m.listVendorCancelledCheckouts.mockRejectedValue(new Error("db down"));
     expect((await sweep()).failed).toBe(1);
   });
 
@@ -1382,5 +1392,259 @@ describe("two requests ordering at once", () => {
     const res = await startPlanOrder(input);
     expect(res.ok === false && res.error).toMatch(/payment in progress/);
     expect(m.createCheckout).not.toHaveBeenCalled();
+  });
+});
+
+describe("a paid order that is not granted", () => {
+  // A stand-in for the row, with the same conditions as the store's writes.
+  let row: PlanOrder;
+
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    row = order({ status: "confirmed" });
+    m.getOrder.mockImplementation(async () => ({ ...row }));
+    m.listOpenOrders.mockImplementation(async () =>
+      row.status === "granted" ? [] : [{ ...row }],
+    );
+    m.setProblem.mockImplementation(async (_id, problem: string | null) => {
+      row.problem = problem;
+    });
+    m.raiseStuckProblem.mockImplementation(async (_id, problem: string) => {
+      const first = !row.problem?.startsWith(NOT_GRANTED);
+      row.problem = problem;
+      return first;
+    });
+    m.clearStuckProblem.mockImplementation(async () => {
+      if (row.problem?.startsWith(NOT_GRANTED)) row.problem = null;
+    });
+    m.markGranted.mockImplementation(async () => {
+      row.status = "granted";
+    });
+    m.lookupCheckout.mockResolvedValue(remote("confirmed"));
+  });
+
+  const sweepTwice = async () => [
+    await reconcileOpenOrders(CRON),
+    await reconcileOpenOrders(CRON),
+  ];
+  const alertedOnceWith = (reason: string) => {
+    expect(m.notifyFounder).toHaveBeenCalledExactlyOnceWith(
+      `Plan order order-1 (tier-a) is paid but not granted: ${reason}`,
+    );
+    expect(row.problem).toBe(`not granted: ${reason}`);
+  };
+
+  it("alerts once across sweeps when held behind another order", async () => {
+    m.unfinishedGrant.mockResolvedValue("order-0");
+    const results = await sweepTwice();
+    expect(results.map((r) => r.failed)).toEqual([1, 1]);
+    alertedOnceWith("waiting for order order-0 to be granted first");
+  });
+
+  it("alerts once across sweeps when refused", async () => {
+    m.loadVendorSubscriptions.mockResolvedValue([
+      {
+        planSlug: "other",
+        status: "active",
+        currentPeriodEnd: new Date(Date.now() + 86_400_000).toISOString(),
+        includedKits: ["qkit"],
+      },
+    ]);
+    await sweepTwice();
+    expect(row.status).toBe("confirmed");
+    alertedOnceWith("vendor already has an active plan for this kit");
+  });
+
+  it("alerts once across sweeps on a paid PayKit mismatch", async () => {
+    m.lookupCheckout.mockResolvedValue(
+      remote("claimed", null, { amount_cents: 1 }),
+    );
+    await sweepTwice();
+    expect(m.grantSubscription).not.toHaveBeenCalled();
+    alertedOnceWith("PayKit amount 1 differs from order 1500");
+  });
+
+  it("does not alert for a mismatch on an unpaid order", async () => {
+    row = order();
+    m.lookupCheckout.mockResolvedValue(
+      remote("pending", null, { amount_cents: 1 }),
+    );
+    await sweepTwice();
+    expect(m.notifyFounder).not.toHaveBeenCalled();
+    expect(row.problem).toBe("PayKit amount 1 differs from order 1500");
+  });
+
+  it("sets a problem and alerts once when the grant throws, then clears it on success", async () => {
+    m.grantSubscription.mockRejectedValue(new Error("v@test.sg write failed"));
+    const results = await sweepTwice();
+    expect(results.map((r) => r.failed)).toEqual([1, 1]);
+    alertedOnceWith("the grant failed, check the server logs");
+    m.grantSubscription.mockResolvedValue("sub-1");
+    expect((await reconcileOpenOrders(CRON)).granted).toBe(1);
+    expect(row.problem).toBeNull();
+  });
+
+  it("alerts when the grant ran but could not be recorded", async () => {
+    m.markGranted.mockRejectedValue(new Error("db down"));
+    await expect(reconcileOrder("order-1", run())).rejects.toThrow("db down");
+    expect(m.notifyFounder).toHaveBeenCalledTimes(1);
+    expect(m.releaseGrant).not.toHaveBeenCalled();
+  });
+
+  it("is not stopped by a failing alert", async () => {
+    m.raiseStuckProblem.mockRejectedValue(new Error("db down"));
+    m.grantSubscription.mockRejectedValue(new Error("write failed"));
+    await expect(reconcileOrder("order-1", run())).rejects.toThrow(
+      "write failed",
+    );
+    expect(m.releaseGrant).toHaveBeenCalled();
+  });
+});
+
+describe("closeAsRefunded", () => {
+  const START = "2026-11-29T00:00:00.000Z";
+  const ADMIN = { by: "admin", adminId: "admin-1" } as const;
+  const close = () => closeAsRefunded("order-1", ADMIN, NOW);
+
+  beforeEach(() => {
+    m.getOrder.mockResolvedValue(order({ status: "confirmed" }));
+    m.readPeriodStart.mockResolvedValue(START);
+  });
+
+  it("closes under its own claim and frees the period start", async () => {
+    expect(await close()).toBe("closed");
+    expect(m.closeAsRefundedOrder).toHaveBeenCalledWith("order-1", CLAIM, true);
+    expect(m.releaseGrant).not.toHaveBeenCalled();
+  });
+
+  it.each(["pending", "paid_claimed", "granted", "cancelled"] as const)(
+    "refuses a %s order",
+    async (status) => {
+      m.getOrder.mockResolvedValue(order({ status }));
+      expect(await close()).toBe("not_closable");
+      expect(m.claimGrant).not.toHaveBeenCalled();
+    },
+  );
+
+  it("refuses while a grant holds a live claim", async () => {
+    m.claimGrant.mockResolvedValue(null);
+    expect(await close()).toBe("in_progress");
+    expect(m.reclaimStaleGrant).toHaveBeenCalledWith(
+      "order-1",
+      new Date(NOW.getTime() - 10 * 60_000).toISOString(),
+      ADMIN,
+    );
+    expect(m.closeAsRefundedOrder).not.toHaveBeenCalled();
+  });
+
+  it("refuses when a subscription was written for the order", async () => {
+    m.loadVendorSubscriptions.mockResolvedValue([
+      { planSlug: "tier-a", currentPeriodStart: "2026-11-29T00:00:00+00:00" },
+    ]);
+    expect(await close()).toBe("delivered");
+    expect(m.closeAsRefundedOrder).not.toHaveBeenCalled();
+    expect(m.releaseGrant).toHaveBeenCalledWith("order-1", CLAIM);
+  });
+
+  it("refuses when an event pass carries the order", async () => {
+    m.getOrder.mockResolvedValue(
+      order({ status: "confirmed", grantRef: "pass-ref" }),
+    );
+    m.eventPassExists.mockResolvedValue(true);
+    expect(await close()).toBe("delivered");
+    expect(m.closeAsRefundedOrder).not.toHaveBeenCalled();
+  });
+
+  it("releases the claim when the check fails", async () => {
+    m.loadVendorSubscriptions.mockRejectedValue(new Error("db down"));
+    await expect(close()).rejects.toThrow("db down");
+    expect(m.releaseGrant).toHaveBeenCalledWith("order-1", CLAIM);
+  });
+
+  it("leaves a closed order alone when reconciled", async () => {
+    m.getOrder.mockResolvedValue(
+      order({ status: "cancelled", problem: CLOSED_AS_REFUNDED }),
+    );
+    expect(await reconcileOrder("order-1", run())).toBe("unchanged");
+    expect(m.lookupCheckout).not.toHaveBeenCalled();
+  });
+});
+
+describe("the sweep over cancelled orders", () => {
+  it("flags a payment on an order beyond the first page", async () => {
+    const rows = Array.from({ length: 120 }, (_, i) =>
+      order({ id: `c${1000 + i}`, status: "cancelled" }),
+    );
+    m.listCancelledCheckouts.mockImplementation(async (after?: string) =>
+      rows.filter((r) => !after || r.id > after).slice(0, 50),
+    );
+    m.lookupCheckout.mockImplementation(async (id: string) =>
+      remote(id === "c1110" ? "confirmed" : "pending"),
+    );
+    await reconcileOpenOrders(CRON);
+    expect(m.lookupCheckout).toHaveBeenCalledTimes(120);
+    expect(m.flagCancelledOrder).toHaveBeenCalledExactlyOnceWith(
+      "c1110",
+      PAID_AFTER_CANCEL,
+    );
+  });
+
+  it("flags a payment made after an admin cancel", async () => {
+    expect(await cancelOrder("order-1")).toBe(true);
+    m.listCancelledCheckouts.mockImplementation(async (after?: string) =>
+      after ? [] : [order({ status: "cancelled" })],
+    );
+    m.lookupCheckout.mockResolvedValue(remote("claimed"));
+    await reconcileOpenOrders(CRON);
+    expect(m.flagCancelledOrder).toHaveBeenCalledWith(
+      "order-1",
+      PAID_AFTER_CANCEL,
+    );
+  });
+});
+
+describe("the daily order limit", () => {
+  const input = {
+    vendorId: "vendor-1",
+    planSlug: "tier-a",
+    returnUrl: "https://merqo.test/api/plan-orders/return",
+  };
+
+  beforeEach(() => m.countOrdersSince.mockResolvedValue(10));
+
+  it.each([
+    ["no pending order", null],
+    ["a pending order at an old price", order({ amountCents: 999 })],
+  ])("refuses a new order with %s", async (_name, pending) => {
+    m.findPendingOrder.mockResolvedValue(pending);
+    const res = await startPlanOrder(input);
+    expect(res.ok === false && res.error).toMatch(/too many orders/);
+    expect(m.insertOrder).not.toHaveBeenCalled();
+    expect(m.createCheckout).not.toHaveBeenCalled();
+    expect(m.lookupCheckout).not.toHaveBeenCalled();
+    expect(m.transition).not.toHaveBeenCalled();
+  });
+
+  it("still reuses a payable pending order", async () => {
+    m.findPendingOrder.mockResolvedValue(order());
+    expect((await startPlanOrder(input)).ok).toBe(true);
+    expect(m.insertOrder).not.toHaveBeenCalled();
+  });
+
+  it("counts the last 24 hours", async () => {
+    vi.useFakeTimers({ now: NOW });
+    await startPlanOrder(input);
+    expect(m.countOrdersSince).toHaveBeenCalledWith(
+      "vendor-1",
+      "2026-11-28T00:00:00.000Z",
+    );
+    vi.useRealTimers();
+  });
+
+  it("allows the tenth order", async () => {
+    m.countOrdersSince.mockResolvedValue(9);
+    m.findPendingOrder.mockResolvedValue(null);
+    m.insertOrder.mockResolvedValue(order());
+    expect((await startPlanOrder(input)).ok).toBe(true);
   });
 });
