@@ -10,7 +10,12 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
 ## Contents
 
 - `flag.ts`: `planOrdersEnabled()`.
-- `store.ts`: `merqo.plan_orders` reads and writes (migration `0049`).
+- `renewal.ts`: `renewalState(subs, planSlug, nowMs)` says whether a vendor can
+  pay again for a plan (`none` for a first purchase, `contact` when paused or
+  scheduled to change, `early` more than `RENEW_WINDOW_DAYS` before the end,
+  then `due`, `grace`, `ended`) and `renewalStart` gives when the paid period
+  begins. Shared by the service and the dashboard section.
+- `store.ts`: `merqo.plan_orders` reads and writes (migrations `0049`, `0059`).
   `listOwnOrders` uses the session client so RLS scopes it to the vendor; the
   rest use the service client. `transition` and `claimGrant` are conditional
   updates, so concurrent runs cannot double-apply. `claimGrant` and
@@ -21,22 +26,30 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   `grant_ref` (first writer wins) before the pass is minted, and
   `eventPassExists` tells a retry whether that pass row exists. `listOpenOrders`
   keeps orders that expired in the last 30 days so a late payment is granted.
-  `listActiveHoldings` (service role, filtered by `vendor_id`) returns the
-  still-running event passes and active subscriptions behind a vendor's granted
-  orders' `grant_ref`s, for the vendor hub's "active until" copy.
+  `listActivePasses` (service role, filtered by `vendor_id`) returns the
+  still-running event passes behind a vendor's granted orders' `grant_ref`s.
+  `reservePeriodStart` fixes `period_start` (first writer wins) before a
+  subscription grant. `periodStartSupported` and `readPeriodStart` treat only
+  Postgres `42703` and PostgREST `PGRST204` as "column not there yet".
+  `otherGrantUnfinished` finds another paid order for the plan whose start is
+  fixed but not granted.
 - `service.ts`: `orderAmountCents(plan, interval, founder)` (the only place an
   order amount is computed: monthly, or `annualCents` for a year, from the
-  founder price when `founder`), `founderEligible` (plan in `FOUNDER_PLANS`,
-  offer open with spots left, vendor not already a founder),
-  `startPlanOrder` (reuse or create the pending order, replay the
+  founder price when `founder`),
+  `startPlanOrder` (founder price when `loadFounderPricing` says new or
+  renewal; reuse the pending order, replacing it if its amount or founder flag
+  is stale, or create one; replay the
   PayKit checkout keyed by the order id, return the pay URL), `reconcileOrder`
   (PayKit status to order status; the run that wins `claimGrant` grants through
   `grantSubscription` or `mintEventPass`, records `grant_ref`, then pushes
   entitlements; a failed grant releases the claim for the next run; a claim
   older than 10 minutes that never finished is reclaimed, and a retry reuses
   the reserved event pass id, minting only when that row is missing, so one
-  payment never grants twice; the vendor's kit overlap is re-checked at grant
-  time and a grant that now overlaps is refused with a `problem`;
+  payment never grants twice; the overlap with a different live plan is re-checked
+  at grant time and a grant that now overlaps is refused with a `problem`, and
+  the admin's Check payment retries it; a subscription's period start is fixed
+  on the order first, and waits while an earlier order for the plan is
+  unfinished;
   pending orders older than 7 days expire but are still looked up, so a late
   payment grants; a PayKit answer whose amount or order reference differs is
   refused and stored in `problem`; a founder order whose offer filled or closed before the grant is granted as a non-founder at the paid amount and flagged in `problem`), `confirmAndGrantOrder` (admin; see below),
@@ -44,8 +57,10 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   `cancelOrder` (asks PayKit first and refuses a paid or claimed order),
   `isStuckGrant` (claim past the stale window),
   `orderAmountCents`. `startPlanOrder` refuses a subscription plan for a kit
-  the vendor already has an active plan for; event passes are always allowed and are charged the catalog `priceCents`.
-- Tests: `service.test.ts`, `store.test.ts` (including the error branch of every query).
+  covered by a different plan that has not run out, a same-plan renewal that is
+  too early, paused, scheduled to change or (before `0059`) any renewal, and a
+  second order while one for the plan is paid or claimed; event passes are always allowed and are charged the catalog `priceCents`.
+- Tests: `renewal.test.ts`, `service.test.ts`, `store.test.ts` (including the error branch of every query).
 
 `confirmAndGrantOrder(id, { actor, onConfirmed })` returns a
 `ReconcileOutcome` or one of three `ConfirmRefusal` codes. Only a

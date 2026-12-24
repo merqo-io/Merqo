@@ -1,14 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { loadPlanCatalog, type Plan } from "@/lib/pricing/catalog";
 import { annualCents } from "@/lib/pricing/calc";
-import { FOUNDER_PLANS } from "@/lib/entitlements/founder";
-import { loadFounderOffer } from "@/lib/entitlements/founder-offer";
+import { loadFounderPricing } from "@/lib/entitlements/founder-pricing";
+import { subscriptionPhase } from "@/lib/entitlements/lifecycle";
 import {
   FounderCapError,
   FounderClosedError,
   grantSubscription,
   loadVendorSubscriptions,
   mintEventPass,
+  type SubscriptionRow,
 } from "@/lib/entitlements/store";
 import { syncVendorEntitlements } from "@/lib/entitlements/push";
 import {
@@ -25,9 +26,13 @@ import {
   insertOrder,
   listOpenOrders,
   markGranted,
+  otherGrantUnfinished,
+  periodStartSupported,
+  readPeriodStart,
   reclaimStaleGrant,
   releaseGrant,
   reserveGrantRef,
+  reservePeriodStart,
   setCheckout,
   setProblem,
   transition,
@@ -35,6 +40,7 @@ import {
   type GrantActor,
   type PlanOrder,
 } from "./store";
+import { earlyRenewalCopy, renewalStart, renewalState } from "./renewal";
 
 const DAY_MS = 86_400_000;
 export const ORDER_TTL_DAYS = 7;
@@ -73,40 +79,22 @@ export function orderAmountCents(
   return cents > 0 ? cents : null;
 }
 
-/** True when an order for this plan may be priced and granted as a founder
- *  one: the plan can carry the flag, the offer has a spot, and the vendor is
- *  not already a founder. */
-export async function founderEligible(
-  vendorId: string,
-  plan: Plan,
-  now = Date.now(),
-): Promise<boolean> {
-  if (!FOUNDER_PLANS.includes(plan.slug) || !plan.founderMonthlyCents) {
-    return false;
-  }
-  const [offer, subs] = await Promise.all([
-    loadFounderOffer(now),
-    loadVendorSubscriptions(vendorId),
-  ]);
-  return offer.open && !subs.some((sub) => sub.founder);
-}
-
 function planKits(plan: { includedKits: string[] }): string[] {
   return plan.includedKits;
 }
 
-/** True when the vendor already holds an active subscription that covers a
- *  kit this plan covers; there is no upgrade or proration path yet. */
-async function overlapsActiveSubscription(
-  vendorId: string,
+/** True when a different plan that has not run out covers a kit this plan
+ *  covers; there is no upgrade or proration path here. */
+function coveredByOtherPlan(
+  subs: SubscriptionRow[],
   plan: Plan,
   catalog: Plan[],
-  ignoreSlug?: string,
-): Promise<boolean> {
+  nowMs: number,
+): boolean {
   const wanted = new Set(planKits(plan));
-  const subs = await loadVendorSubscriptions(vendorId);
   return subs
-    .filter((sub) => sub.status === "active" && sub.planSlug !== ignoreSlug)
+    .filter((sub) => sub.planSlug !== plan.slug)
+    .filter((sub) => subscriptionPhase(sub, nowMs).kind !== "expired")
     .some((sub) => {
       const owned = catalog.find((p) => p.slug === sub.planSlug);
       const kits = owned ? planKits(owned) : sub.includedKits;
@@ -114,23 +102,26 @@ async function overlapsActiveSubscription(
     });
 }
 
-/** Cancel the vendor's unpaid orders for this plan at another interval; false
- *  when one is paid or awaiting confirmation. Two paid orders for one plan
- *  would grant onto the same subscription row and the second would reset the
- *  period, losing the first payment. */
+const ACTIVE_PLAN =
+  "You already have an active plan for that kit. Contact us to change it.";
+const IN_PROGRESS =
+  "You already have a payment in progress for that plan. Wait for it to finish first.";
+
+/** Keep one open order per plan: cancel the unpaid orders at another interval,
+ *  and return false when any order for the plan is paid or awaiting
+ *  confirmation. */
 async function clearSiblingOrders(
   vendorId: string,
   planSlug: string,
   interval: OrderInterval,
 ): Promise<boolean> {
-  const siblings = (await listOpenOrders(vendorId)).filter(
+  const open = (await listOpenOrders(vendorId)).filter(
     (o) =>
       o.planSlug === planSlug &&
-      o.interval !== interval &&
       ["pending", "paid_claimed", "confirmed"].includes(o.status),
   );
-  if (siblings.some((o) => o.status !== "pending")) return false;
-  for (const sibling of siblings) {
+  if (open.some((o) => o.status !== "pending")) return false;
+  for (const sibling of open.filter((o) => o.interval !== interval)) {
     if (!(await cancelOrder(sibling.id))) return false;
   }
   return true;
@@ -144,13 +135,46 @@ async function startBlocker(
   interval: OrderInterval,
 ): Promise<string | null> {
   if (plan.kind === "event_pass") return null;
-  if (await overlapsActiveSubscription(vendorId, plan, catalog)) {
-    return "You already have an active plan for that kit. Contact us to change it.";
+  const nowMs = Date.now();
+  const subs = await loadVendorSubscriptions(vendorId);
+  if (coveredByOtherPlan(subs, plan, catalog, nowMs)) return ACTIVE_PLAN;
+  const state = renewalState(subs, plan.slug, nowMs);
+  if (state.kind !== "none") {
+    // A renewal cannot be granted safely without the column, so it is refused
+    // before the vendor pays.
+    if (!(await periodStartSupported())) return ACTIVE_PLAN;
+    if (state.kind === "contact") {
+      return "Contact us to change or renew this plan.";
+    }
+    if (state.kind === "early") {
+      return earlyRenewalCopy(state.endMs, state.opensMs);
+    }
   }
   if (!(await clearSiblingOrders(vendorId, plan.slug, interval))) {
-    return "You already have a payment in progress for that plan. Wait for it to finish first.";
+    return IN_PROGRESS;
   }
   return null;
+}
+
+/** The vendor's pending order at the quoted price, reusing one when it still
+ *  matches, or the reason there is none. */
+async function openOrder(
+  quote: Parameters<typeof insertOrder>[0],
+): Promise<PlanOrder | string> {
+  const { vendorId, planSlug, interval } = quote;
+  const pending = await findPendingOrder(vendorId, planSlug, interval);
+  if (pending) {
+    const current =
+      pending.amountCents === quote.amountCents &&
+      pending.founder === quote.founder;
+    if (current) return pending;
+    // The price can move between orders, so a stale one is never paid.
+    if (!(await cancelOrder(pending.id))) return IN_PROGRESS;
+  }
+  const order =
+    (await insertOrder(quote)) ??
+    (await findPendingOrder(vendorId, planSlug, interval));
+  return order ?? "Could not start that order.";
 }
 
 export type StartResult =
@@ -172,25 +196,23 @@ export async function startPlanOrder(input: {
     ? "month"
     : (input.interval ?? "month");
   const founder =
-    plan && !isPass ? await founderEligible(input.vendorId, plan) : false;
+    plan && !isPass
+      ? (await loadFounderPricing(input.vendorId, plan)) !== null
+      : false;
   const amount = plan ? orderAmountCents(plan, interval, founder) : null;
   if (!plan || amount === null) {
     return { ok: false, error: "That plan is not available to order." };
   }
   const blocked = await startBlocker(input.vendorId, plan, catalog, interval);
   if (blocked) return { ok: false, error: blocked };
-  let order = await findPendingOrder(input.vendorId, plan.slug, interval);
-  if (!order) {
-    order =
-      (await insertOrder({
-        vendorId: input.vendorId,
-        planSlug: plan.slug,
-        amountCents: amount,
-        interval,
-        founder,
-      })) ?? (await findPendingOrder(input.vendorId, plan.slug, interval));
-  }
-  if (!order) return { ok: false, error: "Could not start that order." };
+  const order = await openOrder({
+    vendorId: input.vendorId,
+    planSlug: plan.slug,
+    amountCents: amount,
+    interval,
+    founder,
+  });
+  if (typeof order === "string") return { ok: false, error: order };
 
   const checkout = await createCheckout({
     orderRef: order.id,
@@ -223,6 +245,22 @@ async function grantEventPass(
   });
 }
 
+/** The start of the period this order pays for, fixed on the order before the
+ *  grant so a retry reuses it. */
+async function fixPeriodStart(
+  order: PlanOrder,
+  subs: SubscriptionRow[],
+): Promise<Date> {
+  const fixed = await readPeriodStart(order.id);
+  if (fixed === undefined) return new Date();
+  if (fixed) return new Date(fixed);
+  if (await otherGrantUnfinished(order.vendorId, order.planSlug, order.id)) {
+    throw new Error("an earlier payment for this plan is not granted yet");
+  }
+  const start = renewalStart(subs, order.planSlug, new Date());
+  return new Date(await reservePeriodStart(order.id, start.toISOString()));
+}
+
 /** The grant reference, or null when the vendor now holds a plan for the kit
  *  and nothing was granted. */
 async function grantOrder(order: PlanOrder): Promise<string | null> {
@@ -233,25 +271,16 @@ async function grantOrder(order: PlanOrder): Promise<string | null> {
     if (!plan.eventPass) throw new Error("event pass terms missing");
     return grantEventPass(order, plan.eventPass);
   }
-  // The plan's own active row is what a retry upserts, not an overlap.
-  if (
-    await overlapsActiveSubscription(
-      order.vendorId,
-      plan,
-      catalog,
-      order.planSlug,
-    )
-  ) {
-    return null;
-  }
-  const now = new Date();
+  const subs = await loadVendorSubscriptions(order.vendorId);
+  if (coveredByOtherPlan(subs, plan, catalog, Date.now())) return null;
+  const start = await fixPeriodStart(order, subs);
   const base = {
     vendorId: order.vendorId,
     plan,
     interval: order.interval,
     priceCents: order.amountCents,
-    periodStart: now,
-    renewalAnchor: now,
+    periodStart: start,
+    renewalAnchor: start,
   };
   try {
     return await grantSubscription({ ...base, founder: order.founder });

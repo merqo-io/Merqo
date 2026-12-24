@@ -10,7 +10,11 @@ import {
   claimGrant,
   eventPassExists,
   findPendingOrder,
-  listActiveHoldings,
+  listActivePasses,
+  otherGrantUnfinished,
+  periodStartSupported,
+  readPeriodStart,
+  reservePeriodStart,
   getOrder,
   insertOrder,
   listOpenOrders,
@@ -43,6 +47,8 @@ function builder(result: { data: unknown; error: unknown }) {
     "lte",
     "gte",
     "gt",
+    "not",
+    "neq",
     "order",
     "limit",
     "single",
@@ -385,37 +391,81 @@ describe("store reads and writes", () => {
   });
 });
 
-describe("listActiveHoldings", () => {
+describe("listActivePasses", () => {
   it("skips the read when there are no grant refs", async () => {
-    expect(await listActiveHoldings("v1", [])).toEqual([]);
+    expect(await listActivePasses("v1", [])).toEqual([]);
     expect(m.createServiceClient).not.toHaveBeenCalled();
   });
 
-  it("scopes both reads to the vendor and maps passes and subscriptions", async () => {
+  it("scopes the read to the vendor and maps passes", async () => {
     const pass = builder({
       data: [{ id: "p1", ends_at: "2026-12-05T00:00:00Z" }],
       error: null,
     });
-    const sub = builder({
-      data: [{ id: "s1", current_period_end: "2026-12-30T00:00:00Z" }],
-      error: null,
-    });
-    m.createServiceClient.mockResolvedValue({
-      from: (t: string) => (t === "event_passes" ? pass : sub).client.from(),
-    });
-    const rows = await listActiveHoldings("v1", ["p1", "s1"]);
-    expect(rows).toEqual([
-      { grantRef: "p1", kind: "event_pass", endsAt: "2026-12-05T00:00:00Z" },
-      { grantRef: "s1", kind: "subscription", endsAt: "2026-12-30T00:00:00Z" },
+    m.createServiceClient.mockResolvedValue(pass.client);
+    expect(await listActivePasses("v1", ["p1"])).toEqual([
+      { grantRef: "p1", endsAt: "2026-12-05T00:00:00Z" },
     ]);
     expect(pass.calls).toContainEqual(["eq", ["vendor_id", "v1"]]);
-    expect(pass.calls).toContainEqual(["in", ["id", ["p1", "s1"]]]);
-    expect(sub.calls).toContainEqual(["eq", ["vendor_id", "v1"]]);
+    expect(pass.calls).toContainEqual(["in", ["id", ["p1"]]]);
   });
 
   it("throws when a read fails", async () => {
     const bad = builder({ data: null, error: { message: "boom" } });
     m.createServiceClient.mockResolvedValue(bad.client);
-    await expect(listActiveHoldings("v1", ["p1"])).rejects.toThrow("boom");
+    await expect(listActivePasses("v1", ["p1"])).rejects.toThrow("boom");
+  });
+});
+
+describe("period start", () => {
+  const use = (result: { data: unknown; error: unknown }) => {
+    const q = builder(result);
+    m.createServiceClient.mockResolvedValue(q.client);
+    return q;
+  };
+  const broken = { data: null, error: { code: "08006", message: "boom" } };
+
+  it.each(["42703", "PGRST204"])(
+    "reports the column missing on %s",
+    async (code) => {
+      use({ data: null, error: { code, message: "no column" } });
+      expect(await periodStartSupported()).toBe(false);
+      expect(await readPeriodStart("o1")).toBeUndefined();
+    },
+  );
+
+  it("throws on any other error", async () => {
+    use(broken);
+    await expect(periodStartSupported()).rejects.toThrow("boom");
+    await expect(readPeriodStart("o1")).rejects.toThrow("boom");
+    await expect(reservePeriodStart("o1", "x")).rejects.toThrow("boom");
+    await expect(otherGrantUnfinished("v1", "qkit", "o1")).rejects.toThrow(
+      "boom",
+    );
+  });
+
+  it("reports the column present", async () => {
+    use({ data: [], error: null });
+    expect(await periodStartSupported()).toBe(true);
+  });
+
+  it("writes only over an empty start and returns the stored one", async () => {
+    const q = use({ data: { period_start: "first" }, error: null });
+    expect(await reservePeriodStart("o1", "second")).toBe("first");
+    expect(q.calls).toContainEqual(["is", ["period_start", null]]);
+  });
+
+  it("throws when no start was stored", async () => {
+    use({ data: { period_start: null }, error: null });
+    await expect(reservePeriodStart("o1", "x")).rejects.toThrow(
+      "no period start",
+    );
+  });
+
+  it("finds another confirmed order with a fixed start", async () => {
+    const q = use({ data: [{ id: "o2" }], error: null });
+    expect(await otherGrantUnfinished("v1", "qkit", "o1")).toBe(true);
+    expect(q.calls).toContainEqual(["neq", ["id", "o1"]]);
+    expect(q.calls).toContainEqual(["eq", ["status", "confirmed"]]);
   });
 });

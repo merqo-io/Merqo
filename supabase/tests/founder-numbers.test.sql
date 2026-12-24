@@ -83,6 +83,19 @@ select lives_ok($$ update merqo.subscriptions set founder_until = '2028-01-01' w
 select lives_ok($$ insert into merqo.subscriptions (vendor_id, plan_slug, interval, current_period_start, current_period_end, renewal_anchor, locked_price_cents, founder, founder_until)
   values ('45000000-0000-0000-0000-000000000002', 'qkit', 'year', '2027-01-01', '2028-01-01', '2028-01-01', 19900, true, '2028-01-01') $$,
   'an existing founder can renew as founder after the close date');
+-- Renewing updates a row that is already a founder row, which claims nothing:
+-- it passes after the close date even as the vendor's only founder row (0059).
+select lives_ok($$ update merqo.subscriptions set founder = true, founder_until = '2028-01-01'
+  where vendor_id = '45000000-0000-0000-0000-000000000003' and founder $$,
+  'a sole founder row can be renewed after the close date');
+select throws_ok($$ update merqo.subscriptions set plan_slug = 'loopkit', founder = true
+  where vendor_id = '45000000-0000-0000-0000-000000000003' and founder $$,
+  '23514', 'founder status requires a qkit or all_access subscription', 'a founder row cannot move to another plan');
+insert into merqo.subscriptions (vendor_id, plan_slug, interval, current_period_start, current_period_end, renewal_anchor, locked_price_cents)
+values ('45000000-0000-0000-0000-000000000007', 'qkit', 'year', '2026-01-01', '2027-01-01', '2027-01-01', 19900);
+select throws_ok($$ update merqo.subscriptions set founder = true where vendor_id = '45000000-0000-0000-0000-000000000007' $$,
+  '23514', 'founder offer closed', 'turning a plain row into a founder row is still a new claim');
+delete from merqo.subscriptions where vendor_id = '45000000-0000-0000-0000-000000000007';
 update merqo.billing_config set billing_opens_at = null;
 select is(merqo.founder_spots_left(), 15, 'clearing the open date reopens the offer');
 
@@ -104,6 +117,13 @@ select is(merqo.founder_spots_left(), 0, 'an erased founder does not free a spot
 select throws_ok($$ insert into merqo.subscriptions (vendor_id, plan_slug, interval, current_period_start, current_period_end, renewal_anchor, locked_price_cents, founder, founder_until)
   values ('45000000-0000-0000-0000-000000000022', 'qkit', 'year', '2026-01-01', '2027-01-01', '2027-01-01', 19900, true, '2027-01-01') $$,
   '23514', 'founder cap of 20 reached', 'a new founder is refused while retired numbers fill the cap');
+
+select lives_ok($$ update merqo.subscriptions set founder = true, founder_until = '2029-01-01'
+  where vendor_id = '45000000-0000-0000-0000-000000000003' and founder $$,
+  'a founder can renew while all 20 numbers are used');
+select has_column('merqo', 'plan_orders', 'period_start', 'plan orders carry a period start');
+select ok(not has_function_privilege(r, 'merqo.enforce_founder_cap()', 'EXECUTE'), r || ' cannot execute enforce_founder_cap')
+from unnest(array['anon', 'authenticated', 'service_role']) r;
 
 -- RLS and grants.
 select ok(not has_function_privilege(r, f, 'EXECUTE'), r || ' cannot execute ' || f)

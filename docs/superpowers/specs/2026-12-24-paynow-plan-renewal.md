@@ -1,0 +1,59 @@
+# PayNow plan renewal
+
+## Problem
+
+A plan paid by hand (PayNow) stays `status = 'active'` after its period ends.
+The order flow only checked the status, so a vendor whose plan was due or had
+ended was told they already had an active plan and could not pay. An existing
+founder was also priced at the full catalog price, and every grant started at
+the time of the grant, so paying early lost paid days.
+
+Research: Apple and Google keep the renewal date when payment recovers in grace
+and restart from the payment date after it
+([Apple](https://developer.apple.com/help/app-store-connect/manage-subscriptions/enable-billing-grace-period-for-auto-renewable-subscriptions),
+[Google](https://developer.android.com/google/play/billing/lifecycle/subscriptions)).
+
+## Behaviour
+
+1. Same plan, one active row, phase from `subscriptionPhase`:
+   - active, more than 7 days left: no pay buttons; "Active until D. You can
+     renew from D-7."
+   - active, 7 days or less left: renewal allowed. Grace: allowed, "Renewal
+     due. Your plan stays on until <grace end>."
+   - expired: allowed, "Your plan ended on D."
+   - paused, or a scheduled plan change: not allowed, contact message.
+   - cancelled at period end and still running: allowed inside the 7 days; the
+     grant clears the flag.
+2. A different plan covering the same kit blocks only while its phase is not
+   expired, both when the order starts and at the grant.
+3. Price: `founderPricingFor` / `loadFounderPricing`, the rule the admin
+   renewal uses. "new" and "renewal" both pay the founder price; the "Limited
+   spots" line is only for "new".
+4. Start of the granted period: the same-plan row's period end if it is active,
+   in grace or paused at the grant, else now. The renewal anchor is the same
+   instant.
+5. Idempotency: the start is fixed once per order before the grant, in the
+   nullable column `plan_orders.period_start` (migration `0059`), first write
+   wins and it is read back. A retry reuses it, so a period is never extended
+   twice. While an earlier order for the plan has a start but no recorded
+   grant, a later order waits, so the earlier retry cannot overwrite it.
+6. Hosted migrations are applied by hand, so the code runs before `0059`. While
+   the column is missing, a renewal is refused when it starts, before money
+   moves, and first purchases grant as before.
+7. The server decides everything; the button sends only plan slug and interval.
+8. `0059` replaces `enforce_founder_cap()`: updating a row that is already the
+   vendor's founder row skips the offer and cap checks (the plan check stays),
+   so a founder can renew after the offer closes. New claims are still
+   enforced, and only they can fall back to a non-founder grant.
+9. A renewal moves `founder_until` to the period start plus 12 months.
+10. One open order per plan: a new order is blocked while one for the plan is
+    paid-claimed or confirmed, at any interval. A pending one is reused.
+11. A reused pending order whose amount or founder flag differs from the
+    current quote is cancelled and replaced.
+12. A paid order refused at the grant (a different live plan covers the kit)
+    keeps its `problem`, stays on the admin Plan orders page and is retried
+    with Check payment. Refunds are manual.
+13. The vendor sees one line per grant reference (the newest order), worded by
+    phase, never "renews" with a past date.
+14. An upgrade quote during a period that starts in the future is capped at one
+    full price difference.
