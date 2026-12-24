@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -20,6 +20,20 @@ import { signInWithPasswordAction } from "@/app/actions/auth";
 import { LoginClient } from "./login-client";
 
 const LoginPage = () => <LoginClient signupEnabled />;
+
+// Decorations follow the calendar, so the clock is pinned: ORDINARY_DAY by
+// default, CHRISTMAS_DAY where a run is wanted.
+const ORDINARY_DAY = new Date("2027-04-15T04:00:00Z");
+const CHRISTMAS_DAY = new Date("2026-12-10T04:00:00Z");
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(ORDINARY_DAY);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 beforeEach(() => {
   search.value = "";
@@ -177,4 +191,42 @@ it("logs only the code for an unmapped error and shows the fallback", async () =
   });
   expect(JSON.stringify(spy.mock.calls)).not.toContain("secret@");
   spy.mockRestore();
+});
+
+describe("LoginPage festive decorations", () => {
+  // jsdom has no matchMedia, which the festive strip reads to size itself.
+  beforeEach(() => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({ matches: false })),
+    );
+    vi.setSystemTime(CHRISTMAS_DAY);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("decorates the page, the card corner and the wordmark during a run", () => {
+    const { container } = render(<LoginPage />);
+
+    expect(
+      container.querySelector('[data-festive="login"]'),
+    ).toBeInTheDocument();
+    const motifs = container.querySelectorAll(".festive-beside");
+    expect(motifs).toHaveLength(1);
+    expect(
+      screen.getByRole("heading", { level: 1 }).parentElement!
+        .firstElementChild,
+    ).toContainHTML("<svg");
+  });
+
+  it("renders nothing festive outside a run", () => {
+    vi.setSystemTime(ORDINARY_DAY);
+    const { container } = render(<LoginPage />);
+
+    expect(
+      container.querySelector("[data-festive], .festive-beside"),
+    ).toBeNull();
+  });
 });

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { DashboardNav as SharedDashboardNav } from "@merqo/ui";
+import { DashboardNav as SharedDashboardNav, FestiveMotif } from "@merqo/ui";
 import { signOutAction } from "@/app/actions/auth";
 import { submitFeedbackAction } from "@/app/actions/feedback";
 import { submitSupportMessageAction } from "@/app/actions/support";
@@ -71,6 +71,7 @@ export function DashboardNav({
   switchTo,
   switchKits,
   collapseBelow,
+  now,
 }: {
   homeHref: string;
   /** Accessible name of the wordmark link. */
@@ -85,24 +86,35 @@ export function DashboardNav({
   switchKits?: NavLink[];
   /** Breakpoint from which links render inline; consoles with many links need a later one than the default. */
   collapseBelow?: "sm" | "md" | "lg" | "xl";
+  /**
+   * The server's current instant. Passing it turns the festive decorations on
+   * (ornament in the server HTML, menu switch); the admin console leaves it
+   * out and stays plain.
+   */
+  now?: string;
 }) {
   const path = usePathname();
 
   return (
     <SharedDashboardNav
+      festiveSwitch={now !== undefined}
       wordmark={
-        <Link
-          href={homeHref}
-          aria-label={homeLabel}
-          className="flex shrink-0 items-center gap-2 rounded-sm outline-none transition-opacity hover:opacity-80 focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        >
-          <Wordmark className="text-3xl" />
-          {badge ? (
-            <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {badge}
-            </span>
-          ) : null}
-        </Link>
+        // The ornament sits beside the link so the hover fade leaves it alone.
+        <span className="relative flex shrink-0">
+          <Link
+            href={homeHref}
+            aria-label={homeLabel}
+            className="flex items-center gap-2 rounded-sm outline-none transition-opacity hover:opacity-80 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            <Wordmark className="text-3xl" />
+            {badge ? (
+              <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {badge}
+              </span>
+            ) : null}
+          </Link>
+          {now === undefined ? null : <FestiveMotif now={now} />}
+        </span>
       }
       navLinks={navLinks}
       isActiveHref={(href) => isActive(path, href, homeHref)}

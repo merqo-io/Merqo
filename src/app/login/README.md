@@ -45,3 +45,5 @@ Duplicate signups are detected with the shared `authErrorKind` (`email_exists`, 
 The form (Google button, email and password fields, sign-in/sign-up toggle, forgot-password link and the check-your-email panel) is the shared `LoginForm`; the page keeps only the `AuthShell`, the Supabase calls and the `authErrorCopy` mapping, so field styling and error markup now come from `@merqo/ui`.
 
 Sign-up is hidden when `VERCEL_ENV=preview` (staging and previews, where Supabase signups are off): `page.tsx` passes `signupEnabled` from `lib/signup-enabled.ts`, and `LoginClient` then omits the sign-up handler, so the "Create an account" toggle is gone and the form stays in sign-in mode. Production and unset (local dev) show it. The URL cannot switch modes.
+
+During a festival run the page shows the shared festive decorations (`FestiveLoginDecoration` behind the card, `FestiveMotif` beside the wordmark and in the card's corner). They take no `now`, so the device clock alone decides and there is nothing to hydrate differently.

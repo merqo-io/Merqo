@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -16,6 +16,16 @@ vi.mock("@/lib/supabase/client", () => ({
 }));
 
 import LoginPage from "@/app/login/page";
+
+// An ordinary date, so no festive decoration depends on when this runs.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-04-15T04:00:00Z"));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("LoginPage — Google sign-in", () => {
   it("requests an English-locale OAuth consent screen", async () => {

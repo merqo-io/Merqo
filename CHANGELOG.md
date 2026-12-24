@@ -8,6 +8,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Vendors see festive decorations on the dashboard and sign-in page while a festival run is on (Christmas, Chinese New Year), with a Subtle / Colour / Off choice in the account menu. The admin console and all other pages stay plain.
+- Bumped `@merqo/ui` from 0.81.0 to 0.84.0.
 - A hand-collected plan that is not set to cancel is now sent to the kits with `valid_until` at the end of its 7-day grace week (founder benefits too, still capped by the founder window), so kits no longer drop a vendor to Free on the day the period ends. Hub screens still show the period end. The first daily reconcile after deploy re-sends every such vendor once.
 - A plan entitlement that a kit missed now reaches it without an admin: the push retries once on a network error, 429 or 5xx, a new daily cron (`/api/cron/entitlements`, 03:00 UTC) re-sends failed, changed, skipped and never-sent entitlements (leaving a kit that is down alone for the rest of the run), and a vendor's hub sync re-sends their failed ones, including a kit they have just joined.
 - StockKit copy on the site now describes what the kit does (stock in and out, unit cost, total stock value, low-stock flag) and no longer claims per-dish or ingredient cost breakdowns.
