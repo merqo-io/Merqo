@@ -10,7 +10,11 @@ import {
 } from "@/lib/plan-orders/store";
 import { isStuckGrant } from "@/lib/plan-orders/service";
 import { isClosable } from "@/lib/plan-orders/close";
-import { CLOSED_AS_REFUNDED, isClosing } from "@/lib/plan-orders/problems";
+import {
+  CLOSED_AS_REFUNDED,
+  CLOSING_AS_REFUNDED,
+  isClosing,
+} from "@/lib/plan-orders/problems";
 import { PagedList } from "../paged-list";
 import { OrderButtons } from "./order-buttons";
 import { intervalLabel, planLabel, shortRef, statusLabel } from "./order-label";
@@ -48,18 +52,25 @@ function ProblemLine({
   if (problem === CLOSED_AS_REFUNDED) {
     return <p className="text-xs text-muted-foreground">Closed as refunded.</p>;
   }
-  return <p className="text-xs text-destructive">Needs attention: {problem}</p>;
+  return (
+    <p className="text-xs text-destructive">
+      Needs attention: {isClosing(problem) ? CLOSING_AS_REFUNDED : problem}
+    </p>
+  );
 }
 
 /** What an admin can do with one order. */
 function orderActions(o: PlanOrder) {
-  const open = ["pending", "paid_claimed", "confirmed"].includes(o.status);
+  // An expired order has nothing left to do unless it was paid and mismatched.
+  const expired = o.status === "expired" && isClosable(o);
+  const open =
+    expired || ["pending", "paid_claimed", "confirmed"].includes(o.status);
   const closing = open && isClosing(o.problem);
   const stuck = !closing && isStuckGrant(o);
   return {
     open,
     stuck,
-    closeOnly: closing,
+    closeOnly: closing || expired,
     confirmable: !closing && o.status === "paid_claimed",
     cancellable: !closing && ["pending", "paid_claimed"].includes(o.status),
     // A live claim means a grant is running, except on an order part way

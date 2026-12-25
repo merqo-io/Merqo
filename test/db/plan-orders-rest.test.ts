@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { markGranted, setProblem } from "@/lib/plan-orders/store";
 import {
+  clearGrantedMarker,
   clearStuckProblem,
   flagCancelledOrder,
   markAlertUnsent,
@@ -129,6 +130,26 @@ describe.skipIf(
       expect((await read(id)).problem).toBe(before);
     },
   );
+
+  it("swaps and closes over a marker on an expired order", async () => {
+    const id = await insert("expired", "not granted: PayKit a");
+    const first = closingMarker("not granted: PayKit a");
+    const second = closingMarker("not granted: PayKit a");
+    expect(await markClosing(id, "not granted: PayKit a", first)).toBe(true);
+    expect(await markClosing(id, first, second)).toBe(true);
+    await removeClosingMarker(id, first, null);
+    expect((await read(id)).problem).toBe(second);
+  });
+
+  it("takes a marker off a granted order only", async () => {
+    const marker = closingMarker("a note");
+    const open = await insert("confirmed", marker);
+    await clearGrantedMarker(open);
+    expect((await read(open)).problem).toBe(marker);
+    const granted = await insert("granted", marker);
+    await clearGrantedMarker(granted);
+    expect((await read(granted)).problem).toBe("a note");
+  });
 
   it("writes and clears a note", async () => {
     const id = await insert("confirmed", null);

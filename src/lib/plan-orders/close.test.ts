@@ -10,6 +10,7 @@ const m = vi.hoisted(() => ({
   setProblem: vi.fn(),
   raiseStuckProblem: vi.fn(),
   clearStuckProblem: vi.fn(),
+  clearGrantedMarker: vi.fn(),
   markAlertUnsent: vi.fn(),
   markClosing: vi.fn(),
   removeClosingMarker: vi.fn(),
@@ -82,12 +83,13 @@ vi.mock("./store", () => ({
   unfinishedGrant: async () => null,
   reserveGrantRef: vi.fn(),
   setCheckout: vi.fn(),
-  vendorEmail: vi.fn(),
+  vendorEmail: async () => null,
 }));
 vi.mock("./stuck-store", () => ({
   raiseStuckProblem: m.raiseStuckProblem,
   flagCancelledOrder: m.flagCancelledOrder,
   clearStuckProblem: m.clearStuckProblem,
+  clearGrantedMarker: m.clearGrantedMarker,
   markAlertUnsent: m.markAlertUnsent,
   markClosing: m.markClosing,
   removeClosingMarker: m.removeClosingMarker,
@@ -106,7 +108,9 @@ import {
   ALERT_NOT_SENT,
   CLOSED_AS_REFUNDED,
   CLOSING_AS_REFUNDED,
+  isClosing,
   NOT_GRANTED,
+  problemBeforeClosing,
   PAID_AFTER_CANCEL,
 } from "./problems";
 
@@ -195,6 +199,11 @@ beforeEach(() => {
   m.clearStuckProblem.mockImplementation(async () => {
     if (row.problem?.startsWith(NOT_GRANTED)) row.problem = null;
   });
+  m.clearGrantedMarker.mockImplementation(async () => {
+    if (row.status === "granted" && row.problem && closing()) {
+      row.problem = problemBeforeClosing(row.problem);
+    }
+  });
   m.markAlertUnsent.mockImplementation(async (_id, problem: string) => {
     row.problem = `${problem}${ALERT_NOT_SENT}`;
   });
@@ -250,7 +259,7 @@ describe("a close that dies part way", () => {
     await reconcileOrder("order-1", { actor: CRON, now: later() });
     expect(m.grantSubscription).not.toHaveBeenCalled();
     expect(await closeAsRefunded("order-1", ADMIN)).toBe("in_progress");
-    expect(row.problem).toBe(CLOSING_AS_REFUNDED);
+    expect(isClosing(row.problem)).toBe(true);
     expect(await closeAsRefunded("order-1", ADMIN, later())).toBe("closed");
   });
 
@@ -258,7 +267,8 @@ describe("a close that dies part way", () => {
     row.problem = "a note";
     m.closeAsRefundedOrder.mockRejectedValueOnce(new Error("down"));
     expect(await closeAsRefunded("order-1", ADMIN)).toBe("unfinished");
-    expect(row.problem).toBe(`${CLOSING_AS_REFUNDED}, was: a note`);
+    expect(isClosing(row.problem)).toBe(true);
+    expect(problemBeforeClosing(row.problem!)).toBe("a note");
     expect(row.grantedAt).toBeNull();
     expect(await closeAsRefunded("order-1", ADMIN)).toBe("closed");
   });
@@ -269,7 +279,24 @@ describe("a close that dies part way", () => {
     expect(m.claimGrant).not.toHaveBeenCalled();
   });
 
-  it("claims nothing when the problem changed under it", async () => {
+  it("stays unfinished when a retry cannot swap the marker", async () => {
+    row.problem = CLOSING_AS_REFUNDED;
+    m.markClosing.mockRejectedValue(new Error("down"));
+    expect(await closeAsRefunded("order-1", ADMIN)).toBe("unfinished");
+    expect(m.claimGrant).not.toHaveBeenCalled();
+  });
+
+  it.each([null, CLOSING_AS_REFUNDED])(
+    "claims nothing when the problem %s changed under it",
+    async (problem) => {
+      row.problem = problem;
+      m.markClosing.mockResolvedValue(false);
+      expect(await closeAsRefunded("order-1", ADMIN)).toBe("in_progress");
+      expect(m.claimGrant).not.toHaveBeenCalled();
+    },
+  );
+
+  it("claims nothing when a first marker does not land", async () => {
     m.markClosing.mockResolvedValue(false);
     expect(await closeAsRefunded("order-1", ADMIN)).toBe("in_progress");
     expect(m.claimGrant).not.toHaveBeenCalled();
@@ -288,7 +315,7 @@ describe("a grant racing the close", () => {
     expect(row.status).toBe("confirmed");
   });
 
-  it("releases without granting when it claimed just before the marker", async () => {
+  it("releases without granting while the marker is on at its re-read", async () => {
     let refused: string | undefined;
     const read = m.getOrder.getMockImplementation()!;
     m.claimGrant.mockImplementationOnce(async () => {
@@ -306,6 +333,41 @@ describe("a grant racing the close", () => {
     expect(m.grantSubscription).not.toHaveBeenCalled();
   });
 
+  it("grants once a refused close has removed its marker", async () => {
+    let refused: string | undefined;
+    const read = m.getOrder.getMockImplementation()!;
+    m.claimGrant.mockImplementationOnce(async () => {
+      const claimedAt = claim();
+      m.getOrder.mockImplementationOnce(async () => {
+        refused = await closeAsRefunded("order-1", ADMIN);
+        return read();
+      });
+      return claimedAt;
+    });
+    expect(await reconcileOrder("order-1", { actor: CRON })).toBe("granted");
+    expect(refused).toBe("in_progress");
+    expect(row.problem).toBeNull();
+  });
+
+  it.each([
+    [null, null],
+    ["a note", "a note"],
+    [`${NOT_GRANTED}held`, null],
+  ])(
+    "leaves no marker on a granted order (over %s)",
+    async (previous, kept) => {
+      m.grantSubscription.mockImplementationOnce(async () => {
+        row.problem = previous
+          ? `${CLOSING_AS_REFUNDED}, was: ${previous}`
+          : CLOSING_AS_REFUNDED;
+        return "sub-1";
+      });
+      await reconcileOrder("order-1", { actor: CRON });
+      expect(row.status).toBe("granted");
+      expect(row.problem).toBe(kept);
+    },
+  );
+
   it("lets a grant already running finish and restores the problem", async () => {
     row.problem = "a note";
     row.grantedAt = new Date().toISOString();
@@ -321,6 +383,52 @@ describe("a grant racing the close", () => {
       "down",
     );
     expect(row.grantedAt).toBeNull();
+  });
+});
+
+describe("two closes of one order", () => {
+  const swept = async () => {
+    await reconcileOrder("order-1", { actor: CRON, now: later() });
+    expect(m.grantSubscription).not.toHaveBeenCalled();
+  };
+
+  it("keeps the retry's marker when the first attempt is refused", async () => {
+    let claimed!: () => void;
+    let fail!: () => void;
+    const bHoldsClaim = new Promise<void>((resolve) => (claimed = resolve));
+    const gate = new Promise<void>((resolve) => (fail = resolve));
+    let second!: Promise<string>;
+    m.closeAsRefundedOrder.mockImplementationOnce(async () => {
+      claimed();
+      await gate;
+      throw new Error("down");
+    });
+    // The second attempt reads the first's marker and claims ahead of it.
+    m.claimGrant.mockImplementationOnce(async () => {
+      second = closeAsRefunded("order-1", ADMIN);
+      await bHoldsClaim;
+      return null;
+    });
+    expect(await closeAsRefunded("order-1", ADMIN)).toBe("in_progress");
+    expect(isClosing(row.problem)).toBe(true);
+    fail();
+    expect(await second).toBe("unfinished");
+    expect(isClosing(row.problem)).toBe(true);
+    await swept();
+  });
+
+  it("keeps a marker when the first attempt claims and then fails", async () => {
+    let second: string | undefined;
+    m.claimGrant.mockImplementationOnce(async () => {
+      const claimedAt = claim();
+      second = await closeAsRefunded("order-1", ADMIN);
+      return claimedAt;
+    });
+    m.closeAsRefundedOrder.mockRejectedValueOnce(new Error("down"));
+    expect(await closeAsRefunded("order-1", ADMIN)).toBe("unfinished");
+    expect(second).toBe("in_progress");
+    expect(isClosing(row.problem)).toBe(true);
+    await swept();
   });
 });
 
@@ -388,10 +496,16 @@ describe("closing a mismatched order", () => {
     },
   );
 
+  it("closes an expired order carrying the mismatch", async () => {
+    row = order({ status: "expired", problem: MISMATCH });
+    expect(await closeAsRefunded("order-1", ADMIN)).toBe("closed");
+    expect(row.status).toBe("cancelled");
+  });
+
   it.each([null, "a note", `${NOT_GRANTED}held`, "PayKit amount 1 differs"])(
-    "refuses a pending or paid order with problem %s",
+    "refuses a pending, paid or expired order with problem %s",
     async (problem) => {
-      for (const status of ["pending", "paid_claimed"] as const) {
+      for (const status of ["pending", "paid_claimed", "expired"] as const) {
         row = order({ status, problem });
         expect(await closeAsRefunded("order-1", ADMIN)).toBe("not_closable");
       }
@@ -422,6 +536,27 @@ describe("a founder alert that did not send", () => {
     await reconcileOpenOrders(CRON);
     expect(m.notifyFounder).toHaveBeenCalledTimes(2);
   });
+
+  it.each([
+    ["stuck", "confirmed", MISMATCH],
+    ["paid cancelled", "cancelled", PAID_AFTER_CANCEL],
+  ] as const)(
+    "keeps retrying a %s order until one send works",
+    async (_name, status, problem) => {
+      row = order({ status });
+      if (status === "confirmed") {
+        m.lookupCheckout.mockResolvedValue(remote("claimed", 1));
+      }
+      m.notifyFounder.mockResolvedValueOnce(false);
+      await reconcileOpenOrders(CRON);
+      await reconcileOpenOrders(CRON);
+      expect(row.problem).toBe(`${problem}${ALERT_NOT_SENT}`);
+      await reconcileOpenOrders(CRON);
+      expect(row.problem).toBe(problem);
+      await reconcileOpenOrders(CRON);
+      expect(m.notifyFounder).toHaveBeenCalledTimes(3);
+    },
+  );
 
   it("never throws when the mark fails", async () => {
     row = order({ status: "cancelled" });

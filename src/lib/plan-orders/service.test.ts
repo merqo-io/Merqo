@@ -36,6 +36,7 @@ const m = vi.hoisted(() => ({
   listVendorCancelledCheckouts: vi.fn(),
   raiseStuckProblem: vi.fn(),
   clearStuckProblem: vi.fn(),
+  clearGrantedMarker: vi.fn(),
   closeAsRefundedOrder: vi.fn(),
   countOrdersSince: vi.fn(),
   markAlertUnsent: vi.fn(),
@@ -68,6 +69,7 @@ vi.mock("./stuck-store", () => ({
   raiseStuckProblem: m.raiseStuckProblem,
   flagCancelledOrder: m.flagCancelledOrder,
   clearStuckProblem: m.clearStuckProblem,
+  clearGrantedMarker: m.clearGrantedMarker,
   closeAsRefundedOrder: m.closeAsRefundedOrder,
   markAlertUnsent: m.markAlertUnsent,
   markClosing: m.markClosing,
@@ -184,6 +186,7 @@ beforeEach(() => {
   m.listVendorCancelledCheckouts.mockResolvedValue([]);
   m.raiseStuckProblem.mockResolvedValue(true);
   m.clearStuckProblem.mockResolvedValue(undefined);
+  m.clearGrantedMarker.mockResolvedValue(undefined);
   m.closeAsRefundedOrder.mockResolvedValue(true);
   m.countOrdersSince.mockResolvedValue(0);
   m.notifyFounder.mockResolvedValue(true);

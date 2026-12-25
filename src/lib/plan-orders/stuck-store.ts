@@ -4,6 +4,7 @@ import {
   CLOSED_AS_REFUNDED,
   CLOSING_AS_REFUNDED,
   NOT_GRANTED,
+  problemBeforeClosing,
 } from "./problems";
 
 /** Run a filtered update; true when it changed a row. */
@@ -78,7 +79,7 @@ export async function markClosing(
     .from("plan_orders")
     .update({ problem: marker })
     .eq("id", id)
-    .in("status", ["pending", "paid_claimed", "confirmed"]);
+    .in("status", ["pending", "paid_claimed", "confirmed", "expired"]);
   const { data, error } = await (
     previous === null
       ? update.is("problem", null)
@@ -122,6 +123,31 @@ export async function flagCancelledOrder(
     (await changed(write().is("problem", null))) ||
     changed(write().neq("problem", problem))
   );
+}
+
+/** Take a closing marker off a granted order, putting back what it replaced.
+ *  Only a granted one: no close can be written on it again. */
+export async function clearGrantedMarker(id: string): Promise<void> {
+  const supabase = await createServiceClient();
+  const { data, error } = await supabase
+    .from("plan_orders")
+    .select("problem")
+    .eq("id", id)
+    .eq("status", "granted")
+    .like("problem", `${CLOSING_AS_REFUNDED}%`)
+    .maybeSingle();
+  if (error) throw new Error(`plan order problem: ${error.message}`);
+  const marker = (data as { problem: string } | null)?.problem;
+  if (!marker) return;
+  const { error: writeError } = await supabase
+    .from("plan_orders")
+    .update({ problem: problemBeforeClosing(marker) })
+    .eq("id", id)
+    .eq("status", "granted")
+    .eq("problem", marker);
+  if (writeError) {
+    throw new Error(`plan order problem: ${writeError.message}`);
+  }
 }
 
 /** Drop the reason an order was not granted, keeping any other note. */

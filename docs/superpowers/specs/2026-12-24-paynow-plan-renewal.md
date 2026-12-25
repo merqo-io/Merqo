@@ -81,15 +81,18 @@ and restart from the payment date after it
     does not send, for this or for item 15, adds " (alert not sent)" to the
     `problem`, and the next run that meets the order sends it again.
 17. "Close as refunded": the admin refunds by hand, then closes an ungranted
-    order that is confirmed, or pending or paid-claimed with a PayKit mismatch.
+    order that is confirmed, or pending, paid-claimed or expired with a PayKit
+    mismatch.
     It first writes a `problem` starting "closing as refunded" (keeping the one
-    it replaces), then takes the grant claim. It is refused, restoring the old
+    it replaces, with a token unique to the attempt, so a retry swaps in its own
+    and an earlier attempt cannot remove it), then takes the grant claim. It is refused, restoring the old
     `problem`, while a grant holds a live claim or once a subscription or event
     pass carries the order. Otherwise it sets `cancelled` with `problem`
     "closed as refunded", clearing `period_start` so the next renewal can use
     it. The order is never granted, reconciled or flagged again. A close that
     dies part way leaves the marker: the order stays open, is never granted,
     confirmed, cancelled or offered for payment, and the same button finishes
-    it (after the stale window if the dead run held the claim).
+    it (after the stale window if the dead run held the claim). A grant that succeeds anyway leaves no
+    marker or "not granted:" text on the granted order.
 18. A vendor who has created 10 orders in the last 24 hours cannot create
     another; a payable pending order at the current quote is still reused.

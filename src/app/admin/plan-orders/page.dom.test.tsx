@@ -52,8 +52,9 @@ describe("plan orders admin page", () => {
       const buttons = await show({
         status,
         grantedAt,
-        problem: "closing as refunded",
+        problem: "closing as refunded [0a1b2c3d]",
       });
+      expect(screen.queryByText(/0a1b2c3d/)).toBeNull();
       expect(
         screen.getByText(/Refunded, but the close did not finish/),
       ).toBeInTheDocument();
@@ -61,6 +62,28 @@ describe("plan orders admin page", () => {
       expect(screen.queryByText(/grant did not finish/)).toBeNull();
     },
   );
+
+  it("does not show the marker token on a finished order", async () => {
+    await show({
+      status: "granted",
+      problem: "closing as refunded [0a1b2c3d], was: a note",
+    });
+    expect(
+      screen.getByText("Needs attention: closing as refunded"),
+    ).toBeInTheDocument();
+  });
+
+  it("offers only closing on an expired paid mismatch", async () => {
+    const buttons = await show({
+      status: "expired",
+      problem: "not granted: PayKit amount 1 differs from order 1500",
+    });
+    expect(buttons).toEqual(["Close as refunded"]);
+  });
+
+  it("offers nothing on an ordinary expired order", async () => {
+    expect(await show({ status: "expired" })).toEqual([]);
+  });
 
   it("offers closing for a paid PayKit mismatch", async () => {
     const buttons = await show({

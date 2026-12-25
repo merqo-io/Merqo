@@ -16,7 +16,8 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   cancelled order out of the payment check. `ALERT_NOT_SENT` ends a problem
   whose founder alert failed. `CLOSING_AS_REFUNDED` starts the marker of an
   order part way through a close (`closingMarker`, `isClosing`,
-  `problemBeforeClosing`); it keeps the problem it replaced.
+  `problemBeforeClosing`); it keeps the problem it replaced and holds a token
+  unique to the attempt, which the admin is not shown.
 - `renewal.ts`: `renewalState(subs, planSlug, nowMs)` says whether a vendor can
   pay again for a plan (`none` for a first purchase, `contact` when paused or
   scheduled to change, `early` more than `RENEW_WINDOW_DAYS` before the end,
@@ -27,7 +28,8 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
 - `close.ts`: `closeAsRefunded` and `isClosable`.
 - `stuck-store.ts`: the writes for stuck and refunded orders
   (`raiseStuckProblem`, `clearStuckProblem`, `markAlertUnsent`, `markClosing`,
-  `removeClosingMarker`, `closeAsRefundedOrder`, `flagCancelledOrder`).
+  `removeClosingMarker`, `clearGrantedMarker`, `closeAsRefundedOrder`,
+  `flagCancelledOrder`).
 - `store.ts`: `merqo.plan_orders` reads and writes (migrations `0049`, `0059`).
   `listOwnOrders` uses the session client so RLS scopes it to the vendor; the
   rest use the service client. `transition` and `claimGrant` are conditional
@@ -91,7 +93,8 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   `reconcileOpenOrders` (cron, return URL),
   `cancelOrder` (asks PayKit first and refuses a paid or claimed order),
   `closeAsRefunded` (admin; for a confirmed order, or one carrying a PayKit
-  mismatch. It writes the closing marker, takes the grant claim, refuses and
+  mismatch, expired ones included. It writes its own closing marker (a retry
+  swaps in a new one, so an earlier attempt cannot remove it), takes the grant claim, refuses and
   restores the old `problem` when a grant is running or a subscription or event
   pass carries the order, then cancels it and frees its period start. An order
   carrying the marker is never reconciled, confirmed, cancelled or offered for

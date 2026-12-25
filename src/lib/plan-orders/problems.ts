@@ -25,19 +25,21 @@ export const ALERT_NOT_SENT = " (alert not sent)";
 export const CLOSING_AS_REFUNDED = "closing as refunded";
 
 const WAS = ", was: ";
+const MARKER_HEAD = /^closing as refunded(?: \[[0-9a-f]+\])?(?:, was: )?/;
 
 export function isClosing(problem: string | null): boolean {
   return problem?.startsWith(CLOSING_AS_REFUNDED) ?? false;
 }
 
-/** The marker carries the problem it replaces, so a refused close can restore
- *  it even after the run that wrote the marker died. */
+/** A marker unique to one close attempt, so an attempt only ever removes its
+ *  own. It carries the problem it replaces, so a refused close can restore it
+ *  even after the run that wrote the marker died. */
 export function closingMarker(previous: string | null): string {
-  return previous
-    ? `${CLOSING_AS_REFUNDED}${WAS}${previous}`
-    : CLOSING_AS_REFUNDED;
+  const token = crypto.randomUUID().slice(0, 8);
+  const head = `${CLOSING_AS_REFUNDED} [${token}]`;
+  return previous ? `${head}${WAS}${previous}` : head;
 }
 
 export function problemBeforeClosing(marker: string): string | null {
-  return marker.slice(CLOSING_AS_REFUNDED.length + WAS.length) || null;
+  return marker.replace(MARKER_HEAD, "") || null;
 }

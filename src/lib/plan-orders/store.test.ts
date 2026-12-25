@@ -34,6 +34,7 @@ import {
   vendorEmail,
 } from "./store";
 import {
+  clearGrantedMarker,
   clearStuckProblem,
   closeAsRefundedOrder,
   flagCancelledOrder,
@@ -696,10 +697,27 @@ describe("stuck orders", () => {
       expect(q.calls).toContainEqual(filter);
       expect(q.calls).toContainEqual([
         "in",
-        ["status", ["pending", "paid_claimed", "confirmed"]],
+        ["status", ["pending", "paid_claimed", "confirmed", "expired"]],
       ]);
     },
   );
+
+  it("takes a marker off a granted order, restoring what it replaced", async () => {
+    const marker = "closing as refunded [0a1b2c3d], was: a note";
+    const q = builder({ data: { problem: marker }, error: null });
+    m.createServiceClient.mockResolvedValue(q.client);
+    await clearGrantedMarker("o1");
+    expect(q.calls).toContainEqual(["update", [{ problem: "a note" }]]);
+    expect(q.calls).toContainEqual(["eq", ["status", "granted"]]);
+    expect(q.calls).toContainEqual(["eq", ["problem", marker]]);
+  });
+
+  it("writes nothing on a granted order with no marker", async () => {
+    const q = builder({ data: null, error: null });
+    m.createServiceClient.mockResolvedValue(q.client);
+    await clearGrantedMarker("o1");
+    expect(q.calls.some(([name]) => name === "update")).toBe(false);
+  });
 
   it("removes only the marker it was given", async () => {
     const q = builder({ data: null, error: null });
@@ -716,6 +734,7 @@ describe("stuck orders", () => {
     await expect(markAlertUnsent("o1", "x")).rejects.toThrow("boom");
     await expect(markClosing("o1", null, "m")).rejects.toThrow("boom");
     await expect(removeClosingMarker("o1", "m", null)).rejects.toThrow("boom");
+    await expect(clearGrantedMarker("o1")).rejects.toThrow("boom");
   });
 
   it("leaves the closing marker when a note is written or cleared", async () => {

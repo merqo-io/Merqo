@@ -42,14 +42,15 @@ async function reachedVendor(
 export type CloseOutcome =
   "closed" | "not_closable" | "in_progress" | "delivered" | "unfinished";
 
-/** True for an open order an admin may close: confirmed, paid with a PayKit
- *  mismatch, or already being closed. */
+/** True for an ungranted order an admin may close: confirmed, or pending,
+ *  paid-claimed or expired while paid with a PayKit mismatch or already being
+ *  closed. */
 export function isClosable(order: PlanOrder): boolean {
-  if (!["pending", "paid_claimed", "confirmed"].includes(order.status)) {
+  if (order.status === "confirmed") return true;
+  if (!["pending", "paid_claimed", "expired"].includes(order.status)) {
     return false;
   }
   return (
-    order.status === "confirmed" ||
     isClosing(order.problem) ||
     (order.problem?.startsWith(PAYKIT_MISMATCH) ?? false)
   );
@@ -68,10 +69,19 @@ export async function closeAsRefunded(
   const found = await getOrder(id);
   if (!found || !isClosable(found)) return "not_closable";
   const resumed = isClosing(found.problem);
-  const marker =
-    resumed && found.problem ? found.problem : closingMarker(found.problem);
-  if (!resumed && !(await markClosing(id, found.problem, marker))) {
-    return "in_progress";
+  const previous =
+    resumed && found.problem
+      ? problemBeforeClosing(found.problem)
+      : found.problem;
+  // A retry swaps in its own marker before claiming, so an earlier attempt
+  // that is still running cannot remove the one this attempt relies on.
+  const marker = closingMarker(previous);
+  try {
+    if (!(await markClosing(id, found.problem, marker))) return "in_progress";
+  } catch (err) {
+    if (!resumed) throw err;
+    console.error("plan order close unfinished", id, err);
+    return "unfinished";
   }
   try {
     const staleBefore = new Date(now.getTime() - STALE_CLAIM_MS).toISOString();
@@ -80,7 +90,7 @@ export async function closeAsRefunded(
       (await reclaimStaleGrant(id, staleBefore, actor));
     if (!claimedAt) {
       // A marker left by an earlier attempt stays: the refund still stands.
-      if (!resumed) await removeClosingMarker(id, marker, found.problem);
+      if (!resumed) await removeClosingMarker(id, marker, previous);
       return "in_progress";
     }
     return await closeClaimed(found, claimedAt, marker);

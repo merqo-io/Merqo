@@ -25,6 +25,7 @@ import {
   type PlanOrder,
 } from "./store";
 import {
+  clearGrantedMarker,
   clearStuckProblem,
   markAlertUnsent,
   raiseStuckProblem,
@@ -235,6 +236,13 @@ export async function release(
   });
 }
 
+/** Leave on a granted order only what still applies to it. */
+async function tidyProblem(id: string, note: string | null): Promise<void> {
+  // First: neither write below replaces a closing marker.
+  await clearGrantedMarker(id);
+  await (note ? setProblem(id, note) : clearStuckProblem(id));
+}
+
 /** Grant an order this run has claimed at `claimedAt`. A failed or refused
  *  grant gives the claim back; once the plan is granted a retry would grant
  *  it twice, so a run that dies after granting leaves the claim for
@@ -277,9 +285,7 @@ export async function grantClaimed(
     throw err;
   }
   if (recorded) {
-    await (
-      note ? setProblem(order.id, note) : clearStuckProblem(order.id)
-    ).catch((err: unknown) => {
+    await tidyProblem(order.id, note).catch((err: unknown) => {
       console.error("plan order problem update failed", order.id, err);
     });
   } else {
