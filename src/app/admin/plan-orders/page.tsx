@@ -3,9 +3,18 @@ import { ElevatedCard, EmptyState, PageHeader, formatMoney } from "@merqo/ui";
 import { Badge } from "@merqo/ui/primitives";
 import { requireMerqoTeam } from "@/lib/team";
 import { planOrdersEnabled } from "@/lib/plan-orders/flag";
-import { listRecentOrders, vendorEmail } from "@/lib/plan-orders/store";
+import {
+  listRecentOrders,
+  vendorEmail,
+  type PlanOrder,
+} from "@/lib/plan-orders/store";
 import { isStuckGrant } from "@/lib/plan-orders/service";
-import { CLOSED_AS_REFUNDED } from "@/lib/plan-orders/problems";
+import { isClosable } from "@/lib/plan-orders/close";
+import {
+  CLOSED_AS_REFUNDED,
+  CLOSING_AS_REFUNDED,
+  isClosing,
+} from "@/lib/plan-orders/problems";
 import { PagedList } from "../paged-list";
 import { OrderButtons } from "./order-buttons";
 import { intervalLabel, planLabel, shortRef, statusLabel } from "./order-label";
@@ -24,12 +33,52 @@ const STATUS_VARIANT: Record<string, "success" | "warning" | "muted"> = {
   cancelled: "muted",
 };
 
-function ProblemLine({ problem }: { problem: string | null }) {
+function ProblemLine({
+  problem,
+  open,
+}: {
+  problem: string | null;
+  open: boolean;
+}) {
   if (!problem) return null;
+  if (open && isClosing(problem)) {
+    return (
+      <p className="text-xs text-destructive">
+        Refunded, but the close did not finish. It will not be granted. Use
+        Close as refunded to finish.
+      </p>
+    );
+  }
   if (problem === CLOSED_AS_REFUNDED) {
     return <p className="text-xs text-muted-foreground">Closed as refunded.</p>;
   }
-  return <p className="text-xs text-destructive">Needs attention: {problem}</p>;
+  return (
+    <p className="text-xs text-destructive">
+      Needs attention: {isClosing(problem) ? CLOSING_AS_REFUNDED : problem}
+    </p>
+  );
+}
+
+/** What an admin can do with one order. */
+function orderActions(o: PlanOrder) {
+  // An expired order has nothing left to do unless it was paid and mismatched.
+  const expired = o.status === "expired" && isClosable(o);
+  const open =
+    expired || ["pending", "paid_claimed", "confirmed"].includes(o.status);
+  const closing = open && isClosing(o.problem);
+  const stuck = !closing && isStuckGrant(o);
+  return {
+    open,
+    stuck,
+    closeOnly: closing || expired,
+    confirmable: !closing && o.status === "paid_claimed",
+    cancellable: !closing && ["pending", "paid_claimed"].includes(o.status),
+    // A live claim means a grant is running, except on an order part way
+    // through a close, whose button must stay reachable.
+    closable:
+      closing ||
+      (isClosable(o) && (o.status !== "confirmed" || !o.grantedAt || stuck)),
+  };
 }
 
 export default async function PlanOrdersPage() {
@@ -57,57 +106,49 @@ export default async function PlanOrdersPage() {
         <EmptyState size="compact" title="No plan orders yet." />
       ) : (
         <PagedList className="space-y-3">
-          {orders.map((o) => (
-            <ElevatedCard
-              as="li"
-              key={o.id}
-              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
-            >
-              <div className="min-w-0">
-                <p className="font-medium">
-                  {emails.get(o.vendorId) ?? o.vendorId} ·{" "}
-                  {planLabel(o.planSlug)} ·{" "}
-                  {intervalLabel(o.planSlug, o.interval)
-                    ? `${intervalLabel(o.planSlug, o.interval)} · `
-                    : ""}
-                  {formatMoney(o.amountCents)}
-                  {o.founder ? (
-                    <Badge variant="outline" className="ml-2 font-normal">
-                      Founder
-                    </Badge>
-                  ) : null}
-                </p>
-                <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-                  <Badge variant={STATUS_VARIANT[o.status] ?? "muted"}>
-                    {statusLabel(o.status)}
-                  </Badge>
-                  <span>
-                    created {o.createdAt.slice(0, 10)}
-                    {o.grantRef ? ` · grant ${shortRef(o.grantRef)}` : ""}
-                    {o.grantedBy ? ` · granted by ${o.grantedBy}` : ""}
-                  </span>
-                </p>
-                {isStuckGrant(o) ? (
-                  <p className="text-xs text-destructive">
-                    Paid, but the grant did not finish. Retry it.
+          {orders.map((o) => {
+            const actions = orderActions(o);
+            return (
+              <ElevatedCard
+                as="li"
+                key={o.id}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+              >
+                <div className="min-w-0">
+                  <p className="font-medium">
+                    {emails.get(o.vendorId) ?? o.vendorId} ·{" "}
+                    {planLabel(o.planSlug)} ·{" "}
+                    {intervalLabel(o.planSlug, o.interval)
+                      ? `${intervalLabel(o.planSlug, o.interval)} · `
+                      : ""}
+                    {formatMoney(o.amountCents)}
+                    {o.founder ? (
+                      <Badge variant="outline" className="ml-2 font-normal">
+                        Founder
+                      </Badge>
+                    ) : null}
                   </p>
-                ) : null}
-                <ProblemLine problem={o.problem} />
-              </div>
-              <OrderButtons
-                id={o.id}
-                open={["pending", "paid_claimed", "confirmed"].includes(
-                  o.status,
-                )}
-                stuck={isStuckGrant(o)}
-                confirmable={o.status === "paid_claimed"}
-                cancellable={["pending", "paid_claimed"].includes(o.status)}
-                closable={
-                  o.status === "confirmed" && (!o.grantedAt || isStuckGrant(o))
-                }
-              />
-            </ElevatedCard>
-          ))}
+                  <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                    <Badge variant={STATUS_VARIANT[o.status] ?? "muted"}>
+                      {statusLabel(o.status)}
+                    </Badge>
+                    <span>
+                      created {o.createdAt.slice(0, 10)}
+                      {o.grantRef ? ` · grant ${shortRef(o.grantRef)}` : ""}
+                      {o.grantedBy ? ` · granted by ${o.grantedBy}` : ""}
+                    </span>
+                  </p>
+                  {actions.stuck ? (
+                    <p className="text-xs text-destructive">
+                      Paid, but the grant did not finish. Retry it.
+                    </p>
+                  ) : null}
+                  <ProblemLine problem={o.problem} open={actions.open} />
+                </div>
+                <OrderButtons id={o.id} {...actions} />
+              </ElevatedCard>
+            );
+          })}
         </PagedList>
       )}
     </main>

@@ -16,6 +16,7 @@ export function OrderButtons({
   stuck,
   confirmable = false,
   closable = false,
+  closeOnly = false,
 }: {
   id: string;
   open: boolean;
@@ -23,6 +24,8 @@ export function OrderButtons({
   stuck: boolean;
   confirmable?: boolean;
   closable?: boolean;
+  /** Hides every action but closing, for an order part way through one. */
+  closeOnly?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -42,15 +45,17 @@ export function OrderButtons({
   if (!open) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button
-        type="button"
-        size="xs"
-        variant="outline"
-        disabled={pending}
-        onClick={() => run(checkPlanOrderAction)}
-      >
-        {pending ? "Checking…" : "Check payment"}
-      </Button>
+      {!closeOnly && (
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          disabled={pending}
+          onClick={() => run(checkPlanOrderAction)}
+        >
+          {pending ? "Checking…" : "Check payment"}
+        </Button>
+      )}
       {confirmable &&
         (confirming ? (
           <>

@@ -48,6 +48,8 @@ const CONFIRM_REFUSALS: Record<string, string> = {
   already_confirmed:
     "That payment is already confirmed. Use Check payment, or Retry grant once it is offered.",
   paykit_not_found: "PayKit has no record of that payment. Check the order.",
+  closing:
+    "This order is being closed as refunded. Use Close as refunded to finish.",
 };
 
 export async function confirmPlanOrderAction(
@@ -147,14 +149,16 @@ export async function cancelPlanOrderAction(
 }
 
 const NOT_CLOSED =
-  "The order is NOT closed. Close it as refunded again now, before the next check grants it.";
+  "The order is NOT closed and may still be granted. Use Close as refunded again now.";
 
 const CLOSE_REFUSALS = {
   not_closable:
-    "Only a confirmed order that was not granted can be closed as refunded.",
+    "Only a confirmed order, or one paid with a PayKit mismatch, that was not granted can be closed as refunded.",
   in_progress: "That grant is still in progress. Try again in a few minutes.",
   delivered:
     "The vendor already has what this order paid for. Use Check payment or Retry grant instead.",
+  unfinished:
+    "The order is not closed yet, and it will not be granted. Use Close as refunded again to finish.",
 };
 
 export async function closeRefundedPlanOrderAction(
@@ -171,6 +175,7 @@ export async function closeRefundedPlanOrderAction(
       adminId: user.id,
     });
     if (outcome !== "closed") {
+      revalidatePath("/admin/plan-orders");
       return { success: false, error: CLOSE_REFUSALS[outcome] };
     }
     await recordAudit(
@@ -183,7 +188,7 @@ export async function closeRefundedPlanOrderAction(
     return { success: true };
   } catch (err) {
     console.error("closeRefundedPlanOrderAction failed", err);
-    // The order stays confirmed, so the next check would grant it.
+    // Thrown before the closing marker was known to be on the order.
     return { success: false, error: NOT_CLOSED };
   }
 }

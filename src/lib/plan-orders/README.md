@@ -11,8 +11,13 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
 
 - `flag.ts`: `planOrdersEnabled()`.
 - `problems.ts`: the `problem` texts that code depends on. `NOT_GRANTED` starts
-  the problem of a paid, ungranted order; `PAID_AFTER_CANCEL` and
-  `CLOSED_AS_REFUNDED` take a cancelled order out of the payment check.
+  the problem of a paid, ungranted order (`PAYKIT_MISMATCH` one that PayKit
+  disagrees with); `PAID_AFTER_CANCEL` and `CLOSED_AS_REFUNDED` take a
+  cancelled order out of the payment check. `ALERT_NOT_SENT` ends a problem
+  whose founder alert failed. `CLOSING_AS_REFUNDED` starts the marker of an
+  order part way through a close (`closingMarker`, `isClosing`,
+  `problemBeforeClosing`); it keeps the problem it replaced and holds a token
+  unique to the attempt, which the admin is not shown.
 - `renewal.ts`: `renewalState(subs, planSlug, nowMs)` says whether a vendor can
   pay again for a plan (`none` for a first purchase, `contact` when paused or
   scheduled to change, `early` more than `RENEW_WINDOW_DAYS` before the end,
@@ -20,9 +25,11 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   begins. Shared by the service and the dashboard section.
 - `grant.ts`: grants a claimed order (subscription or event pass), records why
   a paid one is stuck, and holds `STALE_CLAIM_MS`.
-- `close.ts`: `closeAsRefunded`.
+- `close.ts`: `closeAsRefunded` and `isClosable`.
 - `stuck-store.ts`: the writes for stuck and refunded orders
-  (`raiseStuckProblem`, `clearStuckProblem`, `closeAsRefundedOrder`).
+  (`raiseStuckProblem`, `clearStuckProblem`, `markAlertUnsent`, `markClosing`,
+  `removeClosingMarker`, `clearGrantedMarker`, `closeAsRefundedOrder`,
+  `flagCancelledOrder`).
 - `store.ts`: `merqo.plan_orders` reads and writes (migrations `0049`, `0059`).
   `listOwnOrders` uses the session client so RLS scopes it to the vendor; the
   rest use the service client. `transition` and `claimGrant` are conditional
@@ -39,8 +46,9 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   `reservePeriodStart` fixes `period_start` (first writer wins, null when a
   unique index refuses it) before a subscription grant and
   `replacePeriodStart` moves it for the claim holder only. `setProblem` never
-  writes to a cancelled order. `raiseStuckProblem` is true only for the run
-  that first made an order stuck, `clearStuckProblem` drops only that kind of
+  writes to a cancelled order or over the closing marker. `raiseStuckProblem`
+  is true only for the run that first made an order stuck or took over an unsent
+  alert, `clearStuckProblem` drops only that kind of
   problem, and `closeAsRefundedOrder` is conditional on the caller's claim.
   `markGranted` only records on a `confirmed` order. No update uses a root `or`
   filter (PostgREST before 14.4 applies it to the returned row too).
@@ -57,7 +65,9 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   has no subscription row for the plan; otherwise it is kept, with a `problem`
   once it is a day old. `reconcileOpenOrders` also looks up orders cancelled
   recently: a claimed or confirmed payment on one gets a `problem` and one
-  founder alert, and is never granted.
+  founder alert, and is never granted. An alert that does not send, here or for
+  a stuck order, leaves ` (alert not sent)` on the `problem`, and the next run
+  that meets the order sends it again.
 - `service.ts`: `orderAmountCents(plan, interval, founder)` (the only place an
   order amount is computed: monthly, or `annualCents` for a year, from the
   founder price when `founder`),
@@ -82,8 +92,13 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   founder once; a founder order whose offer filled or closed before the grant is granted as a non-founder at the paid amount and flagged in `problem`), `confirmAndGrantOrder` (admin; see below),
   `reconcileOpenOrders` (cron, return URL),
   `cancelOrder` (asks PayKit first and refuses a paid or claimed order),
-  `closeAsRefunded` (admin; takes the grant claim, refuses when a subscription
-  or event pass carries the order, then cancels it and frees its period start),
+  `closeAsRefunded` (admin; for a confirmed order, or one carrying a PayKit
+  mismatch, expired ones included. It writes its own closing marker (a retry
+  swaps in a new one, so an earlier attempt cannot remove it), takes the grant claim, refuses and
+  restores the old `problem` when a grant is running or a subscription or event
+  pass carries the order, then cancels it and frees its period start. An order
+  carrying the marker is never reconciled, confirmed, cancelled or offered for
+  payment; a grant that already won the claim re-reads it and releases),
   `isStuckGrant` (claim past the stale window),
   `orderAmountCents`. `startPlanOrder` refuses a subscription plan for a kit
   covered by a different plan that has not run out, a same-plan renewal that is
@@ -91,10 +106,11 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   second order while one for the plan is paid or claimed. It also refuses a new
   order once the vendor has created `DAILY_ORDER_LIMIT` (10) in 24 hours,
   while still reusing a payable pending one; event passes are always allowed and are charged the catalog `priceCents`.
-- Tests: `renewal.test.ts`, `service.test.ts`, `store.test.ts` (including the error branch of every query).
+- Tests: `close.test.ts` (interrupted closes, races and alert retries),
+  `renewal.test.ts`, `service.test.ts`, `store.test.ts` (including the error branch of every query).
 
 `confirmAndGrantOrder(id, { actor, onConfirmed })` returns a
-`ReconcileOutcome` or one of three `ConfirmRefusal` codes. Only a
+`ReconcileOutcome` or one of four `ConfirmRefusal` codes. Only a
 `paid_claimed` order with a PayKit transaction id qualifies. It looks the
 payment up in PayKit first and records a mismatch before anything is
 confirmed, so a disagreeing order is never confirmed. It then confirms the
@@ -108,6 +124,8 @@ payment in PayKit and reconciles to grant. Outcomes:
 - `mismatch` (a `ReconcileOutcome`, not a `ConfirmRefusal`): PayKit's amount or
   order reference differs from the order. The order stores a `problem`, PayKit
   is not confirmed and nothing is granted.
+- `closing` (a `ConfirmRefusal`, checked first): the order is being closed as
+  refunded.
 - Otherwise the reconcile outcome (`granted`, `claimed`, `waiting`,
   `expired`, `unchanged`) after PayKit confirmed.
 
