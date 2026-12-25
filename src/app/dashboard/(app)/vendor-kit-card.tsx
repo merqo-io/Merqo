@@ -1,14 +1,26 @@
+import { Suspense, use } from "react";
 import { ElevatedCard, InfoTooltip, formatMoney } from "@merqo/ui";
 import { RelativeTime } from "@/components/relative-time";
 import type { KitTile } from "@/lib/vendor";
 import type { KitSavings } from "@/lib/savings";
 import type { VendorMetricsResult } from "@/lib/vendor-metrics-client";
 import { tierLabel } from "@merqo/ui";
-import { Badge } from "@merqo/ui/primitives";
+import { Badge, Skeleton } from "@merqo/ui/primitives";
 import { Button } from "@merqo/ui/primitives";
 import { UpgradeButton } from "./upgrade-button";
 import { DowngradeButton } from "./downgrade-button";
 import { VendorMetricList } from "./vendor-metric-list";
+
+function KitMetrics({
+  metrics,
+  now,
+}: {
+  metrics: VendorMetricsResult | Promise<VendorMetricsResult>;
+  now: number;
+}) {
+  const result = metrics instanceof Promise ? use(metrics) : metrics;
+  return <VendorMetricList result={result} now={now} />;
+}
 
 export function VendorKitCard({
   tile,
@@ -19,7 +31,7 @@ export function VendorKitCard({
 }: {
   tile: KitTile;
   savings?: KitSavings;
-  metrics: VendorMetricsResult;
+  metrics: VendorMetricsResult | Promise<VendorMetricsResult>;
   now: number;
   /** False for a kit whose entitlement comes with another kit's plan, so there
    *  is no tier to label or change here. */
@@ -65,7 +77,9 @@ export function VendorKitCard({
         </p>
       )}
 
-      <VendorMetricList result={metrics} now={now} />
+      <Suspense fallback={<Skeleton className="mt-4 h-24 w-full" />}>
+        <KitMetrics metrics={metrics} now={now} />
+      </Suspense>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {tile.href && (

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { TooltipProvider } from "@merqo/ui/primitives";
 
 const { requireVendorSessionMock, syncVendorKitsMock, listLiveProductsMock } =
@@ -32,7 +32,16 @@ vi.mock("@/components/dashboard/activate-kits-button", () => ({
   ),
 }));
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+
 import DashboardPage from "@/app/dashboard/(app)/page";
+
+async function renderPage() {
+  const page = await DashboardPage();
+  return act(async () => render(<TooltipProvider>{page}</TooltipProvider>));
+}
 
 describe("DashboardPage — Ready to add kits", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -75,8 +84,7 @@ describe("DashboardPage — Ready to add kits", () => {
       },
     ]);
 
-    const jsx = await DashboardPage();
-    render(<TooltipProvider>{jsx}</TooltipProvider>);
+    await renderPage();
 
     // qkit is already active (linked), so it's never in "ready to add" —
     // loopkit (live + provisionable + not linked) must render its own
@@ -106,8 +114,7 @@ describe("DashboardPage — Ready to add kits", () => {
     syncVendorKitsMock.mockResolvedValue([]);
     listLiveProductsMock.mockRejectedValue(new Error("products read failed"));
 
-    const jsx = await DashboardPage();
-    render(jsx);
+    await renderPage();
 
     // No crash, and since no kit is provisionable, every live kit falls
     // back to the old external login link rather than an activate button.

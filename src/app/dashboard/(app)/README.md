@@ -2,19 +2,20 @@
 
 ## Purpose
 
-The vendor dashboard's overview and kit-discovery home — `/dashboard`, open
+The vendor's Overview and kit-discovery home — `/dashboard`, open
 to every signed-in user (a route group purely to keep the layout shell and
 its own segment out of the URL path). Gated one level up by
 `dashboard/layout.tsx`'s `requireVendorSession()` call (signed-in only). A
 user with no kits gets a "pick a kit to get started" hero above the discovery
-section; one or more kits gets the savings + per-kit overview.
+section; otherwise the page shows today's sales, a To do list, coming
+bookings and the kit cards.
 
 ## Contents
 
 - `layout.tsx` — `DashboardLayout`. Resolves the signed-in vendor/team
   context via `requireVendorSession()` (signed-in only — team members reach
   here via the account-menu switch link and get a "Go to admin" item back),
-  renders the sticky header (`@/components/dashboard-nav.tsx`, one "Kits" nav link, wrapping `@merqo/ui`'s
+  renders the sticky header (`@/components/dashboard-nav.tsx`, one "Overview" nav link, wrapping `@merqo/ui`'s
   `DashboardNav`, with a kit switcher from `getSwitchKits`), ends with the
   landing `Footer` (no sign-in link), and mounts `DashboardTour` with the vendor's
   `dashboard_prefs.tour_seen_at` threaded through as `seen`. Also, if
@@ -27,26 +28,28 @@ section; one or more kits gets the savings + per-kit overview.
   admin switch link for a team member, the tour's replay button, and that
   `stampTourSeen` fires when `tour_seen_at` is null/missing and never fires
   once it's already set.
-- `page.tsx` — `DashboardPage` (`revalidate = 0`, tab title "Kits"; header is eyebrow, display h1 and a one-line summary). Re-syncs the vendor's kit
-  grants (`syncVendorKits`, throttled) so a kit added elsewhere shows up
-  without a fresh login, computes savings (`computeVendorSavings`) and per-kit
-  live metrics (`fetchVendorMetrics`, push-only kits included, in parallel), and renders — urgency-first, directly
-  under the `h1` — a merged "Needs your attention" band (requested +
-  needs-setup kits, admin overview's colored-row treatment), then the
-  active-kit grid (`VendorKitCard`, wrapped in a `data-tour="kit-cards"`
-  section — the dashboard tour's "your kits" spotlight target, see
-  `src/components/README.md`'s `tour-steps.ts` entry), then a
-  `border-t`-divided "Explore more kits" / "Complete your toolkit"
-  discovery section (`KitDiscoveryCard` +
-  `ActivateKitsButton`). When the vendor has no kits at
-  all, the `h1` block is a "pick a kit to get started" hero with the bulk
-  `ActivateKitsButton`, and the savings/overview are skipped. A push-only kit
-  (PrintKit) has no `vendor_links` row, so its tile joins the active grid and
-  the connected count only when its metrics call succeeds with at least one
-  metric, and it then leaves the discovery section. A failed push-only registry
-  read (`listPushOnlyProducts`) or metrics call just hides the tile.
+- `page.tsx` — `DashboardPage` (`revalidate = 0`, tab title "Overview").
+  Re-syncs the vendor's kit grants (`syncVendorKits`, throttled), computes
+  savings, and starts one `fetchVendorMetrics` request per kit (push-only kits
+  included, 5 s timeout). The overview and the cards share those promises and
+  read them with `use()` inside Suspense, so the page streams before the kits
+  answer. Order: headline, `OverviewLists`, "Your kits" (`data-tour="kit-cards"`),
+  the "Explore more kits" discovery section and `PlanOrdersSection`. A push-only
+  kit (PrintKit) has no `vendor_links` row, so its card joins the grid only when
+  its metrics call succeeds with at least one metric, and it then leaves the
+  discovery section. Only a vendor with no linked kit waits for that answer,
+  to choose between the overview and the "Pick a kit" hero.
+- `overview.tsx` — `OverviewHeadline` (the `h1`: today's sales, "No sales yet
+  today", the setup title, a missing-kit total or "isn't answering"),
+  `OverviewLists` (setup steps, To do, Coming up, "Try again") and their
+  skeletons. The rules live in `@/lib/vendor-overview`.
+- `overview-rows.tsx` — `OverviewSection`, `LinkRow` and `StepRow`: whole-row
+  links into the kit, built on `@merqo/ui`'s `Item`.
+- `try-again-button.tsx` — re-fetches the page with `router.refresh()`.
 - `page.test.tsx` — RTL coverage of the page's kit-grouping and re-sync
   behavior. Kit `app_url` fixtures use the `*.merqo.io` production hosts.
+- `overview.test.tsx` — RTL coverage of each overview state and of one fetch
+  per kit.
 - `loading.tsx` — skeleton shown while `page.tsx`'s data resolves.
 - `savings-summary.tsx` — `SavingsSummary({ totals })`: the page-level total
   of the per-card savings estimates, with an `InfoTooltip` (`@merqo/ui`)
@@ -55,7 +58,8 @@ section; one or more kits gets the savings + per-kit overview.
   is a free pilot.
 - `vendor-kit-card.tsx` — `VendorKitCard({ tile, savings, metrics, now, hasOwnPlan })`:
   one active kit's card — plan badge (the tier merqo derived, not one the kit reported; labelled via `tierLabel`, so `qkit` shows as Pro), per-kit savings line (same
-  `InfoTooltip` from `@merqo/ui`), `VendorMetricList`, and the
+  `InfoTooltip` from `@merqo/ui`), `VendorMetricList` (in its own Suspense
+  boundary when `metrics` is still a promise), and the
   `UpgradeButton`/`DowngradeButton` pair. `hasOwnPlan={false}` (push-only
   kits, whose entitlement comes with the QKit plan) drops the plan badge and
   both buttons.

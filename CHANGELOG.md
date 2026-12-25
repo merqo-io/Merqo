@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The vendor dashboard is now an Overview: today's sales across QKit and PayKit (PayKit refunds taken off), setup steps before the first sale, one To do list (which replaces "Needs your attention"), coming bookings, then the kit cards. The nav and tab title read "Overview", and the page streams in while the kits answer.
 - Vendors see festive decorations on the dashboard and sign-in page while a festival run is on (Christmas, Chinese New Year), with a Subtle / Colour / Off choice in the account menu. The admin console and all other pages stay plain.
 - Bumped `@merqo/ui` from 0.81.0 to 0.84.0.
 - A hand-collected plan that is not set to cancel is now sent to the kits with `valid_until` at the end of its 7-day grace week (founder benefits too, still capped by the founder window), so kits no longer drop a vendor to Free on the day the period ends. Hub screens still show the period end. The first daily reconcile after deploy re-sends every such vendor once.
