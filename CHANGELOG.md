@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Vendors with a hand-renewed plan get one email when its renewal window opens (7 days before the end, Singapore time), sent by the daily trials cron. Apply migration `0060`; until then the run skips the reminders.
+
 ### Changed
 
 - The vendor dashboard is now an Overview: today's sales across QKit and PayKit (PayKit refunds taken off), setup steps before the first sale, one To do list (which replaces "Needs your attention"), coming bookings, then the kit cards. The nav and tab title read "Overview", and the page streams in while the kits answer.

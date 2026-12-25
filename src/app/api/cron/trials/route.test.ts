@@ -8,6 +8,10 @@ vi.mock("@/lib/entitlements/subscription-close", () => ({
 }));
 const runTrialReminders = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/entitlements/trial-reminder", () => ({ runTrialReminders }));
+const runRenewalReminders = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/entitlements/renewal-reminder", () => ({
+  runRenewalReminders,
+}));
 
 import { GET } from "./route";
 
@@ -25,6 +29,7 @@ describe("GET /api/cron/trials", () => {
     runTrialSweep.mockResolvedValue({ checked: 2, started: 1 });
     runTrialReminders.mockResolvedValue({ due: 1, sent: 1, failed: 0 });
     closeLapsedCancellations.mockResolvedValue(3);
+    runRenewalReminders.mockResolvedValue({ due: 2, sent: 2, failed: 0 });
   });
 
   it("rejects a request with no bearer token", async () => {
@@ -51,6 +56,7 @@ describe("GET /api/cron/trials", () => {
       started: 1,
       canceledAtPeriodEnd: 3,
       reminders: { due: 1, sent: 1, failed: 0 },
+      renewalReminders: { due: 2, sent: 2, failed: 0 },
     });
   });
 
@@ -73,6 +79,17 @@ describe("GET /api/cron/trials", () => {
     expect(await res.json()).toMatchObject({
       started: 1,
       reminders: { error: "Reminders failed" },
+    });
+  });
+
+  it("still returns the sweep when renewal reminders throw", async () => {
+    runRenewalReminders.mockRejectedValue(new Error("boom"));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const res = await call("Bearer s3cret");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      reminders: { due: 1 },
+      renewalReminders: { error: "Reminders failed" },
     });
   });
 

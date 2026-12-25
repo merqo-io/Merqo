@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { runRenewalReminders } from "@/lib/entitlements/renewal-reminder";
 import { closeLapsedCancellations } from "@/lib/entitlements/subscription-close";
 import { runTrialReminders } from "@/lib/entitlements/trial-reminder";
 import { runTrialSweep } from "@/lib/entitlements/trial-start";
@@ -18,7 +19,8 @@ function authorized(request: Request): boolean {
 
 /** Daily Vercel cron: start trials for qkit vendors whose first order has
  *  happened since the last run, then close cancelled subscriptions whose
- *  period ended, then email vendors whose trial ends in 3 days. */
+ *  period ended, then email vendors whose trial ends in 3 days and vendors
+ *  whose paid plan can now be renewed. */
 export async function GET(request: Request): Promise<Response> {
   if (!authorized(request)) {
     return NextResponse.json(
@@ -40,8 +42,12 @@ export async function GET(request: Request): Promise<Response> {
       console.error("trial reminders failed", err);
       return { error: "Reminders failed" };
     });
+    const renewalReminders = await runRenewalReminders().catch((err) => {
+      console.error("renewal reminders failed", err);
+      return { error: "Reminders failed" };
+    });
     return NextResponse.json(
-      { ...sweep, canceledAtPeriodEnd, reminders },
+      { ...sweep, canceledAtPeriodEnd, reminders, renewalReminders },
       { headers: NO_STORE },
     );
   } catch (err) {
