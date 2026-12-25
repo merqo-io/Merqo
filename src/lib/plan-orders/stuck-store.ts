@@ -1,9 +1,27 @@
 import { createServiceClient } from "@/lib/supabase/server";
-import { CLOSED_AS_REFUNDED, NOT_GRANTED } from "./problems";
+import {
+  ALERT_NOT_SENT,
+  CLOSED_AS_REFUNDED,
+  CLOSING_AS_REFUNDED,
+  NOT_GRANTED,
+} from "./problems";
+
+/** Run a filtered update; true when it changed a row. */
+async function changed(query: {
+  select: (columns: string) => PromiseLike<{
+    data: unknown[] | null;
+    error: { message: string } | null;
+  }>;
+}): Promise<boolean> {
+  const { data, error } = await query.select("id");
+  if (error) throw new Error(`plan order problem: ${error.message}`);
+  return (data ?? []).length > 0;
+}
 
 /** Record why a paid order is not granted; `problem` starts with
- *  `NOT_GRANTED`. True only for the run that made the order stuck, so
- *  concurrent and repeated runs alert once. */
+ *  `NOT_GRANTED`. True only for the run that made the order stuck, or that
+ *  took over an alert which did not send, so concurrent and repeated runs
+ *  alert once. */
 export async function raiseStuckProblem(
   id: string,
   problem: string,
@@ -17,18 +35,93 @@ export async function raiseStuckProblem(
       .not("status", "in", "(granted,cancelled)");
   // Two writes with plain filters: PostgREST before 14.4 also applies a root
   // `or` to the returned row, which fails the whole update.
-  const changed = async (query: ReturnType<typeof write>) => {
-    const { data, error } = await query.select("id");
-    if (error) throw new Error(`plan order problem: ${error.message}`);
-    return (data ?? []).length > 0;
-  };
   if (await changed(write().is("problem", null))) return true;
   const stuck = `${NOT_GRANTED}%`;
-  if (await changed(write().not("problem", "like", stuck))) return true;
+  const note = write()
+    .not("problem", "like", stuck)
+    .not("problem", "like", `${CLOSING_AS_REFUNDED}%`);
+  if (await changed(note)) return true;
+  const unsent = `${stuck}${ALERT_NOT_SENT}`;
+  if (await changed(write().like("problem", unsent))) return true;
   // Already stuck: only the reason may have changed.
   const { error } = await write().like("problem", stuck);
   if (error) throw new Error(`plan order problem: ${error.message}`);
   return false;
+}
+
+/** Record that the alert for `problem` did not send. A stuck reason may have
+ *  been reworded by another run since, so any stuck text takes the mark. */
+export async function markAlertUnsent(
+  id: string,
+  problem: string,
+): Promise<void> {
+  const supabase = await createServiceClient();
+  const update = supabase
+    .from("plan_orders")
+    .update({ problem: `${problem}${ALERT_NOT_SENT}` })
+    .eq("id", id);
+  const { error } = await (problem.startsWith(NOT_GRANTED)
+    ? update.like("problem", `${NOT_GRANTED}%`)
+    : update.eq("problem", problem));
+  if (error) throw new Error(`plan order alert: ${error.message}`);
+}
+
+/** Put the closing marker on a still-open order. False when the order closed
+ *  or its problem changed since `previous` was read. */
+export async function markClosing(
+  id: string,
+  previous: string | null,
+  marker: string,
+): Promise<boolean> {
+  const supabase = await createServiceClient();
+  const update = supabase
+    .from("plan_orders")
+    .update({ problem: marker })
+    .eq("id", id)
+    .in("status", ["pending", "paid_claimed", "confirmed"]);
+  const { data, error } = await (
+    previous === null
+      ? update.is("problem", null)
+      : update.eq("problem", previous)
+  ).select("id");
+  if (error) throw new Error(`plan order closing: ${error.message}`);
+  return (data ?? []).length > 0;
+}
+
+/** Replace the closing marker with `problem`, so grants resume. */
+export async function removeClosingMarker(
+  id: string,
+  marker: string,
+  problem: string | null,
+): Promise<void> {
+  const supabase = await createServiceClient();
+  const { error } = await supabase
+    .from("plan_orders")
+    .update({ problem })
+    .eq("id", id)
+    .eq("problem", marker);
+  if (error) throw new Error(`plan order closing: ${error.message}`);
+}
+
+/** Set a problem on a cancelled order. True only for the run that changed it,
+ *  so whatever follows happens once. */
+export async function flagCancelledOrder(
+  id: string,
+  problem: string,
+): Promise<boolean> {
+  const supabase = await createServiceClient();
+  const write = () =>
+    supabase
+      .from("plan_orders")
+      .update({ problem })
+      .eq("id", id)
+      .eq("status", "cancelled");
+  // Two writes with plain filters: PostgREST before 14.4 also applies a root
+  // `or` to the returned row, which fails the whole update.
+  return (
+    (await changed(write().is("problem", null))) ||
+    changed(write().neq("problem", problem))
+  );
 }
 
 /** Drop the reason an order was not granted, keeping any other note. */

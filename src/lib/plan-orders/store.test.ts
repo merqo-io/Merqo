@@ -14,7 +14,6 @@ import {
   unfinishedGrant,
   replacePeriodStart,
   listCancelledCheckouts,
-  flagCancelledOrder,
   listVendorCancelledCheckouts,
   countOrdersSince,
   periodStartSupported,
@@ -37,7 +36,11 @@ import {
 import {
   clearStuckProblem,
   closeAsRefundedOrder,
+  flagCancelledOrder,
+  markAlertUnsent,
+  markClosing,
   raiseStuckProblem,
+  removeClosingMarker,
 } from "./stuck-store";
 
 /** A thenable query builder that records every call made on it. */
@@ -591,8 +594,26 @@ describe("stuck orders", () => {
     expect(calls().some(([name]) => name === "or")).toBe(false);
   });
 
+  it("takes over an alert that did not send", async () => {
+    const calls = updates([], [], [{ id: "o1" }]);
+    expect(await raiseStuckProblem("o1", problem)).toBe(true);
+    expect(calls()).toContainEqual([
+      "like",
+      ["problem", "not granted: % (alert not sent)"],
+    ]);
+  });
+
+  it("never raises over the closing marker", async () => {
+    const calls = updates([], [{ id: "o1" }]);
+    await raiseStuckProblem("o1", problem);
+    expect(calls()).toContainEqual([
+      "not",
+      ["problem", "like", "closing as refunded%"],
+    ]);
+  });
+
   it("only rewrites the reason of one already stuck", async () => {
-    const calls = updates([], [], []);
+    const calls = updates([], [], [], []);
     expect(await raiseStuckProblem("o1", problem)).toBe(false);
     expect(calls()).toContainEqual(["like", ["problem", "not granted: %"]]);
     expect(calls().some(([name]) => name === "or")).toBe(false);
@@ -648,6 +669,64 @@ describe("stuck orders", () => {
       expect(q.calls).toContainEqual(["eq", ["granted_at", "claim"]]);
     },
   );
+
+  it.each([
+    ["not granted: a", ["like", ["problem", "not granted: %"]]],
+    ["paid late", ["eq", ["problem", "paid late"]]],
+  ])("marks an unsent alert on %s", async (problem, filter) => {
+    const q = builder({ data: null, error: null });
+    m.createServiceClient.mockResolvedValue(q.client);
+    await markAlertUnsent("o1", problem);
+    expect(q.calls).toContainEqual([
+      "update",
+      [{ problem: `${problem} (alert not sent)` }],
+    ]);
+    expect(q.calls).toContainEqual(filter);
+  });
+
+  it.each([
+    [null, ["is", ["problem", null]]],
+    ["a note", ["eq", ["problem", "a note"]]],
+  ])(
+    "marks an open order closing only over the problem read (%s)",
+    async (previous, filter) => {
+      const q = builder({ data: [{ id: "o1" }], error: null });
+      m.createServiceClient.mockResolvedValue(q.client);
+      expect(await markClosing("o1", previous, "marker")).toBe(true);
+      expect(q.calls).toContainEqual(filter);
+      expect(q.calls).toContainEqual([
+        "in",
+        ["status", ["pending", "paid_claimed", "confirmed"]],
+      ]);
+    },
+  );
+
+  it("removes only the marker it was given", async () => {
+    const q = builder({ data: null, error: null });
+    m.createServiceClient.mockResolvedValue(q.client);
+    await removeClosingMarker("o1", "marker", "a note");
+    expect(q.calls).toContainEqual(["update", [{ problem: "a note" }]]);
+    expect(q.calls).toContainEqual(["eq", ["problem", "marker"]]);
+  });
+
+  it("throws when a marker or alert write fails", async () => {
+    m.createServiceClient.mockResolvedValue(
+      builder({ data: null, error: { message: "boom" } }).client,
+    );
+    await expect(markAlertUnsent("o1", "x")).rejects.toThrow("boom");
+    await expect(markClosing("o1", null, "m")).rejects.toThrow("boom");
+    await expect(removeClosingMarker("o1", "m", null)).rejects.toThrow("boom");
+  });
+
+  it("leaves the closing marker when a note is written or cleared", async () => {
+    const calls = updates([], []);
+    await setProblem("o1", "x");
+    expect(calls()).toContainEqual(["is", ["problem", null]]);
+    expect(calls()).toContainEqual([
+      "not",
+      ["problem", "like", "closing as refunded%"],
+    ]);
+  });
 
   it("counts the vendor's orders since a time", async () => {
     const q = builder({ count: 3, error: null } as never);

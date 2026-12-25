@@ -13,18 +13,22 @@ Team-only list of vendor PayNow plan orders. Gated by the admin layout's
   set, no grant reference) and orders PayKit disagreed on (`problem`).
 - `order-buttons.tsx`: "Check payment", "Confirm payment" (paid-claimed orders,
   behind an "I received it" step), "Retry grant" (stuck orders), Cancel for
-  open orders and "Close as refunded" (confirmed orders with no live claim,
-  behind a step that says to refund first and that no money moves).
+  open orders and "Close as refunded" (confirmed orders with no live claim and
+  orders with a PayKit mismatch, behind a step that says to refund first and
+  that no money moves). An order part way through a close is labelled and
+  offers only that button.
 - `actions.ts`: `checkPlanOrderAction` (reconcile with PayKit, grants once
   confirmed), `confirmPlanOrderAction` (confirms the claimed payment in PayKit,
   then grants; the only way a vendor PayNow order completes; see below), `retryPlanOrderGrantAction` (only once the claim is past the 10 minute stale window)
   `cancelPlanOrderAction` (unpaid orders only; refused when PayKit shows
   the order paid or claimed) and `closeRefundedPlanOrderAction` (refused while a
-  grant is running or once the vendor has what the order paid for; an
-  unexpected failure says the order is not closed and to retry at once). All are
+  grant is running or once the vendor has what the order paid for; a failure
+  after the closing marker is written says the order will not be granted and to
+  press the button again, and an earlier one says it may still be granted). All are
   audited.
 - `actions.test.ts`: flag-off refusal and the audited paths.
 - `order-buttons.dom.test.tsx`: the buttons, their confirm steps and the error they show.
+- `page.dom.test.tsx`: which label and buttons each order state gets.
 
 ## Confirm payment
 
@@ -33,6 +37,8 @@ Its `onConfirmed` callback writes a `confirm_plan_order` audit row
 (`outcome: confirmed_in_paykit`) as soon as PayKit confirms, before the grant,
 so the confirmation is audited even if the grant fails. What the admin sees:
 
+- `closing`: "This order is being closed as refunded. Use Close as refunded to
+  finish." Not audited.
 - `not_confirmable`: "Only an order the vendor marked as paid can be
   confirmed." Not audited.
 - `already_confirmed`: "That payment is already confirmed. Use Check payment,

@@ -38,6 +38,9 @@ const m = vi.hoisted(() => ({
   clearStuckProblem: vi.fn(),
   closeAsRefundedOrder: vi.fn(),
   countOrdersSince: vi.fn(),
+  markAlertUnsent: vi.fn(),
+  markClosing: vi.fn(),
+  removeClosingMarker: vi.fn(),
 }));
 vi.mock("@/lib/pricing/catalog", () => ({
   loadPlanCatalog: m.loadPlanCatalog,
@@ -63,8 +66,12 @@ vi.mock("@/lib/paykit/client", () => ({
 }));
 vi.mock("./stuck-store", () => ({
   raiseStuckProblem: m.raiseStuckProblem,
+  flagCancelledOrder: m.flagCancelledOrder,
   clearStuckProblem: m.clearStuckProblem,
   closeAsRefundedOrder: m.closeAsRefundedOrder,
+  markAlertUnsent: m.markAlertUnsent,
+  markClosing: m.markClosing,
+  removeClosingMarker: m.removeClosingMarker,
 }));
 vi.mock("./store", () => ({
   claimGrant: m.claimGrant,
@@ -87,7 +94,6 @@ vi.mock("./store", () => ({
   unfinishedGrant: m.unfinishedGrant,
   replacePeriodStart: m.replacePeriodStart,
   listCancelledCheckouts: m.listCancelledCheckouts,
-  flagCancelledOrder: m.flagCancelledOrder,
   listVendorCancelledCheckouts: m.listVendorCancelledCheckouts,
   countOrdersSince: m.countOrdersSince,
 }));
@@ -180,6 +186,10 @@ beforeEach(() => {
   m.clearStuckProblem.mockResolvedValue(undefined);
   m.closeAsRefundedOrder.mockResolvedValue(true);
   m.countOrdersSince.mockResolvedValue(0);
+  m.notifyFounder.mockResolvedValue(true);
+  m.markAlertUnsent.mockResolvedValue(undefined);
+  m.markClosing.mockResolvedValue(true);
+  m.removeClosingMarker.mockResolvedValue(undefined);
   m.flagCancelledOrder.mockResolvedValue(true);
   m.transition.mockResolvedValue(true);
   m.grantSubscription.mockResolvedValue("sub-1");
@@ -1576,7 +1586,7 @@ describe("closeAsRefunded", () => {
 
   it("releases the claim when the check fails", async () => {
     m.loadVendorSubscriptions.mockRejectedValue(new Error("db down"));
-    await expect(close()).rejects.toThrow("db down");
+    expect(await close()).toBe("unfinished");
     expect(m.releaseGrant).toHaveBeenCalledWith("order-1", CLAIM);
   });
 

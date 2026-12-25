@@ -260,6 +260,7 @@ describe("closeRefundedPlanOrderAction", () => {
     ["not_closable", /confirmed order/],
     ["in_progress", /still in progress/],
     ["delivered", /already has/],
+    ["unfinished", /not closed yet.*will not be granted/],
   ])("explains a %s refusal without auditing", async (outcome, message) => {
     m.closeAsRefunded.mockResolvedValue(outcome);
     const res = await closeRefundedPlanOrderAction({ id: ID });
@@ -288,7 +289,7 @@ describe("closeRefundedPlanOrderAction", () => {
     m.closeAsRefunded.mockRejectedValue(new Error("down"));
     const res = await closeRefundedPlanOrderAction({ id: ID });
     expect(res.success === false && res.error).toMatch(
-      /NOT closed.*again now.*before the next check grants it/,
+      /NOT closed.*may still be granted.*again now/,
     );
     expect(m.recordAudit).not.toHaveBeenCalled();
   });
