@@ -6,7 +6,7 @@ Profile regressions verify independent simultaneous saves, rejected-save feedbac
 
 `admin-overview-health.test.tsx` renders the overview and products pages with only the registry, push-only and live product lists, grants, support and metrics dependencies mocked, and stubs the products page's tenant-health section. The push-only list is mocked empty, so the overview fixtures carry no push-only kit rows such as PrintKit.
 
-`dashboard-app-page.test.tsx` stubs the dashboard's plan-orders section so the page test needs no plan-order data.
+`dashboard-app-page.test.tsx` stubs the dashboard's plan-orders section so the page test needs no plan-order data, and awaits `act` so the Suspense-streamed discovery section has arrived.
 
 `slug-boundary.test.ts` proves malformed kit slugs never reach the vendor context.
 

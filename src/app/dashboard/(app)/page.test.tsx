@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-import { KITS } from "@/lib/kits";
 import DashboardPage from "./page";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { TooltipProvider } from "@merqo/ui/primitives";
 
@@ -66,6 +65,12 @@ const printMetrics = {
   },
 };
 
+/** Awaits act so the streamed (Suspense) parts have arrived. */
+async function renderPage() {
+  const page = await DashboardPage();
+  return act(async () => render(<TooltipProvider>{page}</TooltipProvider>));
+}
+
 /** Signs in a vendor with these links; only printkit answers with `result`. */
 async function renderWithPrintkit(
   links: { product_slug: string; status: string; plan: string | null }[],
@@ -80,7 +85,7 @@ async function renderWithPrintkit(
   fetchVendorMetricsMock.mockImplementation(async (kit: { slug: string }) =>
     kit.slug === "printkit" ? result : { ok: false, slug: kit.slug },
   );
-  return render(<TooltipProvider>{await DashboardPage()}</TooltipProvider>);
+  return renderPage();
 }
 
 const qkitLink = { product_slug: "qkit", status: "active", plan: "free" };
@@ -137,7 +142,7 @@ describe("DashboardPage", () => {
       { product_slug: "paykit", status: "active", plan: "free" },
     ]);
 
-    render(<TooltipProvider>{await DashboardPage()}</TooltipProvider>);
+    await renderPage();
 
     expect(syncVendorKitsMock).toHaveBeenCalledWith("vendor@business.sg");
     expect(screen.getByText("PayKit")).toBeInTheDocument();
@@ -153,58 +158,35 @@ describe("DashboardPage", () => {
       links: [{ product_slug: "qkit", status: "active", plan: "free" }],
     });
 
-    render(<TooltipProvider>{await DashboardPage()}</TooltipProvider>);
+    await renderPage();
 
     expect(syncVendorKitsMock).not.toHaveBeenCalled();
     expect(fetchVendorMetricsMock).not.toHaveBeenCalled();
     expect(screen.getByText("QKit")).toBeInTheDocument();
   });
 
-  it("shows a Needs your attention section for a needs_setup kit", async () => {
+  it("lists a needs_setup kit under To do with its Finish setup link", async () => {
+    const links = [
+      { product_slug: "qkit", status: "active", plan: "free" },
+      { product_slug: "paykit", status: "needs_setup", plan: null },
+    ];
     requireVendorSessionMock.mockResolvedValue({
       user: { email: "vendor@business.sg" },
       isTeam: false,
-      links: [
-        { product_slug: "qkit", status: "active", plan: "free" },
-        { product_slug: "paykit", status: "needs_setup", plan: null },
-      ],
+      links,
     });
-    syncVendorKitsMock.mockResolvedValue([
-      { product_slug: "qkit", status: "active", plan: "free" },
-      { product_slug: "paykit", status: "needs_setup", plan: null },
-    ]);
+    syncVendorKitsMock.mockResolvedValue(links);
 
-    render(<TooltipProvider>{await DashboardPage()}</TooltipProvider>);
+    await renderPage();
 
-    // The old standalone "Finish setup" section heading was merged into a
-    // single urgency-ordered "Needs your attention" band; the CTA link inside
-    // it still reads "Finish setup".
-    expect(
-      screen.getByRole("heading", { name: "Needs your attention · 1" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Finish setup" })).toHaveAttribute(
+    expect(screen.getByRole("heading", { name: "To do" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Finish setup/ })).toHaveAttribute(
       "href",
       expect.stringContaining("/dashboard/config"),
     );
-  });
-
-  it("states how many of the kits the vendor has connected", async () => {
-    requireVendorSessionMock.mockResolvedValue({
-      user: { email: "vendor@business.sg" },
-      isTeam: false,
-      links: [{ product_slug: "qkit", status: "active", plan: "free" }],
-    });
-    syncVendorKitsMock.mockResolvedValue([
-      { product_slug: "qkit", status: "active", plan: "free" },
-    ]);
-
-    render(<TooltipProvider>{await DashboardPage()}</TooltipProvider>);
-
     expect(
-      screen.getByText(`1 of ${KITS.length} kits connected`, {
-        exact: false,
-      }),
-    ).toBeInTheDocument();
+      screen.queryByRole("heading", { name: /Needs your attention/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("fetches and renders real vendor metrics for an active kit found in the registry", async () => {
@@ -241,7 +223,7 @@ describe("DashboardPage", () => {
         : { ok: false, slug: kit.slug },
     );
 
-    render(<TooltipProvider>{await DashboardPage()}</TooltipProvider>);
+    await renderPage();
 
     expect(fetchVendorMetricsMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -249,6 +231,7 @@ describe("DashboardPage", () => {
         app_url: "https://qkit.merqo.io",
       }),
       "vendor@business.sg",
+      { timeoutMs: 5000 },
     );
     expect(screen.getByText("42")).toBeInTheDocument();
     expect(screen.getByText("Orders (7d)")).toBeInTheDocument();
@@ -262,7 +245,7 @@ describe("DashboardPage", () => {
     });
     syncVendorKitsMock.mockResolvedValue([]);
 
-    render(<TooltipProvider>{await DashboardPage()}</TooltipProvider>);
+    await renderPage();
 
     expect(
       screen.getByRole("heading", { name: "Pick a kit to get started" }),
@@ -270,9 +253,6 @@ describe("DashboardPage", () => {
     expect(
       screen.getByRole("button", { name: "Activate all my kits" }),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByText("kits connected", { exact: false }),
-    ).not.toBeInTheDocument();
   });
 
   it("shows the PrintKit tile with the vendor's print stats", async () => {
@@ -281,15 +261,13 @@ describe("DashboardPage", () => {
     expect(fetchVendorMetricsMock).toHaveBeenCalledWith(
       printkitRow,
       "vendor@business.sg",
+      { timeoutMs: 5000 },
     );
     expect(openPrintKit()).toHaveAttribute(
       "href",
       "https://printkit.merqo.io/dashboard",
     );
     expect(within(cards(container)).getByText("17")).toBeInTheDocument();
-    expect(
-      screen.getByText(`2 of ${KITS.length} kits connected.`),
-    ).toBeInTheDocument();
   });
 
   it("gives the PrintKit tile no plan badge or plan button, and leaves other tiles as they were", async () => {
@@ -318,9 +296,6 @@ describe("DashboardPage", () => {
     expect(
       screen.getByText("PrintKit", { selector: "h3, h4" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(`1 of ${KITS.length} kits connected.`),
-    ).toBeInTheDocument();
   });
 
   it("still renders, without the PrintKit tile, when the push-only read fails", async () => {
@@ -341,6 +316,35 @@ describe("DashboardPage", () => {
     expect(screen.getAllByText("PrintKit")).toHaveLength(1);
   });
 
+  it("renders the skeleton and plan parts while a kit never answers", async () => {
+    requireVendorSessionMock.mockResolvedValue({
+      user: { email: "vendor@business.sg" },
+      isTeam: false,
+      links: [qkitLink],
+    });
+    syncVendorKitsMock.mockResolvedValue([qkitLink]);
+    fetchVendorMetricsMock.mockImplementation(() => new Promise(() => {}));
+
+    await renderPage();
+
+    expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /upgrade/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("gives the push-only fetch the short default timeout to a vendor with no kits", async () => {
+    await renderWithPrintkit([]);
+
+    expect(fetchVendorMetricsMock).toHaveBeenCalledTimes(1);
+    expect(fetchVendorMetricsMock).toHaveBeenCalledWith(
+      printkitRow,
+      "vendor@business.sg",
+      {},
+    );
+  });
+
   it("shows the overview, not the empty state, to a vendor whose only kit is PrintKit", async () => {
     await renderWithPrintkit([]);
 
@@ -348,9 +352,6 @@ describe("DashboardPage", () => {
       screen.getByRole("heading", { name: "Your kits" }),
     ).toBeInTheDocument();
     expect(openPrintKit()).toBeInTheDocument();
-    expect(
-      screen.getByText(`1 of ${KITS.length} kits connected.`),
-    ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Activate all my kits" }),
     ).not.toBeInTheDocument();

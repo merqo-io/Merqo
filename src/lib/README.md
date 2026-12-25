@@ -55,6 +55,8 @@ contracts; mocked network tests do not establish those database guarantees.
 
 ## Pure logic and presentation
 
+`vendor-overview.ts` turns the kits' `overview` answers into the vendor dashboard: totals (QKit plus PayKit sales less PayKit refunds, never below zero), the headline state, To do and Coming up rows with their deep links, and Singapore day labels. An active sales kit with no usable overview counts as not answering; with QKit missing and PayKit refunds today, no amount is shown, since those refunds may belong to the missing QKit sales. `vendor-metrics-schema.ts` accepts the optional `overview` and drops a malformed one without losing the kit's metrics.
+
 `health.ts`, `overview.ts`, `funnel.ts`, `nps.ts` and `savings.ts` derive
 console and dashboard figures (`countHealth` counts each kit once, so a lagging kit is not also "reporting"). Funnel counts are distinct populations, so do not
 report them as nested conversion stages. `kits.ts` is the family configuration (each kit's readiness, `pilot-completed` or `early-access`, its plain-language `outcome` label used in the landing kit nav, and URL
