@@ -55,7 +55,7 @@ export default async function DashboardLayout({
         <DashboardNav
           homeHref="/dashboard"
           homeLabel="merqo dashboard home"
-          navLinks={[{ href: "/dashboard", label: "Kits" }]}
+          navLinks={[{ href: "/dashboard", label: "Overview" }]}
           accountLabel={accountLabel(user, profile.stall_name)}
           avatarUrl={getAvatarUrl(user)}
           switchTo={
