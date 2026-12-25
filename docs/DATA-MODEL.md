@@ -72,6 +72,13 @@ are service-role-only. The cap is a value the owner types in, never part of code
 
 **Renewal by PayNow (0059):** a plan collected by hand stays `active` after its period ends, so renewal is decided by phase, not status. An order may renew the same plan in its last 7 days, in grace or after it ends, at the founder price for an existing founder. `plan_orders.period_start` is fixed on the order before the grant (first write wins), so a retry writes the same period. It is the old period end while the plan has not run out, else the time of the grant, and also becomes `renewal_anchor`. Partial unique indexes allow one pending order per vendor and plan, one confirmed order with a `period_start`, and no two orders with the same `period_start`. A payment on a cancelled order is recorded in `problem` and never granted.
 
+**Renewal reminder (0060):** `subscriptions.renewal_reminded_period_end` holds the period end the vendor was
+last emailed about, so each paid period gets one reminder and a renewed one is due again with no reset. Only the
+service role writes it. `plan_renewals_due(from, to)` (service role only, joins `auth.users` for the email)
+lists active `admin_manual` kit and bundle subscriptions ending in the window that are not cancelling, not
+changing plan, not already paid or claimed paid, and not covered for longer by another plan. The app then applies
+`renewalState`, which drops paused plans and holds the email until an order would be accepted.
+
 **Stuck and refunded orders:** a paid order that is not granted carries a `problem` starting `not granted: ` (one founder alert when it first gets it; removed by the grant). An admin who has refunded a confirmed order closes it: `cancelled`, `problem` `closed as refunded`, `period_start` cleared. A vendor may create at most 10 orders in 24 hours.
 
 **Founder numbers and billing open date (0045):** `founder_numbers` (`number` PK 1 to 20, nullable unique
