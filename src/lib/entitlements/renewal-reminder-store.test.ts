@@ -82,27 +82,41 @@ describe("loadRenewalsDue", () => {
   });
 });
 
+const filters = [
+  ["update", { renewal_reminded_period_end: END }],
+  ["eq", "id", "s1"],
+  ["eq", "status", "active"],
+  ["eq", "cancel_at_period_end", false],
+  ["eq", "current_period_end", END],
+];
+
 describe("claimRenewalReminder", () => {
-  it("claims only the unreminded, unrenewed, uncancelled period", async () => {
+  it("claims a never reminded subscription in one write", async () => {
     m.result = { data: [{ id: "s1" }], error: null };
     expect(await claimRenewalReminder("s1", END)).toBe(true);
-    expect(m.calls).toEqual(
-      expect.arrayContaining([
-        ["update", { renewal_reminded_period_end: END }],
-        ["eq", "id", "s1"],
-        ["eq", "status", "active"],
-        ["eq", "cancel_at_period_end", false],
-        ["eq", "current_period_end", END],
-        [
-          "or",
-          `renewal_reminded_period_end.is.null,renewal_reminded_period_end.neq."${END}"`,
-        ],
-      ]),
-    );
+    expect(m.calls).toEqual([
+      ...filters,
+      ["is", "renewal_reminded_period_end", null],
+      ["select", "id"],
+    ]);
   });
 
-  it("is false when no row was updated", async () => {
+  it("then tries one reminded for another end, with the same filters", async () => {
     expect(await claimRenewalReminder("s1", END)).toBe(false);
+    expect(m.calls).toEqual([
+      ...filters,
+      ["is", "renewal_reminded_period_end", null],
+      ["select", "id"],
+      ...filters,
+      ["neq", "renewal_reminded_period_end", END],
+      ["select", "id"],
+    ]);
+    expect(m.calls.map(([name]) => name)).not.toContain("or");
+  });
+
+  it("throws when a write fails", async () => {
+    m.result = { data: null, error: { message: "timeout" } };
+    await expect(claimRenewalReminder("s1", END)).rejects.toThrow("timeout");
   });
 });
 

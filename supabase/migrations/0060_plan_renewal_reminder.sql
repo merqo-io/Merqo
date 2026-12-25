@@ -49,6 +49,14 @@ as $$
         and o.plan_slug = s.plan_slug
         and o.status in ('paid_claimed', 'confirmed')
     )
+    -- The vendor asked to leave this plan and the team has not answered yet.
+    and not exists (
+      select 1 from merqo.subscription_requests r
+      where r.vendor_id = s.vendor_id
+        and r.plan_slug = s.plan_slug
+        and r.kind = 'cancel'
+        and r.status = 'pending'
+    )
     -- Another plan already covers all of these kits for longer.
     and not exists (
       select 1 from merqo.subscriptions other

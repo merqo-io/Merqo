@@ -34,4 +34,19 @@ describe("buildPlanRenewalReminder", () => {
     expect(mail.text).not.toContain("http");
     expect(mail.text).not.toContain("PayNow");
   });
+
+  it("escapes the plan name and link in the HTML only", () => {
+    const mail = buildPlanRenewalReminder({
+      planName: '<b>&"',
+      endsAtIso: END,
+      renewUrl: 'https://merqo.test/?a=1&b="<x>',
+    });
+    expect(mail.html).toContain("&lt;b&gt;&amp;&quot;");
+    expect(mail.html).toContain(
+      'href="https://merqo.test/?a=1&amp;b=&quot;&lt;x&gt;"',
+    );
+    expect(mail.html).not.toContain("<b>");
+    expect(mail.html).not.toContain("<x>");
+    expect(mail.text).toContain('<b>&"');
+  });
 });

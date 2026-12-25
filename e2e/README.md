@@ -18,6 +18,8 @@ render without any Supabase provisioning. Runnable with only `pnpm dev` +
   and adding/removing a team member works. Confirm dialogs go through `confirmDialog`, which waits for the dialog to close (the page behind it is aria-hidden, so the trigger vanishing proves nothing).
 - `plan-orders-db.spec.ts`: runs `test/db/plan-orders-rest.test.ts` against the
   local Supabase; skipped without `MERQO_E2E_AUTH=1`.
+- `plan-renewal-reminder-db.spec.ts`: runs
+  `test/db/plan-renewal-reminder-rest.test.ts` the same way.
 - `csp.spec.ts` — a dynamic page serves a nonce CSP with nonced scripts and no violations; a static page keeps the static CSP.
 - `signed-in-smoke.spec.ts` — `renderSmoke` over every dashboard and admin page as the MFA-cleared team member; a password-only session is sent to `/mfa`.
 - `global-setup.ts` + `totp.ts` — sign in once, enrol an authenticator through `/mfa`, save the `aal2` session for authed tests.

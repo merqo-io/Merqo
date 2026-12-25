@@ -76,7 +76,7 @@ are service-role-only. The cap is a value the owner types in, never part of code
 last emailed about, so each paid period gets one reminder and a renewed one is due again with no reset. Only the
 service role writes it. `plan_renewals_due(from, to)` (service role only, joins `auth.users` for the email)
 lists active `admin_manual` kit and bundle subscriptions ending in the window that are not cancelling, not
-changing plan, not already paid or claimed paid, and not covered for longer by another plan. The app then applies
+changing plan, not already paid or claimed paid, without a pending cancel request, and not covered for longer by another plan. The app then applies
 `renewalState`, which drops paused plans and holds the email until an order would be accepted.
 
 **Stuck and refunded orders:** a paid order that is not granted carries a `problem` starting `not granted: ` (one founder alert when it first gets it; removed by the grant). An admin who has refunded a confirmed order closes it: `cancelled`, `problem` `closed as refunded`, `period_start` cleared. A vendor may create at most 10 orders in 24 hours.

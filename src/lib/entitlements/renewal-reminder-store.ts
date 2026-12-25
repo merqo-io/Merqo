@@ -54,19 +54,25 @@ export async function claimRenewalReminder(
   periodEnd: string,
 ): Promise<boolean> {
   const supabase = await createServiceClient();
-  const { data, error } = await supabase
-    .from("subscriptions")
-    .update({ renewal_reminded_period_end: periodEnd })
-    .eq("id", subscriptionId)
-    .eq("status", "active")
-    .eq("cancel_at_period_end", false)
-    .eq("current_period_end", periodEnd)
-    .or(
-      `renewal_reminded_period_end.is.null,renewal_reminded_period_end.neq."${periodEnd}"`,
-    )
-    .select("id");
-  if (error) throw new Error(`renewal reminder claim: ${error.message}`);
-  return (data ?? []).length > 0;
+  const write = () =>
+    supabase
+      .from("subscriptions")
+      .update({ renewal_reminded_period_end: periodEnd })
+      .eq("id", subscriptionId)
+      .eq("status", "active")
+      .eq("cancel_at_period_end", false)
+      .eq("current_period_end", periodEnd);
+  // Two writes with plain filters: PostgREST before 14.4 also applies a root
+  // `or` to the returned row, which fails the whole update.
+  const changed = async (query: ReturnType<typeof write>) => {
+    const { data, error } = await query.select("id");
+    if (error) throw new Error(`renewal reminder claim: ${error.message}`);
+    return (data ?? []).length > 0;
+  };
+  if (await changed(write().is("renewal_reminded_period_end", null))) {
+    return true;
+  }
+  return changed(write().neq("renewal_reminded_period_end", periodEnd));
 }
 
 /** Undo a claim whose email was not sent, so the next run retries. */

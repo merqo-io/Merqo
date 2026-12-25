@@ -14,8 +14,9 @@ happen to open the dashboard.
 2. Sent for active `admin_manual` kit and bundle subscriptions. Skipped when the
    plan is cancelled, set to cancel at period end, paused, has a scheduled plan
    change, renews automatically (`stripe`), has a `paid_claimed` or `confirmed`
-   order, has no email address, has already ended, or another active plan holds
-   all of its kits for longer.
+   order, has a pending `cancel` request for the plan in
+   `subscription_requests`, has no email address, has already ended, or another
+   active plan holds all of its kits for longer.
 3. Content: the plan, the Singapore end date, that it does not renew
    automatically, the 7-day grace (the plan stays on, then its paid features
    turn off), and how to renew. No price.
@@ -32,6 +33,10 @@ last reminded. Renewing moves `current_period_end`, so the next period is due
 again with no reset. It also adds `merqo.plan_renewals_due(from, to)`, service
 role only. The end is claimed with a conditional update before sending and
 released if the send fails.
+
+A period end that moves after a reminder (for example an admin adds a pause)
+sends a new email with the new date once that date's window opens. This is
+intended: the date in the earlier email is no longer right.
 
 The code can run before `0060` is applied: the missing function is a skip with
 one warning per run.
