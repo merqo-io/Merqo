@@ -12,6 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Fixed: the heading on the Profile page no longer touches the form below it.
 - The vendor dashboard is now an Overview: today's sales across QKit and PayKit (PayKit refunds taken off), setup steps before the first sale, one To do list (which replaces "Needs your attention"), coming bookings, then the kit cards. The nav and tab title read "Overview", and the page streams in while the kits answer.
 - Vendors see festive decorations on the dashboard and sign-in page while a festival run is on (Christmas, Chinese New Year), with a Subtle / Colour / Off choice in the account menu. The admin console and all other pages stay plain.
 - Bumped `@merqo/ui` from 0.81.0 to 0.84.0.

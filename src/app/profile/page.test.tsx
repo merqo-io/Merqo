@@ -64,6 +64,17 @@ describe("ProfilePage", () => {
     render(await ProfilePage());
   }
 
+  // The page spaces its sections with space-y, a zero-specificity margin-bottom
+  // that any margin class on the header overrides.
+  it("leaves the header's bottom margin alone so it does not touch the form", async () => {
+    await renderAs();
+    const header = screen
+      .getByRole("heading", { level: 1, name: "Profile" })
+      .closest("header");
+    expect(header).toHaveClass("mb-7");
+    expect(header).not.toHaveClass("mb-0");
+  });
+
   it("shows the founding merchant badge for a founder", async () => {
     loadFounderNumber.mockResolvedValue(3);
     await renderAs();
