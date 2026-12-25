@@ -24,7 +24,12 @@ import {
   vendorEmail,
   type PlanOrder,
 } from "./store";
-import { clearStuckProblem, raiseStuckProblem } from "./stuck-store";
+import {
+  clearGrantedMarker,
+  clearStuckProblem,
+  markAlertUnsent,
+  raiseStuckProblem,
+} from "./stuck-store";
 import { NOT_GRANTED } from "./problems";
 import { renewalStart } from "./renewal";
 
@@ -188,6 +193,19 @@ async function grantOrder(
   }
 }
 
+/** Alert the founder about the `problem` just written on an order. A failed
+ *  send is marked on it, for a later run to try again. */
+export async function alertFounder(
+  id: string,
+  problem: string,
+  text: string,
+): Promise<void> {
+  if (await notifyFounder(text)) return;
+  await markAlertUnsent(id, problem).catch((err: unknown) => {
+    console.error("plan order alert not marked", id, err);
+  });
+}
+
 /** Put why a paid order is not granted on the order and alert the founder when
  *  it first gets stuck. Never throws: neither may break the grant or the
  *  sweep. */
@@ -198,7 +216,9 @@ export async function markStuck(
   const problem = `${NOT_GRANTED}${reason}`;
   try {
     if (await raiseStuckProblem(order.id, problem)) {
-      await notifyFounder(
+      await alertFounder(
+        order.id,
+        problem,
         `Plan order ${order.id} (${order.planSlug}) is paid but ${problem}`,
       );
     }
@@ -214,6 +234,13 @@ export async function release(
   await releaseGrant(order.id, claimedAt).catch((err: unknown) => {
     console.error("plan order release failed", order.id, err);
   });
+}
+
+/** Leave on a granted order only what still applies to it. */
+async function tidyProblem(id: string, note: string | null): Promise<void> {
+  // First: neither write below replaces a closing marker.
+  await clearGrantedMarker(id);
+  await (note ? setProblem(id, note) : clearStuckProblem(id));
 }
 
 /** Grant an order this run has claimed at `claimedAt`. A failed or refused
@@ -258,9 +285,7 @@ export async function grantClaimed(
     throw err;
   }
   if (recorded) {
-    await (
-      note ? setProblem(order.id, note) : clearStuckProblem(order.id)
-    ).catch((err: unknown) => {
+    await tidyProblem(order.id, note).catch((err: unknown) => {
       console.error("plan order problem update failed", order.id, err);
     });
   } else {

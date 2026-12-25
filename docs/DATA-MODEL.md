@@ -79,7 +79,7 @@ lists active `admin_manual` kit and bundle subscriptions ending in the window th
 changing plan, not already paid or claimed paid, without a pending cancel request, and not covered for longer by another plan. The app then applies
 `renewalState`, which drops paused plans and holds the email until an order would be accepted.
 
-**Stuck and refunded orders:** a paid order that is not granted carries a `problem` starting `not granted: ` (one founder alert when it first gets it; removed by the grant). An admin who has refunded a confirmed order closes it: `cancelled`, `problem` `closed as refunded`, `period_start` cleared. A vendor may create at most 10 orders in 24 hours.
+**Stuck and refunded orders:** a paid order that is not granted carries a `problem` starting `not granted: ` (one founder alert when it first gets it; removed by the grant). A founder alert that did not send leaves ` (alert not sent)` on the `problem` and is retried. An admin who has refunded a confirmed order, or one with a PayKit mismatch, closes it: `problem` `closing as refunded` while in progress (never granted), then `cancelled`, `problem` `closed as refunded`, `period_start` cleared. A vendor may create at most 10 orders in 24 hours.
 
 **Founder numbers and billing open date (0045):** `founder_numbers` (`number` PK 1 to 20, nullable unique
 `vendor_id` to `auth.users` with `on delete set null`, `assigned_at`) holds the founding merchant badge

@@ -17,7 +17,8 @@ render without any Supabase provisioning. Runnable with only `pnpm dev` +
   (checked on `/admin/activity`), granting then cancelling a subscription at period end (the "Cancel at period end" button and its confirm) round-trips through the audit trail,
   and adding/removing a team member works. Confirm dialogs go through `confirmDialog`, which waits for the dialog to close (the page behind it is aria-hidden, so the trigger vanishing proves nothing).
 - `plan-orders-db.spec.ts`: runs `test/db/plan-orders-rest.test.ts` against the
-  local Supabase; skipped without `MERQO_E2E_AUTH=1`.
+  local Supabase; skipped without `MERQO_E2E_AUTH=1` (the file it runs also
+  refuses a Supabase URL that is not on this machine).
 - `plan-renewal-reminder-db.spec.ts`: runs
   `test/db/plan-renewal-reminder-rest.test.ts` the same way.
 - `csp.spec.ts` — a dynamic page serves a nonce CSP with nonced scripts and no violations; a static page keeps the static CSP.

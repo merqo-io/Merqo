@@ -116,3 +116,20 @@ it("says to refund first before closing", async () => {
   await user.click(screen.getByRole("button", { name: "Yes, I refunded it" }));
   await waitFor(() => expect(m.close).toHaveBeenCalledWith({ id: "o1" }));
 });
+
+it("offers only closing for an order part way through a close", () => {
+  render(
+    <OrderButtons
+      id="o1"
+      open
+      cancellable={false}
+      stuck={false}
+      closeOnly
+      closable
+    />,
+  );
+  expect(screen.getAllByRole("button")).toHaveLength(1);
+  expect(
+    screen.getByRole("button", { name: "Close as refunded" }),
+  ).toBeInTheDocument();
+});
