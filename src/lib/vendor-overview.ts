@@ -143,6 +143,14 @@ export function buildHeadline(answers: SalesAnswers): Headline {
 
   const today = totalFor(answers, "today")!;
   if (missing.length > 0) {
+    // PayKit refunds cover QKit orders, so without QKit's sales they read low.
+    if (answers.paykit && answers.paykit.refunds.today > 0) {
+      return {
+        kind: "partial",
+        title: "QKit isn't answering right now.",
+        detail: "Today's total needs its sales.",
+      };
+    }
     const gone = missing[0];
     const what = gone === "paykit" ? "payments" : "sales";
     return {
@@ -237,7 +245,7 @@ function paykitRows(
       title: `${plural(waiting.count, "payment")} to confirm`,
       detail: `${money(waiting.cents)} in PayKit`,
       base,
-      path: "/dashboard/confirm",
+      path: "/dashboard/transactions?status=claimed",
     });
   }
   if (inquiries.count > 0) {

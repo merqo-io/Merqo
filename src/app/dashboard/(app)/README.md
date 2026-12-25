@@ -31,7 +31,8 @@ bookings and the kit cards.
 - `page.tsx` — `DashboardPage` (`revalidate = 0`, tab title "Overview").
   Re-syncs the vendor's kit grants (`syncVendorKits`, throttled), computes
   savings, and starts one `fetchVendorMetrics` request per kit (push-only kits
-  included, 5 s timeout). The overview and the cards share those promises and
+  included; 5 s timeout, or the 2 s default for a vendor with no kit of their
+  own, whose page waits on the push-only answer). The overview and the cards share those promises and
   read them with `use()` inside Suspense, so the page streams before the kits
   answer. Order: headline, `OverviewLists`, "Your kits" (`data-tour="kit-cards"`),
   the "Explore more kits" discovery section and `PlanOrdersSection`. A push-only

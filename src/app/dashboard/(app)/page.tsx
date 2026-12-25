@@ -72,6 +72,9 @@ export default async function DashboardPage() {
   ]);
   const registryBySlug = new Map(liveProducts.map((r) => [r.slug, r]));
   const email = user.email;
+  // With no kit of their own the page waits on the push-only kits, so briefly.
+  const linked = active.length + pending.length + needsSetup.length > 0;
+  const fetchOptions = linked ? { timeoutMs: METRICS_TIMEOUT_MS } : {};
   // One request per kit, shared by the overview and the cards.
   const fetches = new Map<string, Promise<VendorMetricsResult>>(
     email
@@ -85,10 +88,7 @@ export default async function DashboardPage() {
               },
           ),
           ...pushOnlyProducts,
-        ].map((row) => [
-          row.slug,
-          fetchVendorMetrics(row, email, { timeoutMs: METRICS_TIMEOUT_MS }),
-        ])
+        ].map((row) => [row.slug, fetchVendorMetrics(row, email, fetchOptions)])
       : [],
   );
   const metricsFor = (slug: string) =>

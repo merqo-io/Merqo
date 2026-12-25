@@ -65,13 +65,13 @@ const printMetrics = {
   },
 };
 
-/** Signs in a vendor with these links; only printkit answers with `result`. */
 /** Awaits act so the streamed (Suspense) parts have arrived. */
 async function renderPage() {
   const page = await DashboardPage();
   return act(async () => render(<TooltipProvider>{page}</TooltipProvider>));
 }
 
+/** Signs in a vendor with these links; only printkit answers with `result`. */
 async function renderWithPrintkit(
   links: { product_slug: string; status: string; plan: string | null }[],
   result: unknown = printMetrics,
@@ -314,6 +314,35 @@ describe("DashboardPage", () => {
     await renderWithPrintkit([qkitLink]);
 
     expect(screen.getAllByText("PrintKit")).toHaveLength(1);
+  });
+
+  it("renders the skeleton and plan parts while a kit never answers", async () => {
+    requireVendorSessionMock.mockResolvedValue({
+      user: { email: "vendor@business.sg" },
+      isTeam: false,
+      links: [qkitLink],
+    });
+    syncVendorKitsMock.mockResolvedValue([qkitLink]);
+    fetchVendorMetricsMock.mockImplementation(() => new Promise(() => {}));
+
+    await renderPage();
+
+    expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /upgrade/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("gives the push-only fetch the short default timeout to a vendor with no kits", async () => {
+    await renderWithPrintkit([]);
+
+    expect(fetchVendorMetricsMock).toHaveBeenCalledTimes(1);
+    expect(fetchVendorMetricsMock).toHaveBeenCalledWith(
+      printkitRow,
+      "vendor@business.sg",
+      {},
+    );
   });
 
   it("shows the overview, not the empty state, to a vendor whose only kit is PrintKit", async () => {

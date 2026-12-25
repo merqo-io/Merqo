@@ -55,6 +55,15 @@ describe("totalFor", () => {
 });
 
 describe("buildHeadline", () => {
+  it("omits the week when PayKit has no week of refunds", () => {
+    const paykit = paykitOverview({
+      refunds: { today: 0, yesterday: 0, week: null },
+    });
+    expect(buildHeadline(answers(both(undefined, paykit)))).toMatchObject({
+      detail: "Yesterday S$380.",
+    });
+  });
+
   it("states today with yesterday and the week", () => {
     expect(buildHeadline(answers(both()))).toEqual({
       kind: "sales",
@@ -93,6 +102,31 @@ describe("buildHeadline", () => {
       detail: "PayKit isn't answering, so its payments are missing here.",
     });
   });
+
+  it.each([
+    [
+      0,
+      "S$40 today from PayKit",
+      "QKit isn't answering, so its sales are missing here.",
+    ],
+    [
+      10000,
+      "QKit isn't answering right now.",
+      "Today's total needs its sales.",
+    ],
+  ])(
+    "with QKit missing and %i cents of PayKit refunds, says %s",
+    (refunded, title, detail) => {
+      const paykit = paykitOverview({
+        refunds: { today: refunded, yesterday: 0, week: refunded },
+      });
+      expect(buildHeadline(answers([kitResult("paykit", paykit)]))).toEqual({
+        kind: "partial",
+        title,
+        detail,
+      });
+    },
+  );
 
   it("shows one plain line when neither answers", () => {
     expect(buildHeadline(answers([]))).toEqual({
@@ -164,7 +198,7 @@ describe("buildTodo", () => {
       [
         "3 payments to confirm",
         "S$36 in PayKit",
-        "https://paykit.merqo.io/dashboard/confirm",
+        "https://paykit.merqo.io/dashboard/transactions?status=claimed",
       ],
       [
         "1 new inquiry",
@@ -203,6 +237,22 @@ describe("buildTodo", () => {
       },
     });
     expect(late.title).toBe("S$200 balance was due Thu 24 Dec");
+  });
+
+  it("lists a requested kit with no link", () => {
+    const [row] = buildTodo({
+      answers: {},
+      results: new Map(),
+      active: [],
+      pending: [stockRef],
+      needsSetup: [],
+      today: "2026-12-25",
+    });
+    expect(row).toMatchObject({
+      title: "StockKit",
+      detail: "Requested, we'll email you when it opens.",
+      base: null,
+    });
   });
 
   it.each(["0", "", "1.5", "lots"])("ignores a low stock value of %s", (v) => {
