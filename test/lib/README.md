@@ -21,6 +21,8 @@ names one-to-one. Audit-log fixtures use live actions only. Kit URL fixtures use
 - `metrics-client.test.ts` — the platform metrics fetch + schema validation.
 - `nps.test.ts` — NPS bucketing/scoring in `src/lib/nps.ts`.
 - `overview.test.ts` — the admin overview's metrics aggregation.
+- `overview-fixtures.ts` — QKit and PayKit `overview` payloads and a metrics
+  result builder, shared by the vendor overview tests.
 - `resolve-support-message-action.test.ts` — the admin's resolve-support-message Server Action.
 - `schemas.test.ts` — the shared vendor-profile social/website link schemas.
 - `support-action.test.ts` — the vendor support-message submission Server Action.

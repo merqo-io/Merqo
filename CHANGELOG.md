@@ -6,8 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Vendors with a hand-renewed plan get one email when its renewal window opens (7 days before the end, Singapore time), sent by the daily trials cron. Apply migration `0060`; until then the run skips the reminders.
+
 ### Changed
 
+- Fixed: the heading on the Profile page no longer touches the form below it.
+- The vendor dashboard is now an Overview: today's sales across QKit and PayKit (PayKit refunds taken off), setup steps before the first sale, one To do list (which replaces "Needs your attention"), coming bookings, then the kit cards. The nav and tab title read "Overview", and the page streams in while the kits answer.
 - Vendors see festive decorations on the dashboard and sign-in page while a festival run is on (Christmas, Chinese New Year), with a Subtle / Colour / Off choice in the account menu. The admin console and all other pages stay plain.
 - Bumped `@merqo/ui` from 0.81.0 to 0.84.0.
 - A hand-collected plan that is not set to cancel is now sent to the kits with `valid_until` at the end of its 7-day grace week (founder benefits too, still capped by the founder window), so kits no longer drop a vendor to Free on the day the period ends. Hub screens still show the period end. The first daily reconcile after deploy re-sends every such vendor once.
@@ -15,6 +21,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - StockKit copy on the site now describes what the kit does (stock in and out, unit cost, total stock value, low-stock flag) and no longer claims per-dish or ingredient cost breakdowns.
 - The CI workflow token is limited to `contents: read`.
 - Fixed: a paid PayNow order that was not granted (held, refused, PayKit mismatch or a failed grant) now alerts the founder once; the cancelled-order payment check covers every order in its window instead of the newest 50; and a vendor can start at most 10 plan orders in 24 hours.
+- Fixed: a "Close as refunded" that stops part way no longer lets the refunded order be granted, a founder alert about a plan order that does not send is tried again the next day, and a paid order whose amount or reference disagrees with PayKit can now be closed as refunded.
 - An admin who has refunded a confirmed, ungranted plan order by hand can close it with "Close as refunded" on Plan orders. It moves no money.
 - A vendor can renew a PayNow plan from the dashboard in its last 7 days, in grace or after it ends, at their founder price if they hold one. An early renewal starts when the current period ends. Needs migration `0059`, applied by hand; until then a renewal is refused before payment.
 - Fixed: a founder's renewal was refused once the founder offer closed (migration `0059`), a second order could be opened while one was awaiting confirmation, and a pending order kept an old price. A payment on a cancelled order is now flagged for an admin, and two tabs can no longer open two payable orders.

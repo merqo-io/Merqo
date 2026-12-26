@@ -1,5 +1,9 @@
 import { createServerClient, createServiceClient } from "@/lib/supabase/server";
-import { CLOSED_AS_REFUNDED, PAID_AFTER_CANCEL } from "./problems";
+import {
+  CLOSED_AS_REFUNDED,
+  CLOSING_AS_REFUNDED,
+  PAID_AFTER_CANCEL,
+} from "./problems";
 
 export const PLAN_ORDER_STATUSES = [
   "pending",
@@ -322,18 +326,27 @@ export async function markGranted(
 }
 
 /** Record, or clear with null, a note on an order. A cancelled order is left
- *  alone, so a run that read it while open cannot erase why it was closed. */
+ *  alone, so a run that read it while open cannot erase why it was closed, and
+ *  so is the closing marker. */
 export async function setProblem(
   id: string,
   problem: string | null,
 ): Promise<void> {
   const supabase = await createServiceClient();
-  const { error } = await supabase
-    .from("plan_orders")
-    .update({ problem })
-    .eq("id", id)
-    .neq("status", "cancelled");
-  if (error) throw new Error(`plan order problem: ${error.message}`);
+  const write = () =>
+    supabase
+      .from("plan_orders")
+      .update({ problem })
+      .eq("id", id)
+      .neq("status", "cancelled");
+  const run = async (query: ReturnType<typeof write>) => {
+    const { error } = await query;
+    if (error) throw new Error(`plan order problem: ${error.message}`);
+  };
+  // `not like` skips a null problem, which needs its own write; a root `or`
+  // would fail the update on PostgREST before 14.4.
+  if (problem !== null) await run(write().is("problem", null));
+  await run(write().not("problem", "like", `${CLOSING_AS_REFUNDED}%`));
 }
 
 /** How many orders the vendor has created since `since`, in any status. */
@@ -533,32 +546,6 @@ export async function listVendorCancelledCheckouts(
     .limit(VENDOR_CANCELLED_CHECK_LIMIT);
   if (error) throw new Error(`plan orders read: ${error.message}`);
   return ((data ?? []) as Row[]).map(toOrder);
-}
-
-/** Set a problem on a cancelled order. True only for the run that changed it,
- *  so whatever follows happens once. */
-export async function flagCancelledOrder(
-  id: string,
-  problem: string,
-): Promise<boolean> {
-  const supabase = await createServiceClient();
-  const write = () =>
-    supabase
-      .from("plan_orders")
-      .update({ problem })
-      .eq("id", id)
-      .eq("status", "cancelled");
-  // Two writes with plain filters: PostgREST before 14.4 also applies a root
-  // `or` to the returned row, which fails the whole update.
-  const changed = async (query: ReturnType<typeof write>) => {
-    const { data, error } = await query.select("id");
-    if (error) throw new Error(`plan order problem: ${error.message}`);
-    return (data ?? []).length > 0;
-  };
-  return (
-    (await changed(write().is("problem", null))) ||
-    changed(write().neq("problem", problem))
-  );
 }
 
 /** A granted event pass that is still running. */

@@ -62,4 +62,4 @@ Since `@merqo/ui` 0.54.1 the Telegram disconnect asks for confirmation in a dial
 
 The page shows "Renewal due in N days" during a subscription's grace week and "Plan paused until <date>" while a pause runs, from `vendorStatusLine`. It names no price.
 
-The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. `loading.tsx` uses `Skeleton`.
+The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`, which keeps its own bottom margin: the page's `space-y-8` is overridden by any margin class on the header. `loading.tsx` uses `Skeleton`.

@@ -2,7 +2,6 @@ import { loadPlanCatalog, type Plan } from "@/lib/pricing/catalog";
 import { annualCents } from "@/lib/pricing/calc";
 import { loadFounderPricing } from "@/lib/entitlements/founder-pricing";
 import { loadVendorSubscriptions } from "@/lib/entitlements/store";
-import { notifyFounder } from "@/lib/founder-alert";
 import {
   confirmCheckout,
   createCheckout,
@@ -13,7 +12,6 @@ import {
   claimGrant,
   countOrdersSince,
   findPendingOrder,
-  flagCancelledOrder,
   getOrder,
   insertOrder,
   listCancelledCheckouts,
@@ -28,12 +26,20 @@ import {
   type PlanOrder,
 } from "./store";
 import {
+  alertFounder,
   coveredByOtherPlan,
   grantClaimed,
   markStuck,
+  release,
   STALE_CLAIM_MS,
 } from "./grant";
-import { NOT_GRANTED, PAID_AFTER_CANCEL } from "./problems";
+import {
+  isClosing,
+  NOT_GRANTED,
+  PAID_AFTER_CANCEL,
+  PAYKIT_MISMATCH,
+} from "./problems";
+import { flagCancelledOrder } from "./stuck-store";
 import { earlyRenewalCopy, renewalState } from "./renewal";
 
 export { STALE_CLAIM_MS } from "./grant";
@@ -159,6 +165,8 @@ async function openOrder(
   const { vendorId, planSlug, interval } = quote;
   const pending = await findPendingOrder(vendorId, planSlug, interval);
   if (pending) {
+    // Never paid again: a payment on it could not be granted.
+    if (isClosing(pending.problem)) return IN_PROGRESS;
     const current =
       pending.amountCents === quote.amountCents &&
       pending.founder === quote.founder;
@@ -268,8 +276,7 @@ async function recordMismatch(
   const { problem } = order;
   if (
     problem &&
-    (!problem.startsWith(NOT_GRANTED) ||
-      problem.startsWith(`${NOT_GRANTED}PayKit `))
+    (!problem.startsWith(NOT_GRANTED) || problem.startsWith(PAYKIT_MISMATCH))
   ) {
     await setProblem(order.id, null);
   }
@@ -290,22 +297,37 @@ async function grantConfirmed(
     (await claimGrant(order.id, confirmedAt, opts.actor)) ??
     (await reclaimStaleGrant(order.id, staleBefore, opts.actor));
   if (!claimedAt) return "unchanged";
+  // An admin may have started a refund since the order was read.
+  const current = await getOrder(order.id).catch(async (err: unknown) => {
+    await release(order, claimedAt);
+    throw err;
+  });
+  if (current && isClosing(current.problem)) {
+    await release(order, claimedAt);
+    return "unchanged";
+  }
   return (await grantClaimed(grantable, claimedAt)) ? "granted" : "mismatch";
+}
+
+/** True when no payment can move the order: finished, or refunded by hand. */
+function isSettled(order: PlanOrder): boolean {
+  return (
+    ["granted", "cancelled"].includes(order.status) || isClosing(order.problem)
+  );
 }
 
 /** Bring one order in line with paykit and grant it once confirmed. Safe to
  *  run concurrently and repeatedly: every state change is a conditional
  *  update, and only the run that wins the claim grants. Expired orders are
- *  still looked up, because a late payment is still a payment. */
+ *  still looked up, because a late payment is still a payment. An order being
+ *  closed as refunded is left alone. */
 export async function reconcileOrder(
   id: string,
   opts: ReconcileOptions,
 ): Promise<ReconcileOutcome> {
   const now = opts.now ?? new Date();
   const order = await getOrder(id);
-  if (!order || ["granted", "cancelled"].includes(order.status)) {
-    return "unchanged";
-  }
+  if (!order || isSettled(order)) return "unchanged";
 
   const remote = await lookupCheckout(order.id);
   if (remote && (await recordMismatch(order, remote))) return "mismatch";
@@ -333,7 +355,7 @@ export async function reconcileOrder(
 }
 
 export type ConfirmRefusal =
-  "not_confirmable" | "already_confirmed" | "paykit_not_found";
+  "not_confirmable" | "already_confirmed" | "paykit_not_found" | "closing";
 
 /** Admin asserts the money arrived: confirm the payment in paykit, then grant
  *  through the normal reconcile path. Only a vendor-claimed order qualifies, so
@@ -347,6 +369,7 @@ export async function confirmAndGrantOrder(
 ): Promise<ReconcileOutcome | ConfirmRefusal> {
   const order = await getOrder(id);
   if (!order) return "not_confirmable";
+  if (isClosing(order.problem)) return "closing";
   if (order.status === "confirmed") return "already_confirmed";
   if (order.status !== "paid_claimed" || !order.paykitTransactionId) {
     return "not_confirmable";
@@ -360,8 +383,11 @@ export async function confirmAndGrantOrder(
 }
 
 /** Cancel an order nobody has paid. paykit is asked first: an order it shows
- *  as paid or claimed is never cancelled here. False when it cannot be. */
+ *  as paid or claimed is never cancelled here, nor is one being closed as
+ *  refunded. False when it cannot be. */
 export async function cancelOrder(id: string): Promise<boolean> {
+  const order = await getOrder(id);
+  if (order && isClosing(order.problem)) return false;
   const remote = await lookupCheckout(id);
   if (remote && remote.status !== "pending") return false;
   return transition(id, ["pending", "paid_claimed"], { status: "cancelled" });
@@ -380,7 +406,11 @@ async function flagIfPaid(order: PlanOrder): Promise<void> {
   const remote = await lookupCheckout(order.id);
   if (remote?.status !== "claimed" && remote?.status !== "confirmed") return;
   if (await flagCancelledOrder(order.id, PAID_AFTER_CANCEL)) {
-    await notifyFounder(`Plan order ${order.id}: ${PAID_AFTER_CANCEL}`);
+    await alertFounder(
+      order.id,
+      PAID_AFTER_CANCEL,
+      `Plan order ${order.id}: ${PAID_AFTER_CANCEL}`,
+    );
   }
 }
 

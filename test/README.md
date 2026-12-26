@@ -21,7 +21,8 @@ with their source (mirrored by name/path under `app/`, `components/`,
 - `db/` — schema/migration/RLS-shape tests.
 - `demo-scenes.test.ts`: demo recorder scene copy (no em dash, caption length), CLI args,
   filtergraph and loopback guards for `scripts/demo/`.
-- `lib/` — tests for `src/lib/**` modules not colocated with source.
+- `lib/` — tests for `src/lib/**` modules not colocated with source, plus
+  `overview-fixtures.ts` (kit `overview` payloads shared by the overview tests).
 
 ## Parent
 

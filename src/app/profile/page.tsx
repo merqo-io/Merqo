@@ -51,7 +51,6 @@ export default async function ProfilePage() {
   return (
     <div className="mx-auto max-w-lg space-y-8 px-5 py-7 md:max-w-4xl">
       <PageHeader
-        className="mb-0"
         back={
           <BackButton
             href="/dashboard"
