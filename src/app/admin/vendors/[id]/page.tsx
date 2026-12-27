@@ -14,6 +14,7 @@ import { requireMerqoTeam } from "@/lib/team";
 import {
   getVendorEmail,
   getVendorGrant,
+  hasVendorRecord,
   listProducts,
   recordAudit,
 } from "@/lib/admin";
@@ -64,7 +65,8 @@ async function redirectFromEmail(
   search: Record<string, string | string[] | undefined>,
 ): Promise<never> {
   const vendorId = await findVendorId(email.toLowerCase());
-  if (!vendorId) redirect("/admin/vendors");
+  // The flag explains the landing without putting the address in this URL.
+  if (!vendorId) redirect("/admin/vendors?no-account=1");
   const query = new URLSearchParams(
     Object.entries(search).flatMap(([key, value]) =>
       [value ?? []].flat().map((v) => [key, v]),
@@ -72,6 +74,49 @@ async function redirectFromEmail(
   ).toString();
   const suffix = query ? `?${query}` : "";
   redirect(`/admin/vendors/${vendorId}${suffix}`);
+}
+
+function ActivityLogLink({ vendorId }: { vendorId: string }) {
+  return (
+    <Link
+      href={`/admin/activity?vendor=${vendorId}`}
+      className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
+    >
+      Admin activity log
+    </Link>
+  );
+}
+
+// Any account has an ID, staff and customers included, so one with nothing on
+// it is offered no billing or access controls.
+function UnknownAccount({
+  email,
+  vendorId,
+}: {
+  email: string;
+  vendorId: string;
+}) {
+  return (
+    <main className="mx-auto max-w-7xl space-y-8 px-5 py-8">
+      <PageHeader
+        eyebrow="Admin"
+        title={<span className="break-all">{email}</span>}
+      />
+      <EmptyState
+        size="compact"
+        title="This account has no kits or billing records, so it may not be a vendor."
+      />
+      <div className="flex flex-wrap gap-x-6">
+        <Link
+          href="/admin/vendors"
+          className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
+        >
+          Grant a kit from the vendor list
+        </Link>
+        <ActivityLogLink vendorId={vendorId} />
+      </div>
+    </main>
+  );
 }
 
 async function loadBilling(vendorId: string, requestId: string | undefined) {
@@ -169,6 +214,10 @@ export default async function VendorDetailPage({
     .slice(0, 12);
   await recordAudit(user.id, "view_vendor", null, { email_hash: emailHash });
 
+  if (grant.kits.length === 0 && !(await hasVendorRecord(vendorId))) {
+    return <UnknownAccount email={grant.email} vendorId={vendorId} />;
+  }
+
   const activeSlugs = new Set(
     grant.kits.filter((k) => k.status === "active").map((k) => k.slug),
   );
@@ -213,12 +262,7 @@ export default async function VendorDetailPage({
         Kits, subscriptions and activity for this vendor.
       </PageHeader>
 
-      <Link
-        href={`/admin/activity?vendor=${vendorId}`}
-        className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
-      >
-        Admin activity log
-      </Link>
+      <ActivityLogLink vendorId={vendorId} />
 
       <Section title="Kits" surface="none">
         {grant.kits.length === 0 ? (

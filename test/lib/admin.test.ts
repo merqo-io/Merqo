@@ -291,3 +291,55 @@ describe("vendorIdsByEmail", () => {
     );
   });
 });
+
+describe("hasVendorRecord", () => {
+  const tables = [
+    "subscriptions",
+    "event_passes",
+    "plan_orders",
+    "subscription_requests",
+    "payments",
+    "trials",
+  ];
+  let hasVendorRecord: typeof import("@/lib/admin").hasVendorRecord;
+  let asked: [string, string, string][];
+
+  function withRows(holding: string | null, failing: string | null = null) {
+    createServiceClientMock.mockResolvedValue({
+      from: (table: string) => ({
+        select: () => ({
+          eq: (column: string, value: string) => {
+            asked.push([table, column, value]);
+            return {
+              limit: async () =>
+                table === failing
+                  ? { data: null, error: { message: "down" } }
+                  : { data: table === holding ? [{}] : [], error: null },
+            };
+          },
+        }),
+      }),
+    });
+  }
+
+  beforeEach(async () => {
+    asked = [];
+    ({ hasVendorRecord } = await import("@/lib/admin"));
+  });
+
+  it("is false when no table holds a row for the account", async () => {
+    withRows(null);
+    expect(await hasVendorRecord("v1")).toBe(false);
+    expect(asked).toEqual(tables.map((t) => [t, "vendor_id", "v1"]));
+  });
+
+  it.each(tables)("is true for a row in %s", async (table) => {
+    withRows(table);
+    expect(await hasVendorRecord("v1")).toBe(true);
+  });
+
+  it("throws when a read fails, even if another table has a row", async () => {
+    withRows("subscriptions", "trials");
+    await expect(hasVendorRecord("v1")).rejects.toThrow("trials read: down");
+  });
+});

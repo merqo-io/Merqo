@@ -4,7 +4,7 @@ Team-gated kit access management. Grant and revoke actions validate input and au
 
 The list page header shows the founder slots left out of 20 (`countFounders` in `@/lib/entitlements/store`). Subscriptions, event passes and kit entitlements are managed per vendor in `[id]/`.
 
-A vendor page is addressed by account id (`/admin/vendors/<user id>`), so no email sits in browser history. The list resolves every id in one directory pass (`vendorIdsByEmail` in `@/lib/admin`). An address with no account has no page: it shows as plain text, and its kits and revoke control stay in the list.
+A vendor page is addressed by account id (`/admin/vendors/<user id>`), so the links on these pages carry no email. Known limit: the Overview waitlist links and old bookmarks still carry it until followed. `?no-account=1` explains an email link that had no account to go to. The list resolves every id in one directory pass (`vendorIdsByEmail` in `@/lib/admin`). An address with no account has no page: it shows as plain text, and its kits and revoke control stay in the list.
 
 The `loading.tsx` skeleton is a `role="status"` region with `aria-busy`, an `sr-only` label and a reduced-motion fallback.
 

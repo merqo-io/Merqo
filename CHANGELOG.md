@@ -15,7 +15,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- Staff vendor pages are addressed by account id (`/admin/vendors/<user id>`) instead of email, so vendor emails stay out of browser history and page titles. Old email links redirect. A vendor with an account keeps their page after their last kit is revoked. An address with no account has no page and shows as plain text.
+- Staff vendor pages are addressed by account id (`/admin/vendors/<user id>`) instead of email, and their titles no longer hold the address. Old email links redirect. Known limit: the Overview waitlist links and old bookmarks still carry the email, so it can reach browser history until they are followed. A vendor with an account keeps their page after their last kit is revoked; an account with no kits or billing records gets a notice and no controls. An address with no account has no page and shows as plain text.
 - Bumped `@merqo/ui` from 0.85.0 to 0.85.1: the Terms and Privacy Policy are version 2026-12-27, which discloses that GitHub stores the encrypted database backups and corrects brand casing.
 - The daily trials cron logs its summary (`trials cron finished`), at error level when a step failed or reminders were skipped.
 - Fixed: the heading on the Profile page no longer touches the form below it.

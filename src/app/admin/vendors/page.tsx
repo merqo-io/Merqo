@@ -9,8 +9,13 @@ export const revalidate = 0;
 
 export const metadata = { title: "Vendors" };
 
-export default async function VendorsPage() {
+export default async function VendorsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ "no-account"?: string }>;
+}) {
   await requireMerqoTeam();
+  const noAccount = (await searchParams)["no-account"] !== undefined;
   const [grants, products, founders] = await Promise.all([
     listVendorGrants(),
     listProducts(),
@@ -25,6 +30,13 @@ export default async function VendorsPage() {
         Grant kit access and see who owns what. Founder slots left:{" "}
         {Math.max(0, FOUNDER_CAP - founders)} of {FOUNDER_CAP}.
       </PageHeader>
+
+      {noAccount && (
+        <p role="status" className="rounded-xl border bg-muted p-4 text-sm">
+          That email has no Merqo account yet, so it has no page. Search for it
+          below.
+        </p>
+      )}
 
       <Section
         surface="elevated"

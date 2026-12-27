@@ -417,6 +417,26 @@ describe("listActivity vendor records", () => {
     expect(await listActivity({ ...STATE, vendor: VENDOR }, SHOWN)).toBeNull();
   });
 
+  it("still shows the log, as plain text, when the id lookup fails", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    listUsersMock.mockResolvedValue({
+      data: { users: [] },
+      error: { message: "down" },
+    });
+    answer({
+      data: [row({ detail: { email: "shop@vendor.sg" } })],
+      count: 1,
+      error: null,
+    });
+
+    const result = await listActivity(STATE, SHOWN);
+
+    expect(result?.rows[0].target).toBe("shop@vendor.sg");
+    expect(result?.rows[0].targetHref).toBeUndefined();
+    expect(JSON.stringify(log.mock.calls)).not.toContain("@");
+    log.mockRestore();
+  });
+
   it("prints an address with no account without a link", async () => {
     answer({
       data: [

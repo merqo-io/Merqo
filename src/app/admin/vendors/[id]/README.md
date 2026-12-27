@@ -1,6 +1,6 @@
 # [id]
 
-`[id]` is the vendor's account id. An account with no kits left still has its page; an unknown or malformed value is a 404. A value with `@` in it is an old email link: after the team check it redirects to the id page with its query kept, or to the list when the address has no account. The redirect happens in the page, under `admin/loading.tsx`, so the browser receives it in the streamed response and not as an HTTP status. The title is fixed, and the page links to its own Activity (`/admin/activity?vendor=<id>`).
+`[id]` is the vendor's account id. An account with no kits left still has its page; an unknown or malformed value is a 404. A value with `@` in it is an old email link: after the team check it redirects to the id page with its query kept, or to the list with `?no-account=1` when the address has no account. An account with no kits and no billing record (`hasVendorRecord`) may not be a vendor, so it shows a notice, a link to the list and its Activity link, with no controls. The redirect happens in the page, under `admin/loading.tsx`, so the browser receives it in the streamed response and not as an HTTP status. The title is fixed, and the page links to its own Activity (`/admin/activity?vendor=<id>`).
 
 ## Purpose
 

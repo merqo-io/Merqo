@@ -73,6 +73,19 @@ describe("AdminPrintJobsPage", () => {
     vendorIdsByEmailMock.mockReset().mockResolvedValue({});
   });
 
+  it("still lists jobs, as plain text, when the id lookup fails", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vendorIdsByEmailMock.mockRejectedValue(new Error("list users: down"));
+    getPrintJobsMock.mockResolvedValue(ok([job({ id: "a" })]));
+    await renderPage();
+
+    expect(screen.getByText("v@biz.sg")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "v@biz.sg" })).toBeNull();
+    expect(log).toHaveBeenCalled();
+    expect(JSON.stringify(log.mock.calls)).not.toContain("@");
+    log.mockRestore();
+  });
+
   it("links vendors by account id from one lookup", async () => {
     vendorIdsByEmailMock.mockResolvedValue({ "v@biz.sg": "vendor-v" });
     getPrintJobsMock.mockResolvedValue(

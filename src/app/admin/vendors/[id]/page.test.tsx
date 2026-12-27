@@ -18,7 +18,9 @@ const {
   getPendingRequestMock,
   getVendorEmailMock,
   redirectMock,
+  hasVendorRecordMock,
 } = vi.hoisted(() => ({
+  hasVendorRecordMock: vi.fn(),
   getVendorEmailMock: vi.fn(),
   redirectMock: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT ${url}`);
@@ -43,6 +45,7 @@ vi.mock("@/lib/team", () => ({ requireMerqoTeam: requireMerqoTeamMock }));
 vi.mock("@/lib/admin", () => ({
   getVendorEmail: getVendorEmailMock,
   getVendorGrant: getVendorGrantMock,
+  hasVendorRecord: hasVendorRecordMock,
   listProducts: listProductsMock,
   recordAudit: recordAuditMock,
 }));
@@ -201,6 +204,7 @@ describe("VendorDetailPage", () => {
     listProductsMock.mockResolvedValue([]);
     findVendorIdMock.mockResolvedValue(VENDOR_ID);
     getVendorEmailMock.mockResolvedValue("vendor@business.sg");
+    hasVendorRecordMock.mockResolvedValue(true);
     countFoundersMock.mockResolvedValue(7);
     getPendingRequestMock.mockResolvedValue(null);
     listPushOnlyProductsMock.mockResolvedValue([
@@ -462,7 +466,51 @@ describe("VendorDetailPage", () => {
     expect(JSON.stringify(recordAuditMock.mock.calls)).not.toMatch(/business/i);
   });
 
-  it("opens a vendor who has an account but no kits left", async () => {
+  it.each([null, { email: "vendor@business.sg", kits: [] }])(
+    "offers no controls for an account with no kits and no records",
+    async (grant) => {
+      getVendorGrantMock.mockResolvedValue(grant);
+      hasVendorRecordMock.mockResolvedValue(false);
+
+      render(await open(VENDOR_ID));
+
+      expect(hasVendorRecordMock).toHaveBeenCalledWith(VENDOR_ID);
+      expect(
+        screen.getByRole("heading", { level: 1, name: "vendor@business.sg" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "This account has no kits or billing records, so it may not be a vendor.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getAllByRole("link").map((a) => a.getAttribute("href")),
+      ).toEqual(["/admin/vendors", `/admin/activity?vendor=${VENDOR_ID}`]);
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+      expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+      expect(recordAuditMock).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("keeps the full page for an account with kits, without a record check", async () => {
+    hasVendorRecordMock.mockResolvedValue(false);
+
+    render(await open(VENDOR_ID));
+
+    expect(hasVendorRecordMock).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Record payment" }),
+    ).toBeInTheDocument();
+  });
+
+  it("fails, rather than calling an account no vendor, when the record check fails", async () => {
+    getVendorGrantMock.mockResolvedValue(null);
+    hasVendorRecordMock.mockRejectedValue(new Error("trials read: down"));
+
+    await expect(open(VENDOR_ID)).rejects.toThrow("trials read: down");
+  });
+
+  it("opens a vendor who has records but no kits left", async () => {
     getVendorGrantMock.mockResolvedValue(null);
 
     render(await open(VENDOR_ID));
@@ -513,7 +561,7 @@ describe("VendorDetailPage", () => {
 
     await expect(
       open("ghost%40business.sg", { request: REQUEST_ID }),
-    ).rejects.toThrow(/^NEXT_REDIRECT \/admin\/vendors$/);
+    ).rejects.toThrow(/^NEXT_REDIRECT \/admin\/vendors\?no-account=1$/);
   });
 
   it("checks staff access before looking an email up", async () => {

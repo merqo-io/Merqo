@@ -184,11 +184,18 @@ async function toEntries(
 
   const accountOf = (row: AdminAudit) =>
     emails.get(row.target_id ?? "") ?? null;
+  // The lookup only adds links, so the log still shows when it fails.
   const idByEmail = await vendorIdsByEmail(
     rows.flatMap((row) =>
       accountOf(row) ? [] : (storedEmail(row, detailOf(row)) ?? []),
     ),
-  );
+  ).catch((err: unknown): Record<string, string> => {
+    console.error(
+      "admin activity: vendor id lookup failed",
+      err instanceof Error ? err.message : "unknown",
+    );
+    return {};
+  });
 
   return rows.map((row) => {
     const detail = detailOf(row);

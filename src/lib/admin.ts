@@ -91,6 +91,36 @@ export async function vendorIdsByEmail(
   return ids;
 }
 
+// Each of these holds its account under `vendor_id`.
+const RECORD_TABLES = [
+  "subscriptions",
+  "event_passes",
+  "plan_orders",
+  "subscription_requests",
+  "payments",
+  "trials",
+] as const;
+
+/**
+ * Whether any billing record names this account. Throws when a table cannot be
+ * read, so an unread table never counts as empty.
+ */
+export async function hasVendorRecord(vendorId: string): Promise<boolean> {
+  const supabase = await createServiceClient();
+  const found = await Promise.all(
+    RECORD_TABLES.map(async (table) => {
+      const { data, error } = await supabase
+        .from(table)
+        .select("vendor_id")
+        .eq("vendor_id", vendorId)
+        .limit(1);
+      if (error) throw new Error(`${table} read: ${error.message}`);
+      return data.length > 0;
+    }),
+  );
+  return found.includes(true);
+}
+
 export async function listProducts(): Promise<ProductOption[]> {
   const supabase = await createServiceClient();
   return readAdminRows("products read", (from, to) =>

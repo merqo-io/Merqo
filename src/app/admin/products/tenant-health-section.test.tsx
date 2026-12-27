@@ -74,6 +74,22 @@ describe("TenantHealthSection", () => {
     ]);
   });
 
+  it("still shows the rows, as plain text, when the id lookup fails", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vendorIdsByEmailMock.mockRejectedValue(new Error("list users: down"));
+    getTenantHealthMock.mockResolvedValue([
+      { email: "a@x.sg", worst: "ok", perKit: [] },
+    ]);
+
+    render(await TenantHealthSection({ products: PRODUCTS }));
+
+    expect(screen.getByText("a@x.sg")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "a@x.sg" })).toBeNull();
+    expect(log).toHaveBeenCalled();
+    expect(JSON.stringify(log.mock.calls)).not.toContain("@");
+    log.mockRestore();
+  });
+
   it("passes only active kits to getTenantHealth and renders rows", async () => {
     getTenantHealthMock.mockResolvedValue([
       {

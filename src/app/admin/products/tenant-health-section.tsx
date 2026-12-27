@@ -57,7 +57,16 @@ export async function TenantHealthSection({
   const vendors = [...byEmail.values()].filter((v) => v.kits.length > 0);
   const allProducts = [...products, ...pushOnlyProducts];
   const rows = await getTenantHealth(allProducts, vendors);
-  const vendorIds = await vendorIdsByEmail(rows.map((r) => r.email));
+  // The lookup only adds links, so the rows still show when it fails.
+  const vendorIds = await vendorIdsByEmail(rows.map((r) => r.email)).catch(
+    (err: unknown): Record<string, string> => {
+      console.error(
+        "tenant health: vendor id lookup failed",
+        err instanceof Error ? err.message : "unknown",
+      );
+      return {};
+    },
+  );
   // eslint-disable-next-line react-hooks/purity -- the wall clock is read once per request on purpose
   const now = Date.now();
 
