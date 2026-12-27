@@ -22,21 +22,34 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
   tab bar and footer when printing.
 - `contract.test.ts` — holds the folder to the shared admin standard
   (`checkAdminContract`); `health/` is the one folder with no tab.
-- `page.tsx` — `AdminOverviewPage` (`revalidate = 0`). Fetches live products,
-  vendor grants and open support messages in parallel, pulls each product's
-  metrics via `fetchProductMetrics`, and derives ecosystem totals
-  (`summarizeOverview`), per-product health (`classifyHealth`), and the
-  onboarding funnel (`onboardingFunnel`). Renders `StatusBanner`, a
-  "Needs attention" section (vendors flagged by `getTenantHealth`, with a
-  "View health" link to `health/`, which redirects to `products/`; waitlisted vendors, open support messages,
-  pending upgrade requests), summary `@merqo/ui` `StatCard`s, `OnboardingFunnelView`, and
-  a `ProductTile` grid.
+- `page.tsx` — `AdminOverviewPage` (`revalidate = 0`), laid out by
+  `@merqo/ui`'s `AdminOverview`. Needs attention lists flagged vendors (with
+  the reason per kit), waitlisted vendors, open support messages (with their
+  Resolve button) and pending upgrade requests; each sort shows five rows and
+  then links to the full list. Support messages past the fifth are paged in a
+  section below, since no other page holds them. Key numbers each name their
+  period. The Products panel holds `StatusBanner` and `ProductGrid`, and the
+  onboarding counts are shortcuts. A failed read shows as an error or
+  "Unavailable", never as zero; a failed push-only registry read only drops
+  that kit's card.
+- `attention-items.tsx` — `attentionItems()`, the loaded data mapped to the
+  attention rows.
+- `support-message-row.tsx` — `SupportMessageRow`, a message's kit, category,
+  body and Resolve button.
+- `paged-list.tsx` — client pager over keyed children.
+- `product-grid.tsx` — `ProductGrid`, the `ProductTile` list; its wide-screen
+  basis keeps a tile from stretching across a row by itself.
+- `product-tile.tsx`, `product-health-badge.tsx`, `status-banner.tsx` — one
+  kit's numbers, its health badge and the all-kits status line.
+- `page-width.ts` — `ADMIN_WIDTH`, the page width the staff tabs share
+  (`@merqo/ui` does not export its own).
 - `confirm-admin-action.tsx` — adapts admin server-action results to `ConfirmDialog`; `destructive` (default on) paints the confirm button red, `body`, `consequence` and `open`/`onOpenChange` pass through for forms inside the dialog.
 - `confirm-admin-action.dom.test.tsx` — also pins that the page behind an open confirm dialog is hidden from role queries until the action succeeds, which the e2e specs rely on.
-- `page.test.tsx` — mocked-dependency coverage for the overview's flagged-vendor
-  count: only active kits are passed to `getTenantHealth`, only `attention` rows
-  count, and the row links to `/admin/health` (which redirects to products).
-- `loading.tsx` — skeleton for `page.tsx` (stat-card and product-tile shapes).
+- `page.test.tsx` — mocked-dependency coverage of the overview: attention
+  reasons and links, metric values and periods, shortcuts, empty and failed
+  states, and the metrics-before-tenant-health order.
+- `loading.tsx` — `AdminOverviewSkeleton`, for `page.tsx` and any child route
+  without its own.
 - `actions.ts` — `"use server"` module; `resolveSupportMessageAction(id)` marks
   a hub-level `support_messages` row resolved (team-gated, writes via the
   service client, revalidates `/admin`) and calls `recordAudit()`
@@ -45,11 +58,10 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
 - `actions.test.ts` — mocked `requireMerqoTeam`/`createServiceClient`/
   `recordAudit`/`revalidatePath` coverage for the action above: happy path
   (asserting the `recordAudit` call).
-- `onboarding-funnel.tsx` — `OnboardingFunnelView({ counts })`. Renders the
-  3-stage vendor onboarding funnel (Waitlisted → Granted → Using) as
-  relative-magnitude bars against each stage's raw count. Deliberately shows
-  no stage-to-stage conversion percentage — the three counts are distinct,
-  non-narrowing populations (`using` can exceed `granted` by design, per
+- `onboarding-funnel.tsx` — `onboardingShortcuts()`, the Waitlisted, Granted
+  and Using counts as overview shortcuts. Deliberately shows no stage-to-stage
+  conversion percentage — the three counts are distinct, non-narrowing
+  populations (`using` can exceed `granted` by design, per
   `OnboardingCounts`' own contract in `src/lib/funnel.ts`), so a "% of
   previous stage" figure would misrepresent the data rather than just round
   it oddly.

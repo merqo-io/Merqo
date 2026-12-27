@@ -70,7 +70,7 @@ it("shows attention requests alongside reporting totals", async () => {
   expect(html).toContain("waiting@example.com");
   expect(html).toContain("Support request");
   expect(html).toContain("upgrade request");
-  expect(html).toContain("Revenue (all)");
+  expect(html).toContain("All time");
 });
 it("shows plural upgrades and stale metrics", async () => {
   mocks.metrics.mockResolvedValue(reporting(2, "2000-01-01T00:00:00Z"));
@@ -87,8 +87,8 @@ it("explains total outage instead of displaying misleading zero totals", async (
   });
   const html = renderToStaticMarkup(await Overview());
   expect(html).toContain("Metrics unavailable");
-  expect(html).not.toContain("Revenue (all)");
-  expect(html).not.toContain("Needs attention");
+  expect(html).not.toContain("All time");
+  expect(html).toContain("Could not load the key numbers.");
 });
 it("handles an empty product registry", async () => {
   mocks.products.mockResolvedValue([]);

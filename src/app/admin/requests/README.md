@@ -39,3 +39,5 @@ The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` fro
 The decline button is a red outline `xs` button.
 
 - `page.tsx` pages the pending requests through `PagedList`.
+
+The page uses `ADMIN_WIDTH` from `../page-width`.

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, it, expect } from "vitest";
 import AdminLoading from "./loading";
 
 describe("AdminLoading", () => {
-  it("renders a max-w-7xl skeleton matching the real page's content width", () => {
+  it("renders the shared overview skeleton at the shared width", () => {
     const { container } = render(<AdminLoading />);
-    expect(container.querySelector("main.max-w-7xl")).toBeInTheDocument();
+    expect(screen.getAllByRole("status")).not.toHaveLength(0);
+    expect(container.querySelector(".max-w-screen-2xl")).toBeInTheDocument();
   });
 });

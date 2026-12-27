@@ -4,6 +4,7 @@ import { fetchProductMetrics } from "@/lib/metrics-client";
 import { EmptyState, PageHeader } from "@merqo/ui";
 import { ProductHealthCard } from "./product-health-card";
 import { TenantHealthSection } from "./tenant-health-section";
+import { ADMIN_WIDTH } from "../page-width";
 
 export const revalidate = 0;
 
@@ -31,7 +32,7 @@ export default async function AdminProductsPage() {
   const now = Date.now();
 
   return (
-    <main className="mx-auto max-w-7xl px-5 py-8">
+    <main className={`${ADMIN_WIDTH} px-5 py-8`}>
       <PageHeader eyebrow="Admin" title="Products" className="mb-0">
         Per-kit performance and health, then which vendors need attention.
       </PageHeader>

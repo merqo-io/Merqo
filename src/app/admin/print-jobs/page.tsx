@@ -10,6 +10,7 @@ import {
   type PrintJobsResult,
 } from "@/lib/print-jobs-client";
 import { PrintJobsView } from "./print-jobs-view";
+import { ADMIN_WIDTH } from "../page-width";
 
 export const revalidate = 0;
 
@@ -47,7 +48,7 @@ export default async function AdminPrintJobsPage({
   const now = Date.now();
 
   return (
-    <main className="mx-auto max-w-7xl px-5 py-8">
+    <main className={`${ADMIN_WIDTH} px-5 py-8`}>
       <PageHeader eyebrow="Admin" title="Print jobs">
         Recent PrintKit print jobs across all vendors.
       </PageHeader>

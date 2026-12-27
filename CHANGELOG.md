@@ -14,6 +14,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The staff overview follows the shared `@merqo/ui` overview layout: needs attention (each row says why and links on), key numbers with their periods, the kit cards, and onboarding counts as shortcuts. A read that fails now shows as unavailable instead of failing the whole page.
+- The Feedback, Print jobs, Products and Requests admin pages use the wider shared page width.
+- Repinned `@merqo/ui` to an unreleased commit (594b2e3) for that layout.
 - Bumped `@merqo/ui` from 0.85.0 to 0.85.1: the Terms and Privacy Policy are version 2026-12-27, which discloses that GitHub stores the encrypted database backups and corrects brand casing.
 - The daily trials cron logs its summary (`trials cron finished`), at error level when a step failed or reminders were skipped.
 - Fixed: the heading on the Profile page no longer touches the form below it.

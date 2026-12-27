@@ -9,6 +9,7 @@ import {
   groupVendorFeedbackByKit,
   type VendorFeedbackRow,
 } from "@/lib/vendor-feedback";
+import { ADMIN_WIDTH } from "../page-width";
 
 export const revalidate = 0;
 
@@ -48,7 +49,7 @@ export default async function AdminFeedbackPage() {
   const vendorComments = vendorFeedback.filter((f) => f.message?.trim());
 
   return (
-    <main className="mx-auto max-w-7xl px-5 py-8">
+    <main className={`${ADMIN_WIDTH} px-5 py-8`}>
       <PageHeader eyebrow="Admin" title="Feedback">
         What vendors score and say about each kit.
       </PageHeader>
