@@ -47,6 +47,7 @@ export async function generateMetadata({
 }: {
   params: Promise<{ email: string }>;
 }) {
+  await requireMerqoTeam();
   const { email } = await params;
   return { title: decodeURIComponent(email) };
 }

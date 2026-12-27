@@ -131,10 +131,17 @@ test.describe("authed areas", () => {
     ).toHaveCount(0);
 
     // Round-trips the whole audit pipeline against the real local Supabase
-    // instance (migration + grants + recordAudit + listAdminAuditEntries),
+    // instance (migration + grants + recordAudit + listActivity),
     // not just the mocked unit coverage.
     await page.goto("/admin/activity");
-    await expect(page.getByText(vendorEmail).first()).toBeVisible();
+    // The log links to the vendor without printing the stored address.
+    await expect(
+      page
+        .locator(
+          `main a[href="/admin/vendors/${encodeURIComponent(vendorEmail)}"]`,
+        )
+        .first(),
+    ).toBeVisible();
   });
 
   test("grants then cancels a subscription and logs both", async ({ page }) => {
@@ -172,10 +179,11 @@ test.describe("authed areas", () => {
     await expect(cancelButton).toHaveCount(0);
 
     await page.goto("/admin/activity");
-    await expect(page.getByText("Granted subscription").first()).toBeVisible();
-    await expect(
-      page.getByText("Cancelled subscription").first(),
-    ).toBeVisible();
+    // `span`, so the Action filter's hidden options are not matched.
+    const logged = (label: string) =>
+      page.locator("main span").filter({ hasText: label }).first();
+    await expect(logged("Granted subscription")).toBeVisible();
+    await expect(logged("Cancelled subscription")).toBeVisible();
 
     await page.goto("/admin/vendors");
     await page

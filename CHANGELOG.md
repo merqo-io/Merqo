@@ -8,6 +8,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The staff admin follows the shared `@merqo/ui` admin standard: one manifest, one tab bar (Overview, Vendors, Requests, Products, Print jobs, Billing, Plan orders while on, Feedback, Team, Activity) and a lint rule requiring the team check on every admin page and action.
+- The Activity page filters by action and date, pages through the whole log, and can be scoped to one vendor with `?vendor=<user id>`. It shows only listed detail fields, so stored emails and contact details no longer appear in it. Resolving a support message is now logged as `merqo.support.resolve`.
 - Vendors with a hand-renewed plan get one email when its renewal window opens (7 days before the end, Singapore time), sent by the daily trials cron. Apply migration `0060`; until then the run skips the reminders.
 
 ### Changed

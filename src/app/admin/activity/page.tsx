@@ -1,63 +1,82 @@
-import { humanizeSlug } from "@/lib/humanize";
+import Form from "next/form";
+import Link from "next/link";
+import { Square, SquareCheck } from "lucide-react";
+import {
+  AdminActivityPage,
+  adminActivityHref,
+  parseAdminActivityParams,
+  type AdminActivityPageProps,
+} from "@merqo/ui";
+import { listActivity } from "@/lib/admin-activity";
+import { admin, LEGACY_ACTIONS } from "@/lib/admin-manifest";
 import { requireMerqoTeam } from "@/lib/team";
-import { PageHeader } from "@merqo/ui";
-import { listAdminAuditEntries } from "@/lib/admin";
-import type { AuditLogEntry } from "@merqo/ui";
-import { ActivityLog } from "./activity-log";
 
 export const revalidate = 0;
 
 export const metadata = { title: "Activity" };
 
-const RECENT = 100;
+const PATH = "/admin/activity";
 
-const HASH_KEY = /hash|digest/i;
-
-function formatValue(v: unknown): string {
-  if (Array.isArray(v)) return v.map(formatValue).join(", ");
-  if (v !== null && typeof v === "object") return formatEntries(v);
-  return String(v);
+// The shared page builds its own filter, pager and clear links and knows
+// nothing of `views`, so these two components carry it for them.
+function withViews(href: string): string {
+  if (!href.startsWith(PATH)) return href;
+  return `${href}${href.includes("?") ? "&" : "?"}views=show`;
 }
 
-function formatEntries(obj: object): string {
-  return Object.entries(obj)
-    .filter(([k]) => !HASH_KEY.test(k))
-    .map(([k, v]) => {
-      const value = formatValue(v);
-      return typeof v === "object" && v !== null
-        ? `${humanizeSlug(k).toLowerCase()} (${value})`
-        : `${humanizeSlug(k).toLowerCase()}: ${value}`;
-    })
-    .join(", ");
-}
+const ShowingViewsLink: NonNullable<
+  AdminActivityPageProps["LinkComponent"]
+> = ({ href, ...props }) => <Link {...props} href={withViews(href)} />;
 
-function summarizeDetail(detail: unknown): string {
-  return formatValue(detail);
-}
+const ShowingViewsForm: NonNullable<
+  AdminActivityPageProps["FormComponent"]
+> = ({ children, ...props }) => (
+  <Form {...props}>
+    {children}
+    <input type="hidden" name="views" value="show" />
+  </Form>
+);
 
-export default async function AdminActivityPage() {
+export default async function AdminActivityLogPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await requireMerqoTeam();
-  const rows = await listAdminAuditEntries(RECENT);
-
-  const entries: AuditLogEntry[] = rows.map((r) => ({
-    id: r.id,
-    actor: r.adminEmail,
-    action: r.action,
-    target: r.target_id,
-    detail: r.detail === null ? null : summarizeDetail(r.detail),
-    createdAt: r.created_at,
-  }));
+  const params = await searchParams;
+  const state = parseAdminActivityParams(params, admin, {
+    legacyActions: LEGACY_ACTIONS,
+    vendorFilter: true,
+  });
+  const hideViews = params.views !== "show";
+  const result = await listActivity(state, { hideViews });
+  // Page one, since hiding changes how many pages there are.
+  const unpaged = adminActivityHref(PATH, state, {});
+  const Box = hideViews ? SquareCheck : Square;
 
   return (
-    <main className="mx-auto max-w-7xl px-5 py-8">
-      <PageHeader eyebrow="Admin" title="Activity">
-        Recent admin actions across the console.
-        {rows.length >= RECENT ? ` Showing the latest ${RECENT}.` : ""}
-      </PageHeader>
-
-      <div className="mt-6">
-        <ActivityLog entries={entries} />
-      </div>
-    </main>
+    <AdminActivityPage
+      manifest={admin}
+      legacyActions={LEGACY_ACTIONS}
+      state={state}
+      result={result}
+      vendorName={result?.vendorName}
+      targetLabel="Target"
+      description={
+        <>
+          Dates are Singapore days.
+          <Link
+            href={hideViews ? withViews(unpaged) : unpaged}
+            className="flex min-h-11 w-fit items-center gap-2 font-medium text-foreground"
+          >
+            <Box className="size-4" aria-hidden="true" />
+            Hide view events
+            <span className="sr-only">{hideViews ? ", on" : ", off"}</span>
+          </Link>
+        </>
+      }
+      LinkComponent={hideViews ? Link : ShowingViewsLink}
+      FormComponent={hideViews ? Form : ShowingViewsForm}
+    />
   );
 }

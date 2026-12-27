@@ -1,84 +1,100 @@
 // @vitest-environment jsdom
-import AdminActivityPage, { metadata } from "./page";
+import AdminActivityLogPage, { metadata } from "./page";
 import { render, screen } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { requireMerqoTeamMock, listAdminAuditEntriesMock } = vi.hoisted(() => ({
+const { requireMerqoTeamMock, listActivityMock } = vi.hoisted(() => ({
   requireMerqoTeamMock: vi.fn(),
-  listAdminAuditEntriesMock: vi.fn(),
+  listActivityMock: vi.fn(),
 }));
 
 vi.mock("@/lib/team", () => ({
   requireMerqoTeam: requireMerqoTeamMock,
 }));
 
-vi.mock("@/lib/admin", () => ({
-  listAdminAuditEntries: listAdminAuditEntriesMock,
+vi.mock("@/lib/admin-activity", () => ({
+  listActivity: listActivityMock,
 }));
 
-describe("AdminActivityPage", () => {
+const ENTRY = {
+  id: "a1",
+  actor: "team@merqo.io",
+  action: "grant_kit_access",
+  target: "View vendor",
+  detail: "Kit: qkit",
+  reason: null,
+  outcome: null,
+  createdAt: "2026-08-01T00:00:00Z",
+};
+
+async function show(params: Record<string, string> = {}) {
+  render(await AdminActivityLogPage({ searchParams: Promise.resolve(params) }));
+}
+
+const toggle = () => screen.getByRole("link", { name: /^Hide view events/ });
+
+describe("AdminActivityLogPage", () => {
   beforeEach(() => {
     requireMerqoTeamMock.mockReset().mockResolvedValue(undefined);
-    listAdminAuditEntriesMock.mockReset();
+    listActivityMock.mockReset().mockResolvedValue({ rows: [], total: 0 });
   });
 
-  it("renders rows with a human action label, resolved actor email, and target", async () => {
-    listAdminAuditEntriesMock.mockResolvedValue([
-      {
-        id: "a1",
-        admin_id: "u1",
-        action: "grant_kit_access",
-        target_id: null,
-        detail: { email: "vendor@business.sg", slug: "qkit" },
-        created_at: "2026-08-01T00:00:00Z",
-        adminEmail: "team@merqo.io",
-      },
-    ]);
+  it("renders rows with a plain action label", async () => {
+    listActivityMock.mockResolvedValue({ rows: [ENTRY], total: 1 });
 
-    render(await AdminActivityPage());
+    await show();
 
-    expect(screen.getByText("Granted kit access")).toBeInTheDocument();
+    expect(screen.getAllByText("Granted kit access").length).toBeGreaterThan(1);
     expect(screen.getByText("team@merqo.io")).toBeInTheDocument();
-    expect(
-      screen.getByText("email: vendor@business.sg, slug: qkit"),
-    ).toBeInTheDocument();
-  });
-
-  it("falls back to the raw action string for an unmapped action", async () => {
-    listAdminAuditEntriesMock.mockResolvedValue([
-      {
-        id: "a2",
-        admin_id: "u1",
-        action: "some_future_action",
-        target_id: "t1",
-        detail: null,
-        created_at: "2026-08-01T00:00:00Z",
-        adminEmail: "team@merqo.io",
-      },
-    ]);
-
-    render(await AdminActivityPage());
-
-    expect(screen.getByText("Some future action")).toBeInTheDocument();
-    expect(screen.getByText("t1")).toBeInTheDocument();
-  });
-
-  it("shows the empty state when there is no activity yet", async () => {
-    listAdminAuditEntriesMock.mockResolvedValue([]);
-
-    render(await AdminActivityPage());
-
-    expect(screen.getByText("No admin activity yet.")).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Activity" }),
-    ).toBeInTheDocument();
     expect(metadata.title).toBe("Activity");
+  });
+
+  it("hides view events by default", async () => {
+    await show();
+
+    expect(listActivityMock).toHaveBeenCalledWith(expect.anything(), {
+      hideViews: true,
+    });
+    expect(toggle()).toHaveAccessibleName("Hide view events, on");
+    expect(toggle()).toHaveAttribute("href", "/admin/activity?views=show");
+  });
+
+  it("keeps shown view events across the pager, filters and clear link", async () => {
+    listActivityMock.mockResolvedValue({ rows: [ENTRY], total: 120 });
+
+    await show({ views: "show", action: "grant_kit_access", page: "2" });
+
+    expect(listActivityMock).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "grant_kit_access", page: 2 }),
+      { hideViews: false },
+    );
+    expect(toggle()).toHaveAttribute(
+      "href",
+      "/admin/activity?action=grant_kit_access",
+    );
+    expect(screen.getByRole("link", { name: /next/i })).toHaveAttribute(
+      "href",
+      "/admin/activity?action=grant_kit_access&page=3&views=show",
+    );
+    expect(screen.getByRole("link", { name: "Clear filters" })).toHaveAttribute(
+      "href",
+      "/admin/activity?views=show",
+    );
+    expect(document.querySelector('input[name="views"]')).toHaveValue("show");
+  });
+
+  it("shows the shared failed state", async () => {
+    listActivityMock.mockResolvedValue(null);
+
+    await show();
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
   });
 
   it("gates on team membership before reading audit rows", async () => {
     requireMerqoTeamMock.mockRejectedValue(new Error("redirect"));
 
-    await expect(AdminActivityPage()).rejects.toThrow();
-    expect(listAdminAuditEntriesMock).not.toHaveBeenCalled();
+    await expect(show()).rejects.toThrow("redirect");
+    expect(listActivityMock).not.toHaveBeenCalled();
   });
 });

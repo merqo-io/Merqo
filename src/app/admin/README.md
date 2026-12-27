@@ -13,15 +13,15 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
   subtree: calls `requireMerqoTeam()` once so child pages can re-derive the user
   cheaply, resolves `canSwitch` (whether the signed-in team member also has an
   active vendor kit, via `hasActiveVendorAccess`) and the account's
-  email/avatar, and passes them to the shared header (`@/components/dashboard-nav.tsx`,
-  a thin wrapper over `@merqo/ui`'s `DashboardNav`) with the four daily links
-  (Overview / Vendors / Requests / Products) and an "Admin"
-  badge beside the wordmark. Team / Feedback / Activity / Billing sit in a quiet "More
-  admin pages" row under the header (`@/components/admin-secondary-nav.tsx`, which
-  marks the current page with `aria-current` and wraps on narrow screens),
-  because the shared account menu takes only one extra link. It passes `collapseBelow="lg"` so the links fold into the
-  burger menu below 1024px, since four links still crowd the bar at md width. The layout ends with the landing `Footer` (no
-  sign-in link) and hides both header and footer when printing.
+  email/avatar, the `planOrdersEnabled()` flag and the landing `Footer` (no
+  sign-in link) to `AdminFrame`.
+- `admin-frame.tsx` — client wrapper over `@merqo/ui`'s `AdminShell`: the tabs
+  are `adminTabs(admin)` from `@/lib/admin-manifest` (Plan orders only while the
+  flag is on) and the account slot holds the shared `AccountMenu`, wired by
+  `accountMenuProps` from `@/components/dashboard-nav`. It hides the header,
+  tab bar and footer when printing.
+- `contract.test.ts` — holds the folder to the shared admin standard
+  (`checkAdminContract`); `health/` is the one folder with no tab.
 - `page.tsx` — `AdminOverviewPage` (`revalidate = 0`). Fetches live products,
   vendor grants and open support messages in parallel, pulls each product's
   metrics via `fetchProductMetrics`, and derives ecosystem totals
@@ -120,23 +120,19 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
 - `print-jobs/` — sub-route: read-only list of recent PrintKit print jobs across
   vendors with 24h counts and stuck-job highlighting; linked from the admin
   nav. See `print-jobs/README.md`.
-- `activity/` — sub-route (`page.tsx` + `page.test.tsx`): `AdminActivityPage`
-  server-fetches the most recent 100 `merqo.admin_audit` rows via
-  `listAdminAuditEntries()` (`@/lib/admin`) and maps each row to an
-  `AuditLogEntry` (`actor` = the resolved admin email, `target` = `target_id`,
-  `detail` = the `detail` jsonb stringified) — plain, serializable data, passed
-  to `activity-log.tsx`'s `ActivityLog` client component. `ActivityLog` wraps
-  `@merqo/ui`'s `AuditLogTable` in a client wrapper that owns the `formatAction()` lookup from raw action
-  strings (see the bullets above for the full list) to human labels.
+- `activity/` — sub-route: the filtered, paged audit log on `@merqo/ui`'s
+  `AdminActivityPage`, read by `@/lib/admin-activity`. See
+  `activity/README.md`.
 
 ## Connectivity
 
 `layout.tsx` wraps every route below it (including `feedback/`, `products/`,
 `team/`, `vendors/`, and `activity/`) and is the only place the
 `requireMerqoTeam()` gate and header data-resolution live; every real
-mutating action across those sub-routes (plus this folder's own `actions.ts`)
-calls `recordAudit()`, and `activity/page.tsx` is where those rows surface.
-The shared nav highlights whichever sub-route is active. `page.tsx` is the overview dashboard, built
+mutating action across those sub-routes calls `recordAudit()`, except this
+folder's `actions.ts`, which runs through `runAdminAction`
+(`@/lib/admin-runner`); `activity/page.tsx` is where those rows surface. The tab
+bar highlights whichever sub-route is active. `page.tsx` is the overview dashboard, built
 from this folder's own components (`StatusBanner`, `OnboardingFunnelView`,
 `ProductTile`, `SupportMessageRow`) plus `@merqo/ui`'s `StatCard`. `actions.ts` is called by
 `resolve-support-message-button.tsx`, which client components trigger via
