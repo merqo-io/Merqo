@@ -66,7 +66,7 @@ export default async function RequestsPage() {
                   <div className="flex items-center gap-2">
                     <Button asChild size="xs" variant="outline">
                       <Link
-                        href={`/admin/vendors/${encodeURIComponent(email)}?request=${r.id}`}
+                        href={`/admin/vendors/${r.vendorId}?request=${r.id}`}
                       >
                         Resolve
                       </Link>

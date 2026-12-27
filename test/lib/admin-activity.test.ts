@@ -1,14 +1,18 @@
 import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { createServiceClientMock, getUserByIdMock } = vi.hoisted(() => ({
-  createServiceClientMock: vi.fn(),
-  getUserByIdMock: vi.fn(),
-}));
+const { createServiceClientMock, getUserByIdMock, listUsersMock } = vi.hoisted(
+  () => ({
+    createServiceClientMock: vi.fn(),
+    getUserByIdMock: vi.fn(),
+    listUsersMock: vi.fn(),
+  }),
+);
 vi.mock("@/lib/supabase/server", () => ({
   createServiceClient: createServiceClientMock,
 }));
 
+import { ADMIN_PAGE_SIZE } from "@merqo/ui/admin";
 import { listActivity } from "@/lib/admin-activity";
 
 const ADMIN = "11111111-1111-4111-8111-111111111111";
@@ -38,9 +42,37 @@ function answer(result: Record<string, unknown>) {
     return query;
   };
   createServiceClientMock.mockResolvedValue({
-    from: () => query,
-    auth: { admin: { getUserById: getUserByIdMock } },
+    from: (table: string) =>
+      table === "admin_audit" ? query : recordQuery(table),
+    auth: {
+      admin: { getUserById: getUserByIdMock, listUsers: listUsersMock },
+    },
   });
+}
+
+// The vendor's own rows in each table an audit row can point at.
+let records: Partial<Record<string, string[]>>;
+
+function recordQuery(table: string) {
+  let from = 0;
+  const query: Record<string, unknown> = {
+    then: (resolve: (value: unknown) => void) =>
+      resolve({
+        data: (records[table] ?? []).slice(from).map((id) => ({ id })),
+        error: null,
+      }),
+    select: () => query,
+    order: () => query,
+    eq: (column: string, value: string) => {
+      calls.push(["eq", table, column, value]);
+      return query;
+    },
+    range: (start: number) => {
+      from = start;
+      return query;
+    },
+  };
+  return query;
 }
 
 const row = (over: Record<string, unknown>) => ({
@@ -59,6 +91,16 @@ describe("listActivity", () => {
   beforeEach(() => {
     calls = [];
     createServiceClientMock.mockReset();
+    records = {};
+    listUsersMock.mockReset().mockImplementation(async ({ page }) => ({
+      data: {
+        users:
+          page === 1
+            ? Object.entries(EMAIL).map(([id, email]) => ({ id, email }))
+            : [],
+      },
+      error: null,
+    }));
     getUserByIdMock.mockReset().mockImplementation(async (id: string) => ({
       data: { user: EMAIL[id] ? { email: EMAIL[id] } : null },
       error: null,
@@ -194,7 +236,7 @@ describe("listActivity", () => {
     expect(entry.detail).toBe("Plan: pro, Price: $12.00");
     expect(entry.reason).toBe("Asked by [email] on [number]");
     expect(entry.target).toBe("shop@vendor.sg");
-    expect(entry.targetHref).toBe("/admin/vendors/shop%40vendor.sg");
+    expect(entry.targetHref).toBe(`/admin/vendors/${VENDOR}`);
   });
 
   it.each([
@@ -252,7 +294,146 @@ describe("listActivity", () => {
     const [entry] = (await listActivity(STATE, SHOWN))!.rows;
 
     expect(entry.target).toBe("shop@vendor.sg");
-    expect(entry.targetHref).toBe("/admin/vendors/shop%40vendor.sg");
+    expect(entry.targetHref).toBe(`/admin/vendors/${VENDOR}`);
     expect(entry.detail).toBe("Method: paynow, Amount: $5.00");
+  });
+});
+
+const uuid = (n: number) =>
+  `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+describe("listActivity vendor records", () => {
+  beforeEach(() => {
+    calls = [];
+    records = {};
+    getUserByIdMock.mockReset().mockImplementation(async (id: string) => ({
+      data: { user: EMAIL[id] ? { email: EMAIL[id] } : null },
+      error: null,
+    }));
+    listUsersMock.mockReset().mockResolvedValue({
+      data: { users: [] },
+      error: null,
+    });
+  });
+
+  it("matches rows that only name one of the vendor's records", async () => {
+    records = {
+      subscriptions: [uuid(1)],
+      event_passes: [uuid(2)],
+      plan_orders: [uuid(3)],
+      subscription_requests: [uuid(4)],
+      support_messages: [uuid(5)],
+    };
+    answer({ data: [], count: 0, error: null });
+
+    await listActivity({ ...STATE, vendor: VENDOR }, SHOWN);
+
+    expect(named("or")[0][1]).toContain(
+      `,target_id.in.(${[1, 2, 3, 4, 5].map(uuid).join(",")})`,
+    );
+    expect(named("eq")).toEqual(
+      expect.arrayContaining([
+        ["eq", "subscriptions", "vendor_id", VENDOR],
+        ["eq", "event_passes", "vendor_id", VENDOR],
+        ["eq", "plan_orders", "vendor_id", VENDOR],
+        ["eq", "subscription_requests", "vendor_id", VENDOR],
+        ["eq", "support_messages", "user_id", VENDOR],
+      ]),
+    );
+  });
+
+  it("splits a long id list into several requests and pages the union", async () => {
+    const orders = Array.from({ length: 250 }, (_, n) => uuid(n + 1));
+    records = { plan_orders: orders };
+    // 60 rows: 40 found by the vendor's own filter, 30 by id, 10 by both.
+    const audit = Array.from({ length: 60 }, (_, n) =>
+      row({
+        id: uuid(1000 + n),
+        created_at: `2026-08-01T00:00:${String(n).padStart(2, "0")}+00:00`,
+      }),
+    );
+    const chunks: string[][] = [];
+    const auditQuery = () => {
+      let found = audit;
+      let from = 0;
+      const query: Record<string, unknown> = {
+        then: (resolve: (value: unknown) => void) =>
+          resolve({ data: found.slice(from), error: null }),
+        select: () => query,
+        neq: () => query,
+        order: () => query,
+        or: () => {
+          found = audit.slice(0, 40);
+          return query;
+        },
+        in: (column: string, values: string[]) => {
+          if (column === "target_id") {
+            if (!chunks.some((c) => c[0] === values[0])) chunks.push(values);
+            found = values[0] === orders[200] ? audit.slice(30) : [];
+          } else {
+            found = audit.filter((r) => values.includes(r.id as string));
+          }
+          return query;
+        },
+        range: (start: number) => {
+          from = start;
+          return query;
+        },
+      };
+      return query;
+    };
+    createServiceClientMock.mockResolvedValue({
+      from: (table: string) =>
+        table === "admin_audit" ? auditQuery() : recordQuery(table),
+      auth: { admin: { getUserById: getUserByIdMock } },
+    });
+
+    const result = await listActivity(
+      { ...STATE, vendor: VENDOR, page: 3 },
+      SHOWN,
+    );
+
+    expect(chunks.map((c) => c.length)).toEqual([100, 100, 50]);
+    expect(chunks.flat()).toEqual(orders);
+    expect(result?.total).toBe(60);
+    // The third page holds what is left after two full ones.
+    expect(result?.rows.length).toBe(60 - 2 * ADMIN_PAGE_SIZE);
+  });
+
+  it("returns null when a record read fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const failed: Record<string, unknown> = {
+      then: (resolve: (value: unknown) => void) =>
+        resolve({ data: null, error: { message: "down" } }),
+    };
+    for (const name of ["select", "eq", "order", "range"]) {
+      failed[name] = () => failed;
+    }
+    createServiceClientMock.mockResolvedValue({
+      from: () => failed,
+      auth: { admin: { getUserById: getUserByIdMock } },
+    });
+
+    expect(await listActivity({ ...STATE, vendor: VENDOR }, SHOWN)).toBeNull();
+  });
+
+  it("prints an address with no account without a link", async () => {
+    answer({
+      data: [
+        row({ detail: { email: "gone@vendor.sg" } }),
+        row({ id: "r2", detail: { email: "gone@vendor.sg" } }),
+      ],
+      count: 2,
+      error: null,
+    });
+
+    const result = await listActivity(STATE, SHOWN);
+
+    expect(result?.rows.map((r) => r.target)).toEqual([
+      "gone@vendor.sg",
+      "gone@vendor.sg",
+    ]);
+    expect(result?.rows.every((r) => !r.targetHref)).toBe(true);
+    expect(listUsersMock).toHaveBeenCalledTimes(1);
   });
 });

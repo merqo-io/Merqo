@@ -1,6 +1,6 @@
 import { requireMerqoTeam } from "@/lib/team";
 import { PageHeader, Section } from "@merqo/ui";
-import { listVendorGrants, listProducts } from "@/lib/admin";
+import { listVendorGrants, listProducts, vendorIdsByEmail } from "@/lib/admin";
 import { FOUNDER_CAP, countFounders } from "@/lib/entitlements/store";
 import { GrantForm } from "./grant-form";
 import { VendorList } from "./vendor-list";
@@ -16,6 +16,8 @@ export default async function VendorsPage() {
     listProducts(),
     countFounders(),
   ]);
+
+  const vendorIds = await vendorIdsByEmail(grants.map((g) => g.email));
 
   return (
     <main className="mx-auto max-w-7xl space-y-10 px-5 py-8">
@@ -33,7 +35,7 @@ export default async function VendorsPage() {
       </Section>
 
       <Section surface="none" title="All vendors">
-        <VendorList grants={grants} products={products} />
+        <VendorList grants={grants} vendorIds={vendorIds} products={products} />
       </Section>
     </main>
   );

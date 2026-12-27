@@ -30,8 +30,8 @@ const overrideSchema = z.object({
   paynowUen: uenSchema.optional(),
 });
 
-function refresh(email: string): void {
-  revalidatePath(`/admin/vendors/${encodeURIComponent(email)}`);
+function refresh(vendorId: string): void {
+  revalidatePath(`/admin/vendors/${vendorId}`);
 }
 
 /** Look up the vendor's first qkit order now and start the trial from it. */
@@ -50,7 +50,7 @@ export async function checkFirstOrderAction(
       paynowUen ?? null,
     );
     await recordAudit(user.id, "check_first_order", vendorId, { email });
-    refresh(email);
+    refresh(vendorId);
     if (result.kind === "unavailable") {
       return {
         success: false,
@@ -103,7 +103,7 @@ export async function setTrialUenAction(
     if (status === "blocked") {
       await syncVendorEntitlements({ id: vendorId, email });
     }
-    refresh(email);
+    refresh(vendorId);
     return {
       success: true,
       message:
@@ -142,7 +142,7 @@ export async function overrideTrialAction(
       status,
     });
     await syncVendorEntitlements({ id: vendorId, email });
-    refresh(email);
+    refresh(vendorId);
     return { success: true };
   } catch (err) {
     console.error("overrideTrialAction failed", err);

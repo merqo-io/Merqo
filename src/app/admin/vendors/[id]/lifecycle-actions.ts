@@ -69,7 +69,7 @@ async function afterChange(vendor: {
   email: string;
 }): Promise<void> {
   await syncVendorEntitlements(vendor);
-  revalidatePath(`/admin/vendors/${encodeURIComponent(vendor.email)}`);
+  revalidatePath(`/admin/vendors/${vendor.id}`);
   revalidatePath("/admin/vendors");
 }
 
@@ -235,7 +235,7 @@ export async function changePlanAction(
         from: sub.planSlug,
         to: plan.slug,
       });
-      revalidatePath(`/admin/vendors/${encodeURIComponent(data.email)}`);
+      revalidatePath(`/admin/vendors/${vendorId}`);
       return {
         success: true,
         kind: "downgrade",
@@ -287,7 +287,7 @@ export async function clearScheduledPlanAction(
     await recordAudit(user.id, "clear_scheduled_plan", data.subscriptionId, {
       email: data.email,
     });
-    revalidatePath(`/admin/vendors/${encodeURIComponent(data.email)}`);
+    revalidatePath(`/admin/vendors/${vendorId}`);
     return { success: true };
   } catch (err) {
     console.error("clearScheduledPlanAction failed", err);

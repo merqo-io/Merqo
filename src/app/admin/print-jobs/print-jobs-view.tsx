@@ -67,7 +67,10 @@ function sourceLabel(j: PrintJob): string {
   return [kit, what].filter(Boolean).join(" · ") || "-";
 }
 
-function columns(now: number): DataTableColumn<PrintJob>[] {
+function columns(
+  now: number,
+  vendorIds: Record<string, string>,
+): DataTableColumn<PrintJob>[] {
   return [
     {
       header: "Created",
@@ -79,18 +82,25 @@ function columns(now: number): DataTableColumn<PrintJob>[] {
     },
     {
       header: "Vendor",
-      cell: (j) =>
-        j.vendorEmail ? (
+      cell: (j) => {
+        if (!j.vendorEmail) {
+          return <span className="text-muted-foreground">Unknown</span>;
+        }
+        const vendorId = vendorIds[j.vendorEmail.toLowerCase()];
+        return vendorId ? (
           <Link
-            href={`/admin/vendors/${encodeURIComponent(j.vendorEmail)}`}
+            href={`/admin/vendors/${vendorId}`}
             title={j.vendorEmail}
             className="block max-w-56 truncate hover:underline"
           >
             {j.vendorEmail}
           </Link>
         ) : (
-          <span className="text-muted-foreground">Unknown</span>
-        ),
+          <span title={j.vendorEmail} className="block max-w-56 truncate">
+            {j.vendorEmail}
+          </span>
+        );
+      },
     },
     {
       header: "Status",
@@ -143,9 +153,11 @@ function columns(now: number): DataTableColumn<PrintJob>[] {
 
 function PrintJobsBody({
   result,
+  vendorIds,
   now,
 }: {
   result: PrintJobsResult | null;
+  vendorIds: Record<string, string>;
   now: number;
 }) {
   if (!result) return null;
@@ -183,17 +195,25 @@ function PrintJobsBody({
           Showing the latest {PRINT_JOBS_LIMIT} jobs.
         </p>
       )}
-      <PrintJobsTable jobs={result.data.jobs} now={now} />
+      <PrintJobsTable jobs={result.data.jobs} vendorIds={vendorIds} now={now} />
     </>
   );
 }
 
-function PrintJobsTable({ jobs, now }: { jobs: PrintJob[]; now: number }) {
+function PrintJobsTable({
+  jobs,
+  vendorIds,
+  now,
+}: {
+  jobs: PrintJob[];
+  vendorIds: Record<string, string>;
+  now: number;
+}) {
   const { page, setPage } = useDataTablePage(jobs.length, PAGE_SIZE);
   return (
     <DataTable
       rows={jobs}
-      columns={columns(now)}
+      columns={columns(now, vendorIds)}
       getRowKey={(j) => j.id}
       caption="Recent print jobs"
       pagination={{ page, pageSize: PAGE_SIZE, onPageChange: setPage }}
@@ -203,12 +223,15 @@ function PrintJobsTable({ jobs, now }: { jobs: PrintJob[]; now: number }) {
 
 export function PrintJobsView({
   result,
+  vendorIds,
   status,
   email,
   emailInvalid,
   now,
 }: {
   result: PrintJobsResult | null;
+  /** Keyed by lowercased email; a vendor with no account has no entry. */
+  vendorIds: Record<string, string>;
   status?: PrintJobStatus;
   email?: string;
   emailInvalid: boolean;
@@ -236,7 +259,12 @@ export function PrintJobsView({
         </p>
       )}
 
-      <PrintJobsBody key={`${status}|${email}`} result={result} now={now} />
+      <PrintJobsBody
+        key={`${status}|${email}`}
+        result={result}
+        vendorIds={vendorIds}
+        now={now}
+      />
     </div>
   );
 }

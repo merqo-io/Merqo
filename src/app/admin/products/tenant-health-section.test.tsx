@@ -2,14 +2,22 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { listVendorGrantsMock, getTenantHealthMock, loadEmailsWithSyncRowMock } =
-  vi.hoisted(() => ({
-    listVendorGrantsMock: vi.fn(),
-    getTenantHealthMock: vi.fn(),
-    loadEmailsWithSyncRowMock: vi.fn(),
-  }));
+const {
+  listVendorGrantsMock,
+  vendorIdsByEmailMock,
+  getTenantHealthMock,
+  loadEmailsWithSyncRowMock,
+} = vi.hoisted(() => ({
+  vendorIdsByEmailMock: vi.fn(),
+  listVendorGrantsMock: vi.fn(),
+  getTenantHealthMock: vi.fn(),
+  loadEmailsWithSyncRowMock: vi.fn(),
+}));
 
-vi.mock("@/lib/admin", () => ({ listVendorGrants: listVendorGrantsMock }));
+vi.mock("@/lib/admin", () => ({
+  listVendorGrants: listVendorGrantsMock,
+  vendorIdsByEmail: vendorIdsByEmailMock,
+}));
 vi.mock("@/lib/entitlements/store", () => ({
   loadEmailsWithSyncRow: loadEmailsWithSyncRowMock,
 }));
@@ -50,6 +58,7 @@ const PRINTKIT = {
 describe("TenantHealthSection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vendorIdsByEmailMock.mockResolvedValue({ "a@x.sg": "vendor-a" });
     listVendorGrantsMock.mockResolvedValue([
       {
         email: "a@x.sg",
@@ -94,8 +103,10 @@ describe("TenantHealthSection", () => {
     expect(getTenantHealthMock).toHaveBeenCalledWith(PRODUCTS, [
       { email: "a@x.sg", kits: ["qkit", "paykit"] },
     ]);
+    expect(vendorIdsByEmailMock).toHaveBeenCalledTimes(1);
+    expect(vendorIdsByEmailMock).toHaveBeenCalledWith(["a@x.sg"]);
     const link = screen.getByRole("link", { name: "a@x.sg" });
-    expect(link).toHaveAttribute("href", "/admin/vendors/a%40x.sg");
+    expect(link).toHaveAttribute("href", "/admin/vendors/vendor-a");
 
     const row = link.closest("tr");
     expect(row).not.toBeNull();

@@ -134,13 +134,10 @@ test.describe("authed areas", () => {
     // instance (migration + grants + recordAudit + listActivity),
     // not just the mocked unit coverage.
     await page.goto("/admin/activity");
-    // The row's link, so the Action filter's hidden options are not matched.
+    // This vendor never signed up, so there is no page to link to. `span`, so
+    // the Action filter's hidden options are not matched.
     await expect(
-      page
-        .locator(
-          `main a[href="/admin/vendors/${encodeURIComponent(vendorEmail)}"]`,
-        )
-        .first(),
+      page.locator("main span").filter({ hasText: vendorEmail }).first(),
     ).toBeVisible();
   });
 
@@ -162,7 +159,9 @@ test.describe("authed areas", () => {
         name: `Revoke ${TEST_KIT_SLUG} from ${vendorEmail}`,
       }),
     ).toBeVisible();
+    // A saved email address still opens the page, at its id.
     await page.goto(`/admin/vendors/${encodeURIComponent(vendorEmail)}`);
+    await expect(page).toHaveURL(/\/admin\/vendors\/[0-9a-f-]{36}$/);
 
     await page.getByLabel("Plan").click();
     await page.getByRole("option").first().click();

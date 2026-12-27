@@ -240,3 +240,54 @@ describe("recordAudit", () => {
     consoleSpy.mockRestore();
   });
 });
+
+describe("vendorIdsByEmail", () => {
+  let vendorIdsByEmail: typeof import("@/lib/admin").vendorIdsByEmail;
+  beforeEach(async () => {
+    ({ vendorIdsByEmail } = await import("@/lib/admin"));
+  });
+
+  const page = (from: number) =>
+    Array.from({ length: 1000 }, (_, i) => ({
+      id: `id-${from + i}`,
+      email: `v${from + i}@example.com`,
+    }));
+
+  it("resolves addresses past 1,000 accounts in one directory pass", async () => {
+    listUsersMock
+      .mockResolvedValueOnce({ data: { users: page(0) }, error: null })
+      .mockResolvedValueOnce({
+        data: { users: [{ id: "late", email: "Late@Example.com" }] },
+        error: null,
+      });
+
+    expect(
+      await vendorIdsByEmail(["V7@example.com", "late@example.com"]),
+    ).toEqual({ "v7@example.com": "id-7", "late@example.com": "late" });
+    expect(listUsersMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves an address with no account out", async () => {
+    listUsersMock
+      .mockResolvedValueOnce({ data: { users: page(0) }, error: null })
+      .mockResolvedValueOnce({ data: { users: [] }, error: null });
+
+    expect(await vendorIdsByEmail(["ghost@example.com"])).toEqual({});
+  });
+
+  it("does not read the directory for no addresses", async () => {
+    expect(await vendorIdsByEmail([])).toEqual({});
+    expect(listUsersMock).not.toHaveBeenCalled();
+  });
+
+  it("throws rather than report no account when the read fails", async () => {
+    listUsersMock.mockResolvedValue({
+      data: { users: [] },
+      error: { message: "down" },
+    });
+
+    await expect(vendorIdsByEmail(["a@example.com"])).rejects.toThrow(
+      "list users: down",
+    );
+  });
+});

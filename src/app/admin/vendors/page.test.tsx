@@ -10,6 +10,7 @@ vi.mock("@/lib/team", () => ({ requireMerqoTeam: requireMerqoTeamMock }));
 vi.mock("@/lib/admin", () => ({
   listVendorGrants: vi.fn().mockResolvedValue([]),
   listProducts: vi.fn().mockResolvedValue([]),
+  vendorIdsByEmail: vi.fn().mockResolvedValue({}),
 }));
 vi.mock("@/lib/entitlements/store", () => ({
   FOUNDER_CAP: 20,

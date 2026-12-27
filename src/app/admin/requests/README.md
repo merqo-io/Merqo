@@ -10,7 +10,7 @@ resolves a request by making the change on the vendor page, or declines it.
 
 - `page.tsx`: `RequestsPage` (`revalidate = 0`, team-gated). Lists pending
   requests oldest first with kind, vendor email, requested plan and note. Each
-  row links to `/admin/vendors/<email>?request=<id>` (the vendor page prefills
+  row links to `/admin/vendors/<user id>?request=<id>` (the vendor page prefills
   the plan and resolves the request when the change is saved) and has a Decline
   control.
 - `page.test.tsx`: empty state, a request row with its links, an unresolved
