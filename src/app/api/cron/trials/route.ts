@@ -46,10 +46,22 @@ export async function GET(request: Request): Promise<Response> {
       console.error("renewal reminders failed", err);
       return { error: "Reminders failed" };
     });
-    return NextResponse.json(
-      { ...sweep, canceledAtPeriodEnd, reminders, renewalReminders },
-      { headers: NO_STORE },
-    );
+    const summary = {
+      ...sweep,
+      canceledAtPeriodEnd,
+      reminders,
+      renewalReminders,
+    };
+    // A skipped reminder run still answers 200, so the log level is what flags it.
+    const problem =
+      sweep.unavailable > 0 ||
+      canceledAtPeriodEnd === null ||
+      [reminders, renewalReminders].some(
+        (r) => "error" in r || r.failed > 0 || r.skipped !== undefined,
+      );
+    const log = problem ? console.error : console.warn;
+    log("trials cron finished", JSON.stringify(summary));
+    return NextResponse.json(summary, { headers: NO_STORE });
   } catch (err) {
     console.error("trials cron failed", err);
     return NextResponse.json(
