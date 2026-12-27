@@ -10,6 +10,7 @@ placed their first order. Scheduled at 02:00 UTC in `vercel.json`.
 - `route.ts`: `GET`. Rejects with 401 unless the `Authorization` header equals
   `Bearer ${CRON_SECRET}` (constant-time compare; an unset secret rejects
   everything). Otherwise runs `runTrialSweep()`, then `closeLapsedCancellations()` (flips subscriptions cancelled at period end whose period is over to `canceled`, so SQL readers of `status = 'active'` agree; a failure returns `canceledAtPeriodEnd: null` and does not stop the run), then the trial reminders and the plan renewal reminders, and returns the sweep counts with `canceledAtPeriodEnd`, `reminders` and `renewalReminders`.
+  Each completed run logs that same object (counts only) on one `trials cron finished` line: `console.error` when a vendor was `unavailable`, `canceledAtPeriodEnd` is `null`, or a reminder run has `error`, `failed > 0` or `skipped`; `console.warn` otherwise.
   The sweep looks up at most 25 vendors per run, one at a time, to stay under
   QKit's per-IP rate limit.
 - `route.test.ts`: auth, error handling and reminder isolation.

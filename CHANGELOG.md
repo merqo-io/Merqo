@@ -12,6 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The daily trials cron logs its summary (`trials cron finished`), at error level when a step failed or reminders were skipped.
 - Fixed: the heading on the Profile page no longer touches the form below it.
 - Fixed: the Telegram alerts card on the Profile page sits in a column like the other cards, and its disconnect dialog now says your own alerts stop.
 - The vendor dashboard is now an Overview: today's sales across QKit and PayKit (PayKit refunds taken off), setup steps before the first sale, one To do list (which replaces "Needs your attention"), coming bookings, then the kit cards. The nav and tab title read "Overview", and the page streams in while the kits answer.
