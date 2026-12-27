@@ -52,7 +52,11 @@ Also, where relevant:
 
 - Find the root cause (code path, policy gap, leaked secret, compromised account) and fix it in a PR with a test.
 - Run the schema drift check to confirm no stray grants, policies or functions remain.
-- Restore data from Supabase backups only if data was altered or deleted; confirm the restore point first.
+- Restore data only if it was altered or deleted; confirm the restore point first. The production project is on the Supabase Free plan, which has no backups. Ours come from the private repo `merqo-io/db-backups`:
+  - A GitHub Actions job runs daily at 19:17 UTC (03:17 Singapore; GitHub may start it late). It dumps the production database, encrypts the dump to an age public key, checks that it restores and keeps it as a GitHub Actions artifact for 30 days. First successful production run: 2026-12-27.
+  - Only the owner holds the private key (in a password manager).
+  - Up to a day of data can be lost. Storage files (images, payment proofs), auth settings and API keys are not covered. Staging is not backed up.
+  - Restore into a new Supabase project, following the README of `merqo-io/db-backups`. A restore into a hosted Supabase project has not been practised yet.
 - Redeploy from a known-good commit. Confirm `/admin/products` is green and each kit's smoke path works.
 - Keep old secrets revoked, not just replaced.
 
