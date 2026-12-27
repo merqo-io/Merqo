@@ -8,7 +8,7 @@ import {
   type AdminActivityPageProps,
 } from "@merqo/ui";
 import { listActivity } from "@/lib/admin-activity";
-import { admin, LEGACY_ACTIONS } from "@/lib/admin-manifest";
+import { admin, FILTER_ACTIONS } from "@/lib/admin-manifest";
 import { requireMerqoTeam } from "@/lib/team";
 
 export const revalidate = 0;
@@ -45,19 +45,29 @@ export default async function AdminActivityLogPage({
   await requireMerqoTeam();
   const params = await searchParams;
   const state = parseAdminActivityParams(params, admin, {
-    legacyActions: LEGACY_ACTIONS,
+    legacyActions: FILTER_ACTIONS,
     vendorFilter: true,
   });
   const hideViews = params.views !== "show";
   const result = await listActivity(state, { hideViews });
-  // Page one, since hiding changes how many pages there are.
-  const unpaged = adminActivityHref(PATH, state, {});
-  const Box = hideViews ? SquareCheck : Square;
+  // Filtering for view events by name lists them, whatever the URL asks.
+  const byName = state.action === "view_vendor";
+  const hiding = hideViews && !byName;
+  // Page one, since hiding changes how many pages there are. Turning hiding on
+  // drops a filter that would override it.
+  const toggled = hiding
+    ? withViews(adminActivityHref(PATH, state, {}))
+    : adminActivityHref(
+        PATH,
+        { ...state, action: byName ? null : state.action },
+        {},
+      );
+  const Box = hiding ? SquareCheck : Square;
 
   return (
     <AdminActivityPage
       manifest={admin}
-      legacyActions={LEGACY_ACTIONS}
+      legacyActions={FILTER_ACTIONS}
       state={state}
       result={result}
       vendorName={result?.vendorName}
@@ -66,12 +76,12 @@ export default async function AdminActivityLogPage({
         <>
           Dates are Singapore days.
           <Link
-            href={hideViews ? withViews(unpaged) : unpaged}
+            href={toggled}
             className="flex min-h-11 w-fit items-center gap-2 font-medium text-foreground"
           >
             <Box className="size-4" aria-hidden="true" />
             Hide view events
-            <span className="sr-only">{hideViews ? ", on" : ", off"}</span>
+            <span className="sr-only">{hiding ? ", on" : ", off"}</span>
           </Link>
         </>
       }

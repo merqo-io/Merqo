@@ -27,7 +27,7 @@ function answer(result: Record<string, unknown>) {
   const query: Record<string, unknown> = {
     then: (resolve: (value: unknown) => void) => resolve(result),
   };
-  for (const name of ["select", "or", "eq", "neq", "gte", "lt", "order"]) {
+  for (const name of ["select", "or", "in", "neq", "gte", "lt", "order"]) {
     query[name] = (...args: unknown[]) => {
       calls.push([name, ...args]);
       return query;
@@ -92,7 +92,7 @@ describe("listActivity", () => {
       SHOWN,
     );
 
-    expect(named("eq")).toEqual([["eq", "action", "record_payment"]]);
+    expect(named("in")).toEqual([["in", "action", ["record_payment"]]]);
     expect(named("gte")).toEqual([
       ["gte", "created_at", "2026-07-31T16:00:00.000Z"],
     ]);
@@ -193,8 +193,47 @@ describe("listActivity", () => {
     expect(entry.actor).toBe("team@merqo.io");
     expect(entry.detail).toBe("Plan: pro, Price: $12.00");
     expect(entry.reason).toBe("Asked by [email] on [number]");
-    expect(entry.target).toBe("View vendor");
+    expect(entry.target).toBe("shop@vendor.sg");
     expect(entry.targetHref).toBe("/admin/vendors/shop%40vendor.sg");
+  });
+
+  it.each([
+    ["paid 2026-12-27", "paid 2026-12-27"],
+    ["call 9123.4567", "call [number]"],
+    ["call +65 9123 4567", "call [number]"],
+    ["2026-12-27 9123-4567", "2026-12-27 [number]"],
+    [
+      "order 12345678-1234-4123-8123-123456789012",
+      "order 12345678-1234-4123-8123-123456789012",
+    ],
+    ["refunded $12345678", "refunded $12345678"],
+    ["refunded SGD 1,234,567.50", "refunded SGD 1,234,567.50"],
+    ["refunded 1234567.50", "refunded 1234567.50"],
+    ["uen 201912345A", "uen [number]"],
+  ])("masks only contact numbers in the reason %s", async (reason, shown) => {
+    answer({ data: [row({ detail: { reason } })], count: 1, error: null });
+
+    const [entry] = (await listActivity(STATE, SHOWN))!.rows;
+
+    expect(entry.reason).toBe(shown);
+  });
+
+  it("filters and labels a retired name with its capability", async () => {
+    answer({
+      data: [row({ action: "resolve_support_message" })],
+      count: 1,
+      error: null,
+    });
+
+    const result = await listActivity(
+      { ...STATE, action: "merqo.support.resolve" },
+      SHOWN,
+    );
+
+    expect(named("in")).toEqual([
+      ["in", "action", ["merqo.support.resolve", "resolve_support_message"]],
+    ]);
+    expect(result?.rows[0].action).toBe("merqo.support.resolve");
   });
 
   it("names a vendor target from its account", async () => {

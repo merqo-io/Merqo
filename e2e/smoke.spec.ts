@@ -134,7 +134,7 @@ test.describe("authed areas", () => {
     // instance (migration + grants + recordAudit + listActivity),
     // not just the mocked unit coverage.
     await page.goto("/admin/activity");
-    // The log links to the vendor without printing the stored address.
+    // The row's link, so the Action filter's hidden options are not matched.
     await expect(
       page
         .locator(

@@ -63,3 +63,16 @@ export const LEGACY_ACTIONS: AdminLegacyAction[] = [
   { name: "upgrade_subscription", label: "Upgraded subscription" },
   { name: "view_vendor", label: "Viewed vendor" },
 ];
+
+/**
+ * Retired names that now mean a capability: the log shows and filters both under
+ * the capability, so the filter does not offer the same thing twice.
+ */
+export const ACTION_ALIASES: Partial<Record<string, string>> = {
+  resolve_support_message: "merqo.support.resolve",
+};
+
+/** The retired names the Activity filter still offers on their own. */
+export const FILTER_ACTIONS = LEGACY_ACTIONS.filter(
+  ({ name }) => !ACTION_ALIASES[name],
+);

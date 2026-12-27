@@ -7,6 +7,7 @@ import {
   type AuditLogEntry,
 } from "@merqo/ui/admin";
 import { z } from "zod";
+import { ACTION_ALIASES } from "@/lib/admin-manifest";
 import { adminEmailsById } from "@/lib/admin-read";
 import { createServiceClient } from "@/lib/supabase/server";
 import type { AdminAudit, Json } from "@/lib/types";
@@ -91,12 +92,41 @@ function summarise(detail: Detail): string {
   }).join(", ");
 }
 
+// Digit runs that are not contact details, split out before numbers are masked.
+const KEPT = new RegExp(
+  `(${[
+    // UUIDs
+    /(?<![\da-f])[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?![\da-f])/,
+    // ISO dates
+    /(?<!\d)20\d\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?!\d)/,
+    // Money with a currency sign
+    /(?:\$|\bSGD ?)\d+(?:,\d{3})*(?:\.\d{1,2})?/,
+    // Money with cents
+    /(?<![\d.,])\d+(?:,\d{3})*\.\d{2}(?!\.?\d)/,
+  ]
+    .map((pattern) => pattern.source)
+    .join("|")})`,
+  "i",
+);
+
 // A reason is typed freely by staff, and audit rows cannot be edited.
 function redact(reason: string): string {
-  return reason
-    .replaceAll(/[^\s,;]+/g, (word) => (word.includes("@") ? "[email]" : word))
-    .replaceAll(/\b[TSR]\d{2}[A-Z]{2}\d{4}[A-Z]\b/gi, "[number]")
-    .replaceAll(/\+?\d(?:[\s-]?\d){6,}[A-Z]?/gi, "[number]");
+  return (
+    reason
+      .replaceAll(/[^\s,;]+/g, (word) =>
+        word.includes("@") ? "[email]" : word,
+      )
+      // Splitting on one capture group puts the kept spans at the odd indexes.
+      .split(KEPT)
+      .map((part, index) =>
+        index % 2
+          ? part
+          : part
+              .replaceAll(/\b[TSR]\d{2}[A-Z]{2}\d{4}[A-Z]\b/gi, "[number]")
+              .replaceAll(/\+?\d(?:[\s.-]?\d){6,}[A-Z]?/gi, "[number]"),
+      )
+      .join("")
+  );
 }
 
 const vendorPage = (email: string) =>
@@ -111,9 +141,11 @@ function targetOf(
     const href = VENDOR_TARGET.has(row.action) ? vendorPage(account) : null;
     return { target: account, href };
   }
-  // Linked without printing the address the row stored.
-  if (!TEAM_ACTIONS.has(row.action) && typeof detail.email === "string") {
-    return { target: "View vendor", href: vendorPage(detail.email) };
+  // The row names the vendor itself: their page is gone once the last kit is
+  // revoked. Only a value shaped like an address is printed.
+  const stored = z.email().safeParse(detail.email);
+  if (!TEAM_ACTIONS.has(row.action) && stored.success) {
+    return { target: stored.data, href: vendorPage(stored.data) };
   }
   return { target: row.target_id, href: null };
 }
@@ -140,6 +172,7 @@ async function toEntries(
     );
     const entry = adminAuditEntry({
       ...row,
+      action: ACTION_ALIASES[row.action] ?? row.action,
       actor: emails.get(row.admin_id),
       target,
       summary: summarise(detail),
@@ -173,6 +206,12 @@ function vendorFilter(vendor: string, email: string | null): string {
   return filters.join(",");
 }
 
+/** Every name the audit log holds for one filter choice. */
+const storedNames = (action: string) => [
+  action,
+  ...Object.keys(ACTION_ALIASES).filter((k) => ACTION_ALIASES[k] === action),
+];
+
 /**
  * One newest-first page of the audit log, filtered and counted in SQL, or null
  * when it cannot be read. A vendor value that is not a UUID gives no rows,
@@ -202,7 +241,9 @@ export async function listActivity(
     const matching = (options: { count: "exact"; head?: boolean }) => {
       let query = service.from("admin_audit").select(COLUMNS, options);
       if (vendor) query = query.or(vendorFilter(vendor, email));
-      if (state.action) query = query.eq("action", state.action);
+      if (state.action) {
+        query = query.in("action", storedNames(state.action));
+      }
       // Asking for view events by name outranks hiding them.
       if (hideViews && state.action !== VIEW_ACTION) {
         query = query.neq("action", VIEW_ACTION);

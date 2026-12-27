@@ -20,7 +20,7 @@ const ENTRY = {
   id: "a1",
   actor: "team@merqo.io",
   action: "grant_kit_access",
-  target: "View vendor",
+  target: "shop@vendor.sg",
   detail: "Kit: qkit",
   reason: null,
   outcome: null,
@@ -81,6 +81,26 @@ describe("AdminActivityLogPage", () => {
       "/admin/activity?views=show",
     );
     expect(document.querySelector('input[name="views"]')).toHaveValue("show");
+  });
+
+  it("says view events are shown when filtering for them", async () => {
+    await show({ action: "view_vendor" });
+
+    expect(toggle()).toHaveAccessibleName("Hide view events, off");
+    expect(toggle()).toHaveAttribute("href", "/admin/activity");
+  });
+
+  it("offers one choice for resolving a support message", async () => {
+    listActivityMock.mockResolvedValue({ rows: [ENTRY], total: 1 });
+
+    await show();
+
+    expect(
+      screen.getByRole("option", { name: "Resolve support message" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("option", { name: "Resolved support message" }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows the shared failed state", async () => {

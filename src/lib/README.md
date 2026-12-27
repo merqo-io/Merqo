@@ -18,7 +18,7 @@ action; `requireTeamMember()` is the membership-only check the `/mfa` page uses.
 `nonce-prefixes.ts` lists the routes that get a nonce CSP; `proxy.ts` hands them to the shared `createProxy`, which builds the CSP source lists. The root layout takes `themeProps` from `@merqo/ui/next`.
 
 `products.ts`, `support.ts` and `vendor-feedback.ts` read console data. Registry secrets remain server-side. `admin.ts` owns the
-best-effort audit writer and recent-entry read; an audit failure is not proof
+best-effort audit writer; an audit failure is not proof
 that the primary mutation failed.
 `products.ts` exposes `listLiveProducts()` (status `live`, grantable kits) `listPushOnlyProducts()` (`push_only`, i.e. PrintKit, for activity and tenant health) and `listEntitlementTargets()` (`live` plus `push_only`, for entitlement pushes only).
 
