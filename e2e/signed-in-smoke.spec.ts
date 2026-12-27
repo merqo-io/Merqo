@@ -15,12 +15,17 @@ test.describe("signed-in render smoke", () => {
       process.env.MERQO_E2E_ADDABLE_EMAIL ?? "e2e-addable@merqo.test";
     // Dynamic: Playwright loads specs as CJS and the helper is ESM-only.
     const { renderSmoke } = await import("@merqo/ui/testing");
+    // An email address redirects from inside the page, so wait for it to land:
+    // a redirect still pending would abort the next navigation.
+    await page.goto(`/admin/vendors/${encodeURIComponent(addable)}`);
+    await page.waitForURL(/\/admin\/vendors\/[0-9a-f-]{36}$/);
+    const vendorPage = new URL(page.url()).pathname;
     const failures = await renderSmoke(page, [
       "/dashboard",
       "/profile",
       "/admin",
       "/admin/vendors",
-      `/admin/vendors/${encodeURIComponent(addable)}`,
+      vendorPage,
       "/admin/requests",
       "/admin/products",
       "/admin/team",
