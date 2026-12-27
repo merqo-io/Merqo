@@ -12,6 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Bumped `@merqo/ui` from 0.85.0 to 0.85.1: the Terms and Privacy Policy are version 2026-12-27, which discloses that GitHub stores the encrypted database backups and corrects brand casing.
 - The daily trials cron logs its summary (`trials cron finished`), at error level when a step failed or reminders were skipped.
 - Fixed: the heading on the Profile page no longer touches the form below it.
 - Fixed: the Telegram alerts card on the Profile page sits in a column like the other cards, and its disconnect dialog now says your own alerts stop.

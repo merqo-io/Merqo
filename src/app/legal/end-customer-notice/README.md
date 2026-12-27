@@ -11,6 +11,7 @@ and its `/privacy` command.
 
 - `page.tsx` — one-line Server Component rendering `@merqo/ui`'s
   `LegalDocument` with `doc="end-customer-notice"`.
+- `page.test.tsx` — checks that the shared notice renders, by its "Who merqo is" heading.
 
 ## Connectivity
 

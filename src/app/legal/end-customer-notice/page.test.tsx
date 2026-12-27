@@ -6,6 +6,6 @@ import EndCustomerNoticePage from "./page";
 describe("EndCustomerNoticePage", () => {
   it("renders the end-customer notice via LegalDocument", () => {
     render(<EndCustomerNoticePage />);
-    expect(screen.getByText("Who Merqo is")).toBeInTheDocument();
+    expect(screen.getByText("Who merqo is")).toBeInTheDocument();
   });
 });
