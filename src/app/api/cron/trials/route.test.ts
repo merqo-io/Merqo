@@ -24,7 +24,9 @@ const call = (authorization?: string) =>
 
 describe("GET /api/cron/trials", () => {
   beforeEach(() => {
+    vi.restoreAllMocks();
     vi.clearAllMocks();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
     vi.stubEnv("CRON_SECRET", "s3cret");
     runTrialSweep.mockResolvedValue({ checked: 2, started: 1 });
     runTrialReminders.mockResolvedValue({ due: 1, sent: 1, failed: 0 });
@@ -91,6 +93,59 @@ describe("GET /api/cron/trials", () => {
       reminders: { due: 1 },
       renewalReminders: { error: "Reminders failed" },
     });
+  });
+
+  it("logs one summary line for a clean run", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const error = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const body = await (await call("Bearer s3cret")).json();
+    expect(warn.mock.calls).toEqual([
+      ["trials cron finished", JSON.stringify(body)],
+    ]);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "a vendor the sweep could not check",
+      () => runTrialSweep.mockResolvedValue({ checked: 1, unavailable: 1 }),
+    ],
+    [
+      "cancellations not closed",
+      () => closeLapsedCancellations.mockRejectedValue(new Error("boom")),
+    ],
+    [
+      "a reminder run that threw",
+      () => runTrialReminders.mockRejectedValue(new Error("boom")),
+    ],
+    [
+      "a failed send",
+      () =>
+        runRenewalReminders.mockResolvedValue({ due: 1, sent: 0, failed: 1 }),
+    ],
+    [
+      "skipped reminders",
+      () =>
+        runRenewalReminders.mockResolvedValue({
+          due: 0,
+          sent: 0,
+          failed: 0,
+          skipped: "email_not_configured",
+        }),
+    ],
+  ])("logs the summary as an error for %s", async (_name, arrange) => {
+    arrange();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const error = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const body = await (await call("Bearer s3cret")).json();
+    expect(
+      error.mock.calls.filter(([m]) => m === "trials cron finished"),
+    ).toEqual([["trials cron finished", JSON.stringify(body)]]);
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it("reports a failed sweep as 500", async () => {

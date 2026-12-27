@@ -84,6 +84,19 @@ describe("VendorTelegramConnect", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
+  it("connected: the dialog says the vendor's own alerts stop", async () => {
+    const user = userEvent.setup();
+    render(<VendorTelegramConnect connected={true} />);
+
+    await user.click(screen.getByRole("button", { name: /disconnect/i }));
+
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent(
+      "You stop getting alerts about your shop on Telegram. You can connect again later.",
+    );
+    expect(dialog).not.toHaveTextContent("Customers stop");
+  });
+
   it("connected: disconnecting calls the action and refreshes on success", async () => {
     disconnectVendorTelegram.mockResolvedValue({ success: true });
     render(<VendorTelegramConnect connected={true} />);

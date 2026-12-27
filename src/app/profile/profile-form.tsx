@@ -5,6 +5,7 @@ import { AvatarSection } from "./avatar-section";
 import { PasswordSection } from "./password-section";
 import { DisplayNameSection } from "./display-name-section";
 import { SocialLinksSection } from "./social-links-section";
+import { VendorTelegramConnect } from "./vendor-telegram-connect";
 interface Props {
   stallName: string;
   displayName: string;
@@ -12,6 +13,7 @@ interface Props {
   vendorId: string;
   avatarUrl: string | null;
   socialLinks: SocialLinks;
+  telegramConnected?: boolean;
 }
 export function ProfileForm({
   stallName,
@@ -20,6 +22,7 @@ export function ProfileForm({
   vendorId,
   avatarUrl,
   socialLinks,
+  telegramConnected = false,
 }: Props) {
   return (
     <TwoColumnSections
@@ -34,6 +37,7 @@ export function ProfileForm({
         <>
           <DisplayNameSection displayName={displayName} />
           <SocialLinksSection socialLinks={socialLinks} />
+          <VendorTelegramConnect connected={telegramConnected} />
         </>
       }
     />
