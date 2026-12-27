@@ -18,7 +18,7 @@ vi.mock("@/lib/metrics-client", () => ({ fetchProductMetrics: mocks.metrics }));
 vi.mock("@/app/admin/support-message-row", () => ({
   SupportMessageRow: () => <span>Support request</span>,
 }));
-import Overview from "@/app/admin/page";
+import Overview from "@/app/admin/(overview)/page";
 vi.mock("@/app/admin/products/tenant-health-section", () => ({
   TenantHealthSection: () => null,
 }));

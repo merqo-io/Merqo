@@ -35,7 +35,7 @@ vi.mock("@/lib/metrics-client", () => ({
 vi.mock("@/lib/tenant-health", () => ({
   getTenantHealth: getTenantHealthMock,
 }));
-vi.mock("./actions", () => ({ resolveSupportMessageAction: vi.fn() }));
+vi.mock("../actions", () => ({ resolveSupportMessageAction: vi.fn() }));
 
 import AdminOverviewPage, { metadata } from "./page";
 
@@ -162,6 +162,9 @@ describe("needs attention", () => {
   });
 
   it("shows open support messages with a resolve button", async () => {
+    listVendorGrantsMock.mockResolvedValue([
+      { email: "help1@x.sg", kits: [kit("qkit", "active")] },
+    ]);
     listOpenSupportMessagesMock.mockResolvedValue([message(1)]);
 
     await show();
@@ -252,6 +255,141 @@ describe("needs attention", () => {
     ).toBeInTheDocument();
     expect(
       screen.queryByText("Nothing needs attention."),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("attention never gives a false all-clear", () => {
+  const notAllClear = () =>
+    expect(
+      screen.queryByText("Nothing needs attention."),
+    ).not.toBeInTheDocument();
+
+  it("names each kit whose upgrade requests could not be read", async () => {
+    listLiveProductsMock.mockResolvedValue([
+      PRODUCT,
+      { slug: "loopkit", name: "LoopKit" },
+    ]);
+    fetchProductMetricsMock.mockImplementation(async (p: { slug: string }) =>
+      p.slug === "qkit" ? reporting() : DOWN,
+    );
+
+    await show();
+
+    expect(
+      screen.getByRole("link", {
+        name: "LoopKit: upgrade requests could not be loaded",
+      }),
+    ).toHaveAttribute("href", "/admin/requests");
+    expect(
+      screen.queryByText(/Queue Kit: upgrade requests/),
+    ).not.toBeInTheDocument();
+    notAllClear();
+  });
+
+  it("names every kit when all are down", async () => {
+    listLiveProductsMock.mockResolvedValue([
+      PRODUCT,
+      { slug: "loopkit", name: "LoopKit" },
+    ]);
+    fetchProductMetricsMock.mockResolvedValue(DOWN);
+
+    await show();
+
+    expect(
+      screen.getAllByRole("link", {
+        name: /upgrade requests could not be loaded$/,
+      }),
+    ).toHaveLength(2);
+    notAllClear();
+  });
+
+  it.each([
+    [1, "Could not check 1 vendor"],
+    [2, "Could not check 2 vendors"],
+  ])("says %i vendor(s) could not be checked", async (n, name) => {
+    getTenantHealthMock.mockResolvedValue(
+      Array.from({ length: n }, (_, i) => ({
+        email: `u${i}@x.sg`,
+        worst: "unknown",
+        perKit: [],
+      })),
+    );
+
+    await show();
+
+    expect(screen.getByRole("link", { name })).toHaveAttribute(
+      "href",
+      "/admin/products",
+    );
+    notAllClear();
+  });
+
+  it("does not link a support sender who has no vendor grant", async () => {
+    listOpenSupportMessagesMock.mockResolvedValue([message(1)]);
+
+    await show();
+
+    expect(screen.getByText("help1@x.sg")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "help1@x.sg" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("links a sender to the granted email whatever its case", async () => {
+    listVendorGrantsMock.mockResolvedValue([
+      { email: "Help1@X.sg", kits: [kit("qkit", "active")] },
+    ]);
+    listOpenSupportMessagesMock.mockResolvedValue([message(1)]);
+
+    await show();
+
+    expect(screen.getByRole("link", { name: "help1@x.sg" })).toHaveAttribute(
+      "href",
+      "/admin/vendors/Help1%40X.sg",
+    );
+  });
+
+  it("keeps every support message resolvable when attention cannot load", async () => {
+    listVendorGrantsMock.mockRejectedValue(new Error("boom"));
+    listOpenSupportMessagesMock.mockResolvedValue([message(1), message(2)]);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await show();
+
+    expect(
+      screen.getByRole("heading", { name: "Open support messages" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Resolve" })).toHaveLength(2);
+    expect(
+      screen.queryByRole("link", { name: "help1@x.sg" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("push-only registry", () => {
+  it("logs a failed read and says some kits are missing", async () => {
+    listPushOnlyProductsMock.mockRejectedValue(new Error("boom"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await show();
+
+    expect(
+      screen.getByText("Some kits could not be loaded."),
+    ).toBeInTheDocument();
+    expect(log).toHaveBeenCalledWith(
+      "admin overview: push-only registry read failed",
+      "boom",
+    );
+    expect(
+      screen.getByRole("heading", { name: "Queue Kit" }),
+    ).toBeInTheDocument();
+  });
+
+  it("says nothing when the read works", async () => {
+    await show();
+    expect(
+      screen.queryByText("Some kits could not be loaded."),
     ).not.toBeInTheDocument();
   });
 });

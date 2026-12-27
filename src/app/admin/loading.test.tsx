@@ -4,9 +4,10 @@ import { describe, it, expect } from "vitest";
 import AdminLoading from "./loading";
 
 describe("AdminLoading", () => {
-  it("renders the shared overview skeleton at the shared width", () => {
+  it("is a neutral skeleton at the shared width, naming no page", () => {
     const { container } = render(<AdminLoading />);
-    expect(screen.getAllByRole("status")).not.toHaveLength(0);
-    expect(container.querySelector(".max-w-screen-2xl")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveClass("max-w-screen-2xl");
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    expect(container).not.toHaveTextContent("Overview");
   });
 });

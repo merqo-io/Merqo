@@ -1,5 +1,5 @@
 import type { AdminOverviewProps } from "@merqo/ui";
-import type { VendorGrant } from "@/lib/vendor-grants";
+import { findVendorGrant, type VendorGrant } from "@/lib/vendor-grants";
 import type { OpenSupportMessage } from "@/lib/support";
 import type { TenantHealthRow } from "@/lib/tenant-health";
 import type { MetricsResult } from "@/lib/metrics-client";
@@ -62,6 +62,8 @@ export function attentionItems({
 }): Item[] {
   const names = new Map(products.map((p) => [p.slug, p.name]));
   const flagged = tenantHealth.filter((r) => r.worst === "attention");
+  // A vendor whose every check failed may be in trouble, so it is not all clear.
+  const unchecked = tenantHealth.filter((r) => r.worst === "unknown").length;
   const waitlisted = grants
     .map((g) => ({
       email: g.email,
@@ -79,6 +81,15 @@ export function attentionItems({
         href: "/admin/products",
       }),
     ),
+    ...(unchecked > 0
+      ? [
+          {
+            id: "health-unchecked",
+            title: `Could not check ${plural(unchecked, "vendor")}`,
+            href: "/admin/products",
+          },
+        ]
+      : []),
     ...preview(
       waitlisted,
       (v) => ({
@@ -95,29 +106,39 @@ export function attentionItems({
     ),
     ...preview(
       support,
-      (m) => ({
-        id: `support-${m.id}`,
-        title: m.email ?? "Unknown",
-        href: m.email ? vendorHref(m.email) : undefined,
-        detail: <SupportMessageRow message={m} />,
-      }),
+      (m) => {
+        // The vendor page is not found for a sender without a grant.
+        const grant = m.email ? findVendorGrant(grants, m.email) : null;
+        return {
+          id: `support-${m.id}`,
+          title: m.email ?? "Unknown",
+          href: grant ? vendorHref(grant.email) : undefined,
+          detail: <SupportMessageRow message={m} />,
+        };
+      },
       (n) => ({
         id: "support-more",
         title: plural(n, "more support message"),
         href: "#support",
       }),
     ),
-    ...results.flatMap((r, i) =>
-      r.ok && r.data.pending_upgrade_requests > 0
-        ? [
-            {
-              id: `upgrades-${products[i].slug}`,
-              title: `${products[i].name} upgrades`,
-              href: "/admin/requests",
-              detail: `${plural(r.data.pending_upgrade_requests, "upgrade request")} waiting.`,
-            },
-          ]
-        : [],
-    ),
+    ...results.flatMap((r, i): Item[] => {
+      const { slug, name } = products[i];
+      const row = { id: `upgrades-${slug}`, href: "/admin/requests" };
+      if (!r.ok) {
+        return [
+          { ...row, title: `${name}: upgrade requests could not be loaded` },
+        ];
+      }
+      const waiting = r.data.pending_upgrade_requests;
+      if (waiting === 0) return [];
+      return [
+        {
+          ...row,
+          title: `${name} upgrades`,
+          detail: `${plural(waiting, "upgrade request")} waiting.`,
+        },
+      ];
+    }),
   ];
 }

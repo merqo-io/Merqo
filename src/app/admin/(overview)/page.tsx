@@ -15,19 +15,20 @@ import { summarizeOverview, type OverviewTotals } from "@/lib/overview";
 import { classifyHealth, countHealth } from "@/lib/health";
 import { onboardingFunnel } from "@/lib/funnel";
 import { computeTrend, type Trend } from "@/lib/format";
-import { getTenantHealth } from "@/lib/tenant-health";
+import { getTenantHealth, type TenantHealthRow } from "@/lib/tenant-health";
+import type { VendorGrant } from "@/lib/vendor-grants";
 import {
   AdminOverview,
   EmptyState,
   formatMoney,
   type AdminOverviewProps,
 } from "@merqo/ui";
-import { ATTENTION_PREVIEW, attentionItems } from "./attention-items";
-import { PagedList } from "./paged-list";
-import { onboardingShortcuts } from "./onboarding-funnel";
-import { ProductGrid } from "./product-grid";
-import { StatusBanner } from "./status-banner";
-import { SupportMessageRow } from "./support-message-row";
+import { ATTENTION_PREVIEW, attentionItems } from "../attention-items";
+import { PagedList } from "../paged-list";
+import { onboardingShortcuts } from "../onboarding-funnel";
+import { ProductGrid } from "../product-grid";
+import { StatusBanner } from "../status-banner";
+import { SupportMessageRow } from "../support-message-row";
 
 export const revalidate = 0;
 
@@ -77,10 +78,16 @@ function keyNumbers(
   ];
 }
 
-function MoreSupport({ messages }: { messages: OpenSupportMessage[] }) {
+function SupportList({
+  title,
+  messages,
+}: {
+  title: string;
+  messages: OpenSupportMessage[];
+}) {
   return (
     <section id="support" className="space-y-3">
-      <h2 className="text-base font-semibold">More support messages</h2>
+      <h2 className="text-base font-semibold">{title}</h2>
       <PagedList
         className="divide-y rounded-xl border bg-card"
         pageSize={ATTENTION_PREVIEW}
@@ -146,6 +153,38 @@ function ProductPanel({
   );
 }
 
+async function readTenantHealth(
+  products: RegistryRow[] | null,
+  grants: VendorGrant[] | null,
+) {
+  if (!products || !grants) return null;
+  const vendors = grants
+    .map((g) => ({
+      email: g.email,
+      kits: g.kits.filter((k) => k.status === "active").map((k) => k.slug),
+    }))
+    .filter((v) => v.kits.length > 0);
+  return orNull("tenant health", getTenantHealth(products, vendors));
+}
+
+/** `null` when any source failed: a partial list would read as the whole one. */
+function readAttention({
+  products,
+  grants,
+  support,
+  tenantHealth,
+  results,
+}: {
+  products: RegistryRow[] | null;
+  grants: VendorGrant[] | null;
+  support: OpenSupportMessage[] | null;
+  tenantHealth: TenantHealthRow[] | null;
+  results: MetricsResult[];
+}) {
+  if (!products || !grants || !support || !tenantHealth) return null;
+  return attentionItems({ products, results, grants, support, tenantHealth });
+}
+
 export default async function AdminOverviewPage() {
   await requireMerqoTeam();
   const [products, grants, openSupport] = await Promise.all([
@@ -154,29 +193,17 @@ export default async function AdminOverviewPage() {
     orNull("support messages", listOpenSupportMessages()),
   ]);
   // Push-only kits (PrintKit) get a card but stay out of the banner and totals so the counts match /admin/products.
-  const pushOnly = await listPushOnlyProducts().catch(() => []);
+  const pushOnlyRead = await orNull(
+    "push-only registry",
+    listPushOnlyProducts(),
+  );
+  const pushOnly = pushOnlyRead ?? [];
   // Metrics run before tenant health: their fan-out of per-vendor kit calls would otherwise inflate durationMs past LAGGING_MS and flag healthy kits as lagging.
   const [results, pushOnlyResults] = await Promise.all([
     Promise.all((products ?? []).map((p) => fetchProductMetrics(p))),
     Promise.all(pushOnly.map((p) => fetchProductMetrics(p))),
   ]);
-  const tenantHealth =
-    products &&
-    grants &&
-    (await orNull(
-      "tenant health",
-      getTenantHealth(
-        products,
-        grants
-          .map((g) => ({
-            email: g.email,
-            kits: g.kits
-              .filter((k) => k.status === "active")
-              .map((k) => k.slug),
-          }))
-          .filter((v) => v.kits.length > 0),
-      ),
-    ));
+  const tenantHealth = await readTenantHealth(products, grants);
   const totals = summarizeOverview(results);
 
   const reported =
@@ -191,31 +218,38 @@ export default async function AdminOverviewPage() {
   let metrics: AdminOverviewProps["metrics"] = null;
   if (reported) metrics = products.length === 0 ? [] : keyNumbers(totals);
 
+  const attention = readAttention({
+    products,
+    results,
+    grants,
+    support: openSupport,
+    tenantHealth,
+  });
+  // With no attention list, the section below is the only place to resolve from.
+  const listed = attention ? ATTENTION_PREVIEW : 0;
+
   return (
     <AdminOverview
       description="How every kit and vendor is doing right now."
       LinkComponent={Link}
-      attention={
-        products && grants && openSupport && tenantHealth
-          ? attentionItems({
-              products,
-              results,
-              grants,
-              support: openSupport,
-              tenantHealth,
-            })
-          : null
-      }
+      attention={attention}
       metrics={metrics}
       activity={{
         title: "Products",
         content: (
-          <ProductPanel
-            products={products}
-            results={results}
-            pushOnly={pushOnly}
-            pushOnlyResults={pushOnlyResults}
-          />
+          <div className="space-y-4">
+            {pushOnlyRead === null && (
+              <p role="alert" className="text-sm font-medium text-destructive">
+                Some kits could not be loaded.
+              </p>
+            )}
+            <ProductPanel
+              products={products}
+              results={results}
+              pushOnly={pushOnly}
+              pushOnlyResults={pushOnlyResults}
+            />
+          </div>
         ),
       }}
       shortcuts={[
@@ -225,8 +259,11 @@ export default async function AdminOverviewPage() {
         }),
       ]}
     >
-      {openSupport && openSupport.length > ATTENTION_PREVIEW && (
-        <MoreSupport messages={openSupport.slice(ATTENTION_PREVIEW)} />
+      {openSupport && openSupport.length > listed && (
+        <SupportList
+          title={attention ? "More support messages" : "Open support messages"}
+          messages={openSupport.slice(listed)}
+        />
       )}
     </AdminOverview>
   );
