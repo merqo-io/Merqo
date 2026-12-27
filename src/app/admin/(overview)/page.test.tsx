@@ -325,6 +325,21 @@ describe("attention never gives a false all-clear", () => {
     notAllClear();
   });
 
+  it.each([
+    ["in the attention list", false],
+    ["in the list shown when attention cannot load", true],
+  ])("calls a sender with no resolved email Unknown %s", async (_, failed) => {
+    if (failed) listVendorGrantsMock.mockRejectedValue(new Error("boom"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    listOpenSupportMessagesMock.mockResolvedValue([
+      { ...message(1), email: null },
+    ]);
+
+    await show();
+
+    expect(screen.getByText("Unknown")).toBeInTheDocument();
+  });
+
   it("does not link a support sender who has no vendor grant", async () => {
     listOpenSupportMessagesMock.mockResolvedValue([message(1)]);
 
