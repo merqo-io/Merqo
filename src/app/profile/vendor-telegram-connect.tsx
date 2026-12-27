@@ -30,6 +30,7 @@ export function VendorTelegramConnect({ connected }: Props) {
     return (
       <VendorTelegramSection
         connected
+        disconnectConsequence="You stop getting alerts about your shop on Telegram. You can connect again later."
         onDisconnect={async () => {
           const res = await disconnectVendorTelegram();
           if (!res.success) throw new Error(res.error);
