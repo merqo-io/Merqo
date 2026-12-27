@@ -9,6 +9,10 @@ const { updateUserMock, removeReplacedAvatarMock } = vi.hoisted(() => ({
   removeReplacedAvatarMock: vi.fn(),
 }));
 
+vi.mock("./vendor-telegram-actions", () => ({
+  mintVendorTelegramConnectToken: vi.fn(),
+  disconnectVendorTelegram: vi.fn(),
+}));
 vi.mock("./actions", () => ({
   updateStallName: vi.fn(),
   updateSocialLinks: vi.fn(),
@@ -60,9 +64,19 @@ function renderForm(avatarUrl: string | null) {
       vendorId="v1"
       socialLinks={{}}
       avatarUrl={avatarUrl}
+      telegramConnected={false}
     />,
   );
 }
+
+describe("ProfileForm Telegram card", () => {
+  it("renders the Telegram alerts card", () => {
+    renderForm(null);
+    expect(
+      screen.getByRole("button", { name: /connect telegram/i }),
+    ).toBeInTheDocument();
+  });
+});
 
 // ImageUploader gives every upload a fresh random object name, so without
 // these deletes each avatar change left the previous image in storage forever.

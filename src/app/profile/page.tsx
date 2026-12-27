@@ -13,7 +13,6 @@ import { isTrialLive, trialDaysLeft } from "@/lib/entitlements/trial";
 import { getAvatarUrl, getDisplayName } from "@/lib/account";
 import { getOrCreateVendorProfile } from "@/lib/merqo-vendor-profile";
 import { ProfileForm } from "./profile-form";
-import { VendorTelegramConnect } from "./vendor-telegram-connect";
 
 export const revalidate = 0;
 
@@ -91,12 +90,8 @@ export default async function ProfilePage() {
         vendorId={user.id}
         avatarUrl={getAvatarUrl(user)}
         socialLinks={profile.social_links}
+        telegramConnected={!!vendorTelegram}
       />
-
-      {/* Single-column slot, deliberately outside ProfileForm's own
-          TwoColumnSections shape — a narrow settings block, not a paired
-          field group (see the vendor-connect design spec). */}
-      <VendorTelegramConnect connected={!!vendorTelegram} />
     </div>
   );
 }
