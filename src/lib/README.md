@@ -6,7 +6,7 @@ require the caller to establish the relevant authorization first.
 
 ## Authorization and persistence
 
-`team.ts` and `admin.ts` establish team access and support the operator console.
+`team.ts` and `admin.ts` establish team access and support the operator console. `admin-manifest.ts` declares its sections, capabilities and older audit action names, `admin-runner.ts` runs a capability (team check, then audit) and `admin-activity.ts` reads the filtered audit log.
 `vendor.ts` establishes signed-in vendor context and current legal acceptance.
 `merqo-vendor-profile.ts` reads/provisions the shared profile and applies
 owner-scoped field patches. `schemas.ts` validates profile input, including
@@ -18,7 +18,7 @@ action; `requireTeamMember()` is the membership-only check the `/mfa` page uses.
 `nonce-prefixes.ts` lists the routes that get a nonce CSP; `proxy.ts` hands them to the shared `createProxy`, which builds the CSP source lists. The root layout takes `themeProps` from `@merqo/ui/next`.
 
 `products.ts`, `support.ts` and `vendor-feedback.ts` read console data. Registry secrets remain server-side. `admin.ts` owns the
-best-effort audit writer and recent-entry read; an audit failure is not proof
+best-effort audit writer; an audit failure is not proof
 that the primary mutation failed.
 `products.ts` exposes `listLiveProducts()` (status `live`, grantable kits) `listPushOnlyProducts()` (`push_only`, i.e. PrintKit, for activity and tenant health) and `listEntitlementTargets()` (`live` plus `push_only`, for entitlement pushes only).
 

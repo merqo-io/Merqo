@@ -17,7 +17,7 @@ This app is the public brand landing plus a role-gated operator console:
 - `/admin/team` — manage merqo-team members
 - `/admin/products` — per-kit health from the metrics API
 - `/admin/feedback` — vendor NPS + comments per kit
-- `/admin/activity` — the admin-audit trail (every real mutating admin action)
+- `/admin/activity` — the admin-audit trail, filtered by action, date and vendor
 - `/admin/plan-orders` — PayNow plan orders (monthly or yearly, founder price when eligible) paid through PayKit, with Check payment, Confirm payment, Retry grant and Cancel; the whole feature is off unless `PLAN_ORDERS_ENABLED=true` (env: `PLAN_ORDERS_ENABLED`, `PLAN_ORDERS_RETURN_ORIGIN`, `PAYKIT_URL`, `PAYKIT_KIT_SECRET`, `PAYKIT_OWNER_VENDOR_ID`)
 - `/about` — public "Why merqo" page: the QKit origin story and a
   founder/business-name line matching `/legal/terms`'s phrasing
@@ -222,7 +222,7 @@ secrets and administrative writes use server-only service clients, so
 - Vendor admin page: dates are shown in Singapore time, and each kit's last entitlement push shows its failure kind (migration `0039`).
 - PrintKit receives entitlement pushes as a `push_only` product (migration `0042`); it is not grantable and stays out of the grant list. The vendor dashboard shows a PrintKit tile (print stats and an Open PrintKit button, no plan badge or upgrade button) only when PrintKit's `/api/merqo/vendor-metrics` returns stats for that vendor.
 - Event passes can be settled on the vendor page once they end (migration `0043`): cups come live from QKit and the team records the offline top-up; merqo charges nobody.
-- Admin nav is Overview, Vendors, Requests and Products; Team, Feedback and Activity sit in a "More admin pages" row that marks the current page, and `/admin/health` redirects to `/admin/products`.
+- Admin nav is one tab bar (Overview, Vendors, Requests, Products, Print jobs, Billing, Plan orders while on, Feedback, Team, Activity), and `/admin/health` redirects to `/admin/products`.
 - Browser tabs read `<page> | merqo`; the dashboard (`Kits`) and profile (`Profile`) pages set their own titles.
 - The terms gate at `/legal/accept` has a Sign out button, so a user who declines the updated terms can leave.
 - `/legal/terms` and `/legal/privacy` render the shared `@merqo/ui` `LegalPage` through `src/app/legal/legal-page-client.tsx`; the package bundle drops the client boundary, so a Server Component cannot render `LegalPage` directly in a production build.

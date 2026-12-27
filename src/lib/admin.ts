@@ -7,7 +7,7 @@ import type {
   ProductOption,
   LinkRow,
 } from "@/lib/vendor-grants";
-import type { Json, AdminAudit } from "@/lib/types";
+import type { Json } from "@/lib/types";
 
 // All writes here run through the service client (bypasses RLS). Every caller
 // MUST gate with requireMerqoTeam() first — these helpers do not re-check.
@@ -190,32 +190,4 @@ export async function recordAudit(
   } catch {
     console.error("admin_audit unavailable");
   }
-}
-
-export type AdminAuditEntry = AdminAudit & { adminEmail: string };
-
-/**
- * Recent admin_audit rows, most recent first, with `admin_id` resolved to an
- * email where possible (falls back to the raw id). Gate callers with
- * requireMerqoTeam().
- */
-export async function listAdminAuditEntries(
-  limit = 100,
-): Promise<AdminAuditEntry[]> {
-  const supabase = await createServiceClient();
-  const { data, error } = await supabase
-    .from("admin_audit")
-    .select("id, admin_id, action, target_id, detail, created_at")
-    .order("created_at", { ascending: false })
-    .limit(limit);
-  if (error) throw new Error(`admin_audit read: ${error.message}`);
-  const rows = (data ?? []) as AdminAudit[];
-  const emailById = await adminEmailsById(
-    supabase,
-    rows.map((row) => row.admin_id),
-  );
-  return rows.map((r) => ({
-    ...r,
-    adminEmail: emailById.get(r.admin_id) ?? r.admin_id,
-  }));
 }

@@ -1,0 +1,78 @@
+import { defineAdmin, type AdminLegacyAction } from "@merqo/ui/admin";
+
+/** What the hub adds to the staff portal: its own sections and actions. */
+export const admin = defineAdmin({
+  kit: "merqo",
+  sections: [
+    { id: "requests", label: "Requests", href: "/admin/requests" },
+    { id: "products", label: "Products", href: "/admin/products" },
+    { id: "print-jobs", label: "Print jobs", href: "/admin/print-jobs" },
+    { id: "billing", label: "Billing", href: "/admin/billing" },
+    { id: "plan-orders", label: "Plan orders", href: "/admin/plan-orders" },
+    { id: "feedback", label: "Feedback", href: "/admin/feedback" },
+    { id: "team", label: "Team", href: "/admin/team" },
+  ],
+  capabilities: {
+    "merqo.support.resolve": {
+      label: "Resolve support message",
+      risk: "low",
+    },
+  },
+});
+
+/**
+ * Names the audit log holds that no capability covers: writes that record their
+ * own rows, and retired names that historical rows still carry. Dropping one
+ * hides it from the Activity filter.
+ */
+export const LEGACY_ACTIONS: AdminLegacyAction[] = [
+  { name: "add_team_member", label: "Added team member" },
+  { name: "cancel_event_pass", label: "Cancelled event pass" },
+  { name: "cancel_plan_order", label: "Cancelled plan order" },
+  { name: "cancel_subscription", label: "Cancelled subscription" },
+  { name: "check_first_order", label: "Checked first order" },
+  { name: "check_plan_order", label: "Checked plan order" },
+  { name: "clear_scheduled_plan", label: "Cleared scheduled plan change" },
+  {
+    name: "close_plan_order_as_refunded",
+    label: "Closed plan order as refunded",
+  },
+  { name: "confirm_plan_order", label: "Confirmed plan order" },
+  { name: "decline_subscription_request", label: "Declined plan request" },
+  { name: "delete_payment", label: "Deleted payment" },
+  { name: "end_pause", label: "Ended pause" },
+  { name: "grant_kit_access", label: "Granted kit access" },
+  { name: "grant_subscription", label: "Granted subscription" },
+  { name: "mint_event_pass", label: "Minted event pass" },
+  { name: "override_trial", label: "Overrode trial" },
+  { name: "pause_subscription", label: "Paused subscription" },
+  { name: "record_payment", label: "Recorded payment" },
+  { name: "refund_end_subscription", label: "Refunded and ended subscription" },
+  { name: "remove_team_member", label: "Removed team member" },
+  { name: "repush_entitlements", label: "Re-pushed entitlements" },
+  { name: "resolve_subscription_request", label: "Resolved plan request" },
+  { name: "resolve_support_message", label: "Resolved support message" },
+  { name: "retry_plan_order_grant", label: "Retried plan order grant" },
+  { name: "revoke_kit_access", label: "Revoked kit access" },
+  { name: "schedule_plan_change", label: "Scheduled plan change" },
+  { name: "set_billing_opens_at", label: "Set billing opening date" },
+  { name: "set_revenue_cap", label: "Set revenue cap" },
+  { name: "set_trial_uen", label: "Set trial PayNow/UEN" },
+  { name: "settle_event_pass", label: "Settled event pass" },
+  { name: "toggle_bundle_discount", label: "Toggled bundle discount" },
+  { name: "upgrade_subscription", label: "Upgraded subscription" },
+  { name: "view_vendor", label: "Viewed vendor" },
+];
+
+/**
+ * Retired names that now mean a capability: the log shows and filters both under
+ * the capability, so the filter does not offer the same thing twice.
+ */
+export const ACTION_ALIASES: Partial<Record<string, string>> = {
+  resolve_support_message: "merqo.support.resolve",
+};
+
+/** The retired names the Activity filter still offers on their own. */
+export const FILTER_ACTIONS = LEGACY_ACTIONS.filter(
+  ({ name }) => !ACTION_ALIASES[name],
+);
