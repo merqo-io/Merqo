@@ -1,5 +1,11 @@
 import { notFound } from "next/navigation";
-import { ElevatedCard, EmptyState, PageHeader, formatMoney } from "@merqo/ui";
+import {
+  ADMIN_MAIN,
+  ElevatedCard,
+  EmptyState,
+  PageHeader,
+  formatMoney,
+} from "@merqo/ui";
 import { Badge } from "@merqo/ui/primitives";
 import { requireMerqoTeam } from "@/lib/team";
 import { planOrdersEnabled } from "@/lib/plan-orders/flag";
@@ -95,7 +101,7 @@ export default async function PlanOrdersPage() {
   );
 
   return (
-    <main className="mx-auto max-w-7xl space-y-8 px-5 py-8">
+    <main className={`${ADMIN_MAIN} space-y-8`}>
       <PageHeader eyebrow="Admin" title="Plan orders">
         Vendor PayNow orders. When a vendor marks an order paid, check your bank
         app, then confirm it here to grant the plan.
@@ -105,7 +111,8 @@ export default async function PlanOrdersPage() {
       {orders.length === 0 ? (
         <EmptyState size="compact" title="No plan orders yet." />
       ) : (
-        <PagedList className="space-y-3">
+        // items-start: a confirm step grows one card without stretching its neighbour.
+        <PagedList className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
           {orders.map((o) => {
             const actions = orderActions(o);
             return (
@@ -114,7 +121,7 @@ export default async function PlanOrdersPage() {
                 key={o.id}
                 className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 break-words">
                   <p className="font-medium">
                     {emails.get(o.vendorId) ?? o.vendorId} ·{" "}
                     {planLabel(o.planSlug)} ·{" "}
