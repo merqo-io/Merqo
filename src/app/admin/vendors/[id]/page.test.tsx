@@ -517,6 +517,7 @@ describe("VendorDetailPage", () => {
       ).toEqual(["/admin/vendors", `/admin/activity?vendor=${VENDOR_ID}`]);
       expect(screen.queryByRole("button")).not.toBeInTheDocument();
       expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+      expect(document.querySelector("main")).toHaveClass("max-w-screen-2xl");
       expect(recordAuditMock).toHaveBeenCalledTimes(1);
     },
   );

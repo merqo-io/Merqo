@@ -32,23 +32,61 @@ export function endSubscriptionNow(
 }
 
 /**
- * Closes the subscription an upgrade replaces. If that fails, the new row is
- * closed again before the failure is thrown: two active rows would give the
- * vendor both plans, and a retry with a third plan would pass the
+ * Closes the subscription an upgrade replaces. If the old row stays open, the
+ * new row is closed again before the failure is thrown: two active rows would
+ * give the vendor both plans, and a retry with a third plan would pass the
  * one-active-row-per-plan index.
+ *
+ * An error does not prove the old row stayed open, since the response to a
+ * committed close can be lost, so it is read again. A closed old row means the
+ * upgrade went through. If it cannot be read, both rows are left alone and
+ * logged: a short overlap costs less than a vendor losing a paid plan.
  */
 export async function closeReplacedSubscription(
   vendorId: string,
   oldId: string,
   newId: string,
 ): Promise<void> {
+  let closed: boolean;
   try {
-    if (!(await endSubscriptionNow(vendorId, oldId))) {
-      throw new Error("upgrade subscription: old plan was already closed");
-    }
+    closed = await endSubscriptionNow(vendorId, oldId);
   } catch (err) {
-    await undoUpgrade(vendorId, newId, oldId);
+    const status = await readStatus(vendorId, oldId);
+    if (status === "canceled") return;
+    if (status === "active") {
+      await undoUpgrade(vendorId, newId, oldId);
+    } else {
+      console.error("upgrade subscription: old plan state unknown", {
+        vendorId,
+        oldId,
+        newId,
+      });
+    }
     throw err;
+  }
+  if (!closed) {
+    await undoUpgrade(vendorId, newId, oldId);
+    throw new Error("upgrade subscription: old plan was already closed");
+  }
+}
+
+// Never throws; undefined when the row is missing or cannot be read.
+async function readStatus(
+  vendorId: string,
+  subscriptionId: string,
+): Promise<string | undefined> {
+  try {
+    const supabase = await createServiceClient();
+    const { data, error } = await supabase
+      .from("subscriptions")
+      .select("status")
+      .eq("id", subscriptionId)
+      .eq("vendor_id", vendorId)
+      .maybeSingle();
+    if (error) return undefined;
+    return data?.status as string | undefined;
+  } catch {
+    return undefined;
   }
 }
 
