@@ -14,7 +14,7 @@ render without any Supabase provisioning. Runnable with only `pnpm dev` +
   behind `MERQO_E2E_AUTH=1` (CI's `e2e-admin` job only): admin
   overview/vendors/products/team/activity pages render, granting/revoking a
   vendor's kit access round-trips through the real admin-audit trail
-  (checked on `/admin/activity`, where a row is found by its link to the vendor's page), granting then cancelling a subscription at period end (the "Cancel at period end" button and its confirm) round-trips through the audit trail,
+  (checked on `/admin/activity`, where the row names the vendor; a vendor who never signed up has no page to link to), granting then cancelling a subscription at period end (the "Cancel at period end" button and its confirm) round-trips through the audit trail,
   and adding/removing a team member works. Confirm dialogs go through `confirmDialog`, which waits for the dialog to close (the page behind it is aria-hidden, so the trigger vanishing proves nothing).
 - `plan-orders-db.spec.ts`: runs `test/db/plan-orders-rest.test.ts` against the
   local Supabase; skipped without `MERQO_E2E_AUTH=1` (the file it runs also
@@ -22,7 +22,7 @@ render without any Supabase provisioning. Runnable with only `pnpm dev` +
 - `plan-renewal-reminder-db.spec.ts`: runs
   `test/db/plan-renewal-reminder-rest.test.ts` the same way.
 - `csp.spec.ts` — a dynamic page serves a nonce CSP with nonced scripts and no violations; a static page keeps the static CSP.
-- `signed-in-smoke.spec.ts` — `renderSmoke` over every dashboard and admin page as the MFA-cleared team member; a password-only session is sent to `/mfa`.
+- `signed-in-smoke.spec.ts` — `renderSmoke` over every dashboard and admin page as the MFA-cleared team member (the vendor page by id, reached through an email link's redirect); a password-only session is sent to `/mfa`.
 - `global-setup.ts` + `totp.ts` — sign in once, enrol an authenticator through `/mfa`, save the `aal2` session for authed tests.
 
 ## Parent

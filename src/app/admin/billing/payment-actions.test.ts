@@ -136,7 +136,7 @@ describe("recordPaymentAction", () => {
       { amount_cents: 123456, received_on: "2026-03-01", method: "paynow" },
     );
     expect(mocks.revalidatePath).toHaveBeenCalledWith(
-      "/admin/vendors/vendor%40test.sg",
+      "/admin/vendors/vendor-1",
     );
   });
 
@@ -190,7 +190,7 @@ describe("deletePaymentAction", () => {
       { payment_id: id, amount_cents: 123456, received_on: "2026-03-01" },
     );
     expect(mocks.revalidatePath).toHaveBeenCalledWith(
-      "/admin/vendors/v%40t.sg",
+      "/admin/vendors/vendor-1",
     );
   });
 

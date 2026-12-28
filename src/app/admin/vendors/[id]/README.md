@@ -1,4 +1,6 @@
-# [email]
+# [id]
+
+`[id]` is the vendor's account id. An account with no kits left still has its page; an unknown or malformed value is a 404. A value with `@` in it is an old email link: after the team check it redirects to the id page with its query kept, or to the list with `?no-account=1` when the address has no account. An account with no kits and no billing record (`hasVendorRecord`) may not be a vendor, so it shows a notice, a link to the list and its Activity link, with no controls. The redirect happens in the page, under `admin/loading.tsx`, so the browser receives it in the streamed response and not as an HTTP status. The title is fixed, and the page links to its own Activity (`/admin/activity?vendor=<id>`).
 
 ## Purpose
 
@@ -11,9 +13,9 @@ own admin console separately.
 ## Contents
 
 - `page.tsx` — `VendorDetailPage` (`revalidate = 0`). Team-gated
-  (`requireMerqoTeam`); 404s via `notFound()` if the email has no grant at
-  all. Renders the existing Kits list + Grant form, plus a new Activity
-  section. Candidates are the live kits (`listLiveProducts`) the vendor is
+  (`requireMerqoTeam`); 404s via `notFound()` for a value that is not an account
+  id or an email, and for an id with no account. Renders the existing Kits list +
+  Grant form, plus a new Activity section. Candidates are the live kits (`listLiveProducts`) the vendor is
   `active` on, plus the push-only kits (`listPushOnlyProducts`, i.e. PrintKit)
   the vendor has an entitlement sync row for. PrintKit has no grant row because
   its entitlement derives from the qkit Full tier, so the sync row is the only
@@ -21,8 +23,8 @@ own admin console separately.
   Full, no grant needed" on the PrintKit row. The page calls `getVendorActivity()`
   (`@/lib/vendor-activity-client`) in parallel for every candidate and renders
   one `VendorActivityCard` each; the section shows whenever there is at least
-  one candidate. When the vendor has a merqo account (`findVendorId`) it
-  also renders `SubscriptionSection`; `?request=<id>` prefills the grant form
+  one candidate. It renders `SubscriptionSection`, the trial and payments for
+  the account; `?request=<id>` prefills the grant form
   from a pending request. A kit that 404s/times out or hasn't
   implemented `/api/merqo/vendor-activity` yet renders a muted "Couldn't load
   activity" card, never a thrown error. After the grant lookup succeeds the
@@ -30,17 +32,16 @@ own admin console separately.
   where `email_hash` is the first 12 hex chars of sha256 of the lowercased
   email, so the audit trail shows who opened which tenant without a second
   copy of the email.
-- The page sets its browser title to the vendor email via `generateMetadata`, which makes its own `requireMerqoTeam` check first,
-  shows the shared admin header (Admin eyebrow, email heading, one-line
-  description) and uses the dashed-card empty state for no kits and for a
-  vendor without a merqo account.
+- The browser title is the fixed word "Vendor". The page shows the shared admin
+  header (Admin eyebrow, email heading, one-line description) and the
+  dashed-card empty state for no kits.
 - `page.test.tsx` — also covers the subscription, event pass and push state
-  sections, the prefilled request, and a vendor with no merqo account (system date pinned so fixture periods stay deterministic).
+  sections, the prefilled request, the old-email redirect and the 404 cases (system date pinned so fixture periods stay deterministic).
   Mocked-dependency coverage: renders a card only for
   active-status kits (not waitlist) plus PrintKit when it has a sync row
   (including a vendor with no grants at all), renders no Activity section
-  when there are no candidates, and calls `notFound()` when the
-  grant doesn't exist. Also asserts a kit card's incident list (with and
+  when there are no candidates, and opens an account with no kits.
+  Also asserts a kit card's incident list (with and
   without `incidents`) and that the `view_vendor` audit row is written once
   with the expected hash and never the raw email.
 - `subscription-section.tsx`: server-rendered Subscriptions, Event passes and

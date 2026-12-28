@@ -9,8 +9,8 @@ names one-to-one. Audit-log fixtures use live actions only. Kit URL fixtures use
 ## Contents
 
 - `account.test.ts` — `src/lib/account.ts` metadata field reads.
-- `admin-activity.test.ts` — the audit log read: paging, filters, view events, vendor scope, failed read and the detail allowlist.
-- `admin.test.ts` — `src/lib/admin.ts`'s read helpers (team/grant listing) and write paths (`grantKit`/`revokeKit`/`removeTeamMember`/`addTeamMemberByEmail` — the last now returns the added member's user id, or `null` when no account matches — plus `recordAudit`'s best-effort insert), incl. duplicate-grant and not-found edge cases, all against a mocked Supabase service client.
+- `admin-activity.test.ts` — the audit log read: paging, filters, view events, vendor scope, failed read, the detail allowlist, rows that only name a vendor record (including the split into several requests) and links by account id.
+- `admin.test.ts` — `src/lib/admin.ts`'s read helpers (team/grant listing) and write paths (`grantKit`/`revokeKit`/`removeTeamMember`/`addTeamMemberByEmail` — the last now returns the added member's user id, or `null` when no account matches — plus `recordAudit`'s best-effort insert), incl. duplicate-grant and not-found edge cases, all against a mocked Supabase service client. `vendorIdsByEmail` resolves past 1,000 accounts and throws on a failed read. `hasVendorRecord` covers each record table and a failed read.
 - `feedback-action.test.ts` — the vendor feedback Server Action.
 - `feedback-support-schemas.test.ts` — the feedback/support Zod schemas.
 - `format.test.ts` — `computeTrend` in `src/lib/format.ts`, plus the `@merqo/ui` money and relative-time output merqo relies on.

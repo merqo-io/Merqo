@@ -176,7 +176,7 @@ src/lib/kits.ts             — kit family config (landing roadmap source of tru
 src/lib/metrics-client.ts   — fetch of a kit's HTTP metrics endpoint
 src/lib/vendor-activity-client.ts — fetch of a single vendor's per-kit triage status/metrics/incidents
 src/lib/tenant-health.ts    — getTenantHealth: pooled cross-kit incident roll-up for /admin/products
-                               (admin/vendors/[email]'s Activity cards)
+                               (admin/vendors/[id]'s Activity cards)
 src/lib/entitlements/     — derive what a vendor may use per kit from subscriptions + event passes, push it to the kits
 src/lib/schemas.ts          — Zod schemas for the profile page's forms
 src/lib/merqo-vendor-profile.ts — typed wrapper over the shared vendor_profile RPCs

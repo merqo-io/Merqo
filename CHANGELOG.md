@@ -8,12 +8,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A vendor's page links to the Activity log scoped to that vendor, which now also finds rows recorded only against their subscriptions, event passes, plan orders, plan requests or support messages.
 - The staff admin follows the shared `@merqo/ui` admin standard: one manifest, one tab bar (Overview, Vendors, Requests, Products, Print jobs, Billing, Plan orders while on, Feedback, Team, Activity) and a lint rule requiring the team check on every admin page and action.
 - The Activity page filters by action and date, pages through the whole log, and can be scoped to one vendor with `?vendor=<user id>`. It shows only listed detail fields, so stored emails and contact details no longer appear in it. Resolving a support message is now logged as `merqo.support.resolve`.
 - Vendors with a hand-renewed plan get one email when its renewal window opens (7 days before the end, Singapore time), sent by the daily trials cron. Apply migration `0060`; until then the run skips the reminders.
 
 ### Changed
 
+- Staff vendor pages are addressed by account id (`/admin/vendors/<user id>`) instead of email, and their titles no longer hold the address. Old email links redirect. Known limit: the Overview waitlist links and old bookmarks still carry the email, so it can reach browser history until they are followed. A vendor with an account keeps their page after their last kit is revoked; an account with no kits or billing records gets a notice and no controls. An address with no account has no page and shows as plain text.
 - Bumped `@merqo/ui` from 0.85.0 to 0.85.1: the Terms and Privacy Policy are version 2026-12-27, which discloses that GitHub stores the encrypted database backups and corrects brand casing.
 - The daily trials cron logs its summary (`trials cron finished`), at error level when a step failed or reminders were skipped.
 - Fixed: the heading on the Profile page no longer touches the form below it.

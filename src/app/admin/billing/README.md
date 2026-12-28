@@ -27,6 +27,7 @@ PrintKit) and the brand as lowercase "merqo". Later billing settings belong here
   vendor page passes `fixedEmail`).
 - `payment-list.tsx`, `delete-payment-button.tsx`: the ledger rows and a
   confirmed delete.
+- Payment writes revalidate the vendor page by account id.
 - `payment-actions.ts`: `setRevenueCapAction`, `recordPaymentAction`,
   `deletePaymentAction`. Zod-validated, amounts converted to integer cents,
   `requireMerqoTeam`, audited without the cap amount.

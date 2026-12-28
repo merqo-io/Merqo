@@ -11,7 +11,7 @@ import {
 import { RelativeTime } from "@/components/relative-time";
 import type { TenantHealthRow } from "@/lib/tenant-health";
 import { Badge } from "@merqo/ui/primitives";
-import { VENDOR_ACTIVITY_STATUS_CONFIG } from "../vendors/[email]/vendor-activity-status-config";
+import { VENDOR_ACTIVITY_STATUS_CONFIG } from "../vendors/[id]/vendor-activity-status-config";
 
 const PAGE_SIZE = 20;
 
@@ -52,10 +52,13 @@ function KitCell({ kit }: { kit: TenantHealthRow["perKit"][number] }) {
 
 export function TenantHealthTable({
   rows,
+  vendorIds,
   products,
   now,
 }: {
   rows: TenantHealthRow[];
+  /** Keyed by lowercased email; a vendor with no account has no entry. */
+  vendorIds: Record<string, string>;
   products: { slug: string; name: string }[];
   now: number;
 }) {
@@ -63,14 +66,19 @@ export function TenantHealthTable({
   const columns: DataTableColumn<TenantHealthRow>[] = [
     {
       header: "Vendor",
-      cell: (row) => (
-        <Link
-          href={`/admin/vendors/${encodeURIComponent(row.email)}`}
-          className="font-medium hover:underline"
-        >
-          {row.email}
-        </Link>
-      ),
+      cell: (row) => {
+        const vendorId = vendorIds[row.email.toLowerCase()];
+        return vendorId ? (
+          <Link
+            href={`/admin/vendors/${vendorId}`}
+            className="font-medium hover:underline"
+          >
+            {row.email}
+          </Link>
+        ) : (
+          <span className="font-medium">{row.email}</span>
+        );
+      },
     },
     {
       header: "Overall",
