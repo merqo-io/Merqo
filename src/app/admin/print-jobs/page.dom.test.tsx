@@ -3,15 +3,20 @@ import AdminPrintJobsPage, { metadata } from "./page";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { requireMerqoTeamMock, listPushOnlyMock, getPrintJobsMock } = vi.hoisted(
-  () => ({
-    requireMerqoTeamMock: vi.fn(),
-    listPushOnlyMock: vi.fn(),
-    getPrintJobsMock: vi.fn(),
-  }),
-);
+const {
+  requireMerqoTeamMock,
+  listPushOnlyMock,
+  getPrintJobsMock,
+  vendorIdsByEmailMock,
+} = vi.hoisted(() => ({
+  vendorIdsByEmailMock: vi.fn(),
+  requireMerqoTeamMock: vi.fn(),
+  listPushOnlyMock: vi.fn(),
+  getPrintJobsMock: vi.fn(),
+}));
 
 vi.mock("@/lib/team", () => ({ requireMerqoTeam: requireMerqoTeamMock }));
+vi.mock("@/lib/admin", () => ({ vendorIdsByEmail: vendorIdsByEmailMock }));
 vi.mock("@/lib/products", () => ({
   listPushOnlyProducts: listPushOnlyMock,
 }));
@@ -65,6 +70,36 @@ describe("AdminPrintJobsPage", () => {
         { slug: "printkit", app_url: "https://p.test", metrics_secret: "s" },
       ]);
     getPrintJobsMock.mockReset();
+    vendorIdsByEmailMock.mockReset().mockResolvedValue({});
+  });
+
+  it("still lists jobs, as plain text, when the id lookup fails", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vendorIdsByEmailMock.mockRejectedValue(new Error("list users: down"));
+    getPrintJobsMock.mockResolvedValue(ok([job({ id: "a" })]));
+    await renderPage();
+
+    expect(screen.getByText("v@biz.sg")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "v@biz.sg" })).toBeNull();
+    expect(log).toHaveBeenCalled();
+    expect(JSON.stringify(log.mock.calls)).not.toContain("@");
+    log.mockRestore();
+  });
+
+  it("links vendors by account id from one lookup", async () => {
+    vendorIdsByEmailMock.mockResolvedValue({ "v@biz.sg": "vendor-v" });
+    getPrintJobsMock.mockResolvedValue(
+      ok([job({ id: "a" }), job({ id: "b", vendorEmail: "x@biz.sg" })]),
+    );
+    await renderPage();
+
+    expect(vendorIdsByEmailMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("link", { name: "v@biz.sg" })).toHaveAttribute(
+      "href",
+      "/admin/vendors/vendor-v",
+    );
+    expect(screen.getByText("x@biz.sg")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "x@biz.sg" })).toBeNull();
   });
 
   it("uses the shared staff page width", async () => {
@@ -163,6 +198,7 @@ describe("AdminPrintJobsPage paging", () => {
     requireMerqoTeamMock.mockReset().mockResolvedValue(undefined);
     listPushOnlyMock.mockReset().mockResolvedValue([]);
     getPrintJobsMock.mockReset();
+    vendorIdsByEmailMock.mockReset().mockResolvedValue({});
   });
 
   it("shows 20 jobs per page and humanizes the source", async () => {

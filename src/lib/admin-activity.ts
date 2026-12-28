@@ -7,8 +7,9 @@ import {
   type AuditLogEntry,
 } from "@merqo/ui/admin";
 import { z } from "zod";
+import { vendorIdsByEmail } from "@/lib/admin";
 import { ACTION_ALIASES } from "@/lib/admin-manifest";
-import { adminEmailsById } from "@/lib/admin-read";
+import { adminEmailsById, readAdminRows } from "@/lib/admin-read";
 import { createServiceClient } from "@/lib/supabase/server";
 import type { AdminAudit, Json } from "@/lib/types";
 
@@ -17,6 +18,16 @@ type Detail = Partial<Record<string, Json>>;
 
 const COLUMNS = "id, admin_id, action, target_id, detail, created_at";
 const VIEW_ACTION = "view_vendor";
+// Ids per request: each adds 37 characters to the URL PostgREST is called with.
+const ID_CHUNK = 100;
+// Audit rows can name one of these records and nothing else about the vendor.
+const VENDOR_RECORDS = [
+  ["subscriptions", "vendor_id"],
+  ["event_passes", "vendor_id"],
+  ["plan_orders", "vendor_id"],
+  ["subscription_requests", "vendor_id"],
+  ["support_messages", "user_id"],
+] as const;
 
 // Actions whose `target_id` is a vendor's user id.
 const VENDOR_TARGET = new Set([
@@ -129,23 +140,31 @@ function redact(reason: string): string {
   );
 }
 
-const vendorPage = (email: string) =>
-  `/admin/vendors/${encodeURIComponent(email)}`;
+const vendorPage = (vendorId: string) => `/admin/vendors/${vendorId}`;
+
+// The vendor address a row carries. Only a value shaped like one is printed.
+function storedEmail(row: AdminAudit, detail: Detail): string | null {
+  const stored = z.email().safeParse(detail.email);
+  return !TEAM_ACTIONS.has(row.action) && stored.success ? stored.data : null;
+}
 
 function targetOf(
   row: AdminAudit,
   detail: Detail,
   account: string | null,
+  idByEmail: Record<string, string>,
 ): { target: string | null; href: string | null } {
   if (account) {
-    const href = VENDOR_TARGET.has(row.action) ? vendorPage(account) : null;
+    const href =
+      VENDOR_TARGET.has(row.action) && row.target_id
+        ? vendorPage(row.target_id)
+        : null;
     return { target: account, href };
   }
-  // The row names the vendor itself: their page is gone once the last kit is
-  // revoked. Only a value shaped like an address is printed.
-  const stored = z.email().safeParse(detail.email);
-  if (!TEAM_ACTIONS.has(row.action) && stored.success) {
-    return { target: stored.data, href: vendorPage(stored.data) };
+  const email = storedEmail(row, detail);
+  if (email) {
+    const vendorId = idByEmail[email.toLowerCase()];
+    return { target: email, href: vendorId ? vendorPage(vendorId) : null };
   }
   return { target: row.target_id, href: null };
 }
@@ -163,13 +182,24 @@ async function toEntries(
     ...targets,
   ]);
 
+  const accountOf = (row: AdminAudit) =>
+    emails.get(row.target_id ?? "") ?? null;
+  // The lookup only adds links, so the log still shows when it fails.
+  const idByEmail = await vendorIdsByEmail(
+    rows.flatMap((row) =>
+      accountOf(row) ? [] : (storedEmail(row, detailOf(row)) ?? []),
+    ),
+  ).catch((err: unknown): Record<string, string> => {
+    console.error(
+      "admin activity: vendor id lookup failed",
+      err instanceof Error ? err.message : "unknown",
+    );
+    return {};
+  });
+
   return rows.map((row) => {
     const detail = detailOf(row);
-    const { target, href } = targetOf(
-      row,
-      detail,
-      emails.get(row.target_id ?? "") ?? null,
-    );
+    const { target, href } = targetOf(row, detail, accountOf(row), idByEmail);
     const entry = adminAuditEntry({
       ...row,
       action: ACTION_ALIASES[row.action] ?? row.action,
@@ -182,10 +212,29 @@ async function toEntries(
   });
 }
 
+async function vendorRecordIds(
+  service: Service,
+  vendor: string,
+): Promise<string[]> {
+  const found = await Promise.all(
+    VENDOR_RECORDS.map(([table, column]) =>
+      readAdminRows<{ id: string }>(`${table} read`, (from, to) =>
+        service
+          .from(table)
+          .select("id")
+          .eq(column, vendor)
+          .order("id")
+          .range(from, to),
+      ),
+    ),
+  );
+  return found.flatMap((rows) => rows.map((row) => row.id)).filter(isUuid);
+}
+
 /**
  * The `or()` filter for one vendor: rows by them, targeting their account, or
- * naming their email (or the hash a page view stores). Rows that only point at
- * a subscription, order or request id, with no email, cannot be matched.
+ * naming their email (or the hash a page view stores). The record ids are added
+ * by the caller.
  */
 function vendorFilter(vendor: string, email: string | null): string {
   const filters = [`target_id.eq.${vendor}`, `admin_id.eq.${vendor}`];
@@ -193,7 +242,7 @@ function vendorFilter(vendor: string, email: string | null): string {
     const address = email.toLowerCase();
     // Quoted: an address may hold characters the filter syntax reserves.
     const quoted = `"${address.replaceAll(/["\\]/g, "\\$&")}"`;
-    // Matches the hash `vendors/[email]/page.tsx` writes.
+    // Matches the hash `vendors/[id]/page.tsx` writes.
     const hash = createHash("sha256")
       .update(address)
       .digest("hex")
@@ -211,6 +260,115 @@ const storedNames = (action: string) => [
   action,
   ...Object.keys(ACTION_ALIASES).filter((k) => ACTION_ALIASES[k] === action),
 ];
+
+// Every read of the log applies the same filters.
+function logReader(
+  service: Service,
+  state: AdminActivityState,
+  hideViews: boolean,
+) {
+  const { fromInclusive, toExclusive } = adminActivityRange(state);
+  return (columns: string, options?: { count: "exact"; head?: boolean }) => {
+    let query = service.from("admin_audit").select(columns, options);
+    if (state.action) query = query.in("action", storedNames(state.action));
+    // Asking for view events by name outranks hiding them.
+    if (hideViews && state.action !== VIEW_ACTION) {
+      query = query.neq("action", VIEW_ACTION);
+    }
+    if (fromInclusive) query = query.gte("created_at", fromInclusive);
+    if (toExclusive) query = query.lt("created_at", toExclusive);
+    return query;
+  };
+}
+
+type Reader = ReturnType<typeof logReader>;
+type LogPage = { audit: AdminAudit[]; total: number };
+type Log = { service: Service; read: Reader };
+
+async function pageInOneQuery(
+  read: Reader,
+  scope: string | null,
+  start: number,
+): Promise<LogPage> {
+  const matching = (options: { count: "exact"; head?: boolean }) => {
+    const query = read(COLUMNS, options);
+    return scope ? query.or(scope) : query;
+  };
+  const { data, count, error } = await matching({ count: "exact" })
+    .order("created_at", { ascending: false })
+    // Settles equal timestamps, so no row repeats or goes missing across pages.
+    .order("id", { ascending: false })
+    .range(start, start + ADMIN_PAGE_SIZE - 1);
+  // PostgREST rejects an offset past the last row without a count.
+  if (error?.code === "PGRST103") {
+    const past = await matching({ count: "exact", head: true });
+    if (past.error) throw new Error(past.error.message);
+    return { audit: [], total: past.count ?? 0 };
+  }
+  if (error) throw new Error(error.message);
+  return { audit: data as unknown as AdminAudit[], total: count ?? 0 };
+}
+
+const newestFirst = (a: string, b: string) => {
+  if (a === b) return 0;
+  return a < b ? 1 : -1;
+};
+
+/**
+ * For more record ids than one URL holds: reads the matching keys a chunk at a
+ * time, merges them here, then fetches only the rows on the asked page.
+ */
+async function pageAcrossChunks(
+  { service, read }: Log,
+  scope: string,
+  recordIds: string[],
+  start: number,
+): Promise<LogPage> {
+  const narrowed = [() => read("id, created_at").or(scope)];
+  for (let at = 0; at < recordIds.length; at += ID_CHUNK) {
+    const chunk = recordIds.slice(at, at + ID_CHUNK);
+    narrowed.push(() => read("id, created_at").in("target_id", chunk));
+  }
+  const keys = new Map<string, string>();
+  for (const query of narrowed) {
+    const found = await readAdminRows("audit read", (from, to) =>
+      query().order("id").range(from, to),
+    );
+    for (const key of found as unknown as AdminAudit[]) {
+      keys.set(key.id, key.created_at);
+    }
+  }
+  const pageIds = [...keys]
+    .sort(([idA, a], [idB, b]) => newestFirst(a, b) || newestFirst(idA, idB))
+    .slice(start, start + ADMIN_PAGE_SIZE)
+    .map(([id]) => id);
+  if (pageIds.length === 0) return { audit: [], total: keys.size };
+  const { data, error } = await service
+    .from("admin_audit")
+    .select(COLUMNS)
+    .in("id", pageIds)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false });
+  if (error) throw new Error(error.message);
+  return { audit: data as AdminAudit[], total: keys.size };
+}
+
+async function vendorPageOfLog(
+  log: Log,
+  vendor: string,
+  email: string | null,
+  start: number,
+): Promise<LogPage> {
+  const recordIds = await vendorRecordIds(log.service, vendor);
+  const scope = vendorFilter(vendor, email);
+  if (recordIds.length > ID_CHUNK) {
+    return pageAcrossChunks(log, scope, recordIds, start);
+  }
+  const records = recordIds.length
+    ? `,target_id.in.(${recordIds.join(",")})`
+    : "";
+  return pageInOneQuery(log.read, scope + records, start);
+}
 
 /**
  * One newest-first page of the audit log, filtered and counted in SQL, or null
@@ -236,37 +394,13 @@ export async function listActivity(
       ? ((await adminEmailsById(service, [vendor])).get(vendor) ?? null)
       : null;
     const named = vendor ? { vendorName: email } : undefined;
-    const { fromInclusive, toExclusive } = adminActivityRange(state);
-    // The page and the past-the-end count must apply the same filters.
-    const matching = (options: { count: "exact"; head?: boolean }) => {
-      let query = service.from("admin_audit").select(COLUMNS, options);
-      if (vendor) query = query.or(vendorFilter(vendor, email));
-      if (state.action) {
-        query = query.in("action", storedNames(state.action));
-      }
-      // Asking for view events by name outranks hiding them.
-      if (hideViews && state.action !== VIEW_ACTION) {
-        query = query.neq("action", VIEW_ACTION);
-      }
-      if (fromInclusive) query = query.gte("created_at", fromInclusive);
-      if (toExclusive) query = query.lt("created_at", toExclusive);
-      return query;
-    };
+    const read = logReader(service, state, hideViews);
     const start = (state.page - 1) * ADMIN_PAGE_SIZE;
-    const { data, count, error } = await matching({ count: "exact" })
-      .order("created_at", { ascending: false })
-      // Settles equal timestamps, so no row repeats or goes missing across pages.
-      .order("id", { ascending: false })
-      .range(start, start + ADMIN_PAGE_SIZE - 1);
-    // PostgREST rejects an offset past the last row without a count.
-    if (error?.code === "PGRST103") {
-      const past = await matching({ count: "exact", head: true });
-      if (past.error) throw new Error(past.error.message);
-      return { rows: [], total: past.count ?? 0, ...named };
-    }
-    if (error) throw new Error(error.message);
-    const rows = await toEntries(service, data as AdminAudit[]);
-    return { rows, total: count ?? 0, ...named };
+    const { audit, total } = vendor
+      ? await vendorPageOfLog({ service, read }, vendor, email, start)
+      : await pageInOneQuery(read, null, start);
+    const rows = await toEntries(service, audit);
+    return { rows, total, ...named };
   } catch (err) {
     console.error("admin activity read failed", err);
     return null;

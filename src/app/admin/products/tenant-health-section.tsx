@@ -1,6 +1,6 @@
 import { Section } from "@merqo/ui";
 import type { RegistryRow } from "@/lib/products";
-import { listVendorGrants } from "@/lib/admin";
+import { listVendorGrants, vendorIdsByEmail } from "@/lib/admin";
 import { loadEmailsWithSyncRow } from "@/lib/entitlements/store";
 import { getTenantHealth } from "@/lib/tenant-health";
 import { TenantHealthTable } from "./tenant-health-table";
@@ -57,6 +57,16 @@ export async function TenantHealthSection({
   const vendors = [...byEmail.values()].filter((v) => v.kits.length > 0);
   const allProducts = [...products, ...pushOnlyProducts];
   const rows = await getTenantHealth(allProducts, vendors);
+  // The lookup only adds links, so the rows still show when it fails.
+  const vendorIds = await vendorIdsByEmail(rows.map((r) => r.email)).catch(
+    (err: unknown): Record<string, string> => {
+      console.error(
+        "tenant health: vendor id lookup failed",
+        err instanceof Error ? err.message : "unknown",
+      );
+      return {};
+    },
+  );
   // eslint-disable-next-line react-hooks/purity -- the wall clock is read once per request on purpose
   const now = Date.now();
 
@@ -69,6 +79,7 @@ export async function TenantHealthSection({
     >
       <TenantHealthTable
         rows={rows}
+        vendorIds={vendorIds}
         products={allProducts.map((p) => ({ slug: p.slug, name: p.name }))}
         now={now}
       />

@@ -9,9 +9,15 @@ import {
   Section,
   sgDayKey,
 } from "@merqo/ui";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requireMerqoTeam } from "@/lib/team";
-import { getVendorGrant, listProducts, recordAudit } from "@/lib/admin";
+import {
+  getVendorEmail,
+  getVendorGrant,
+  hasVendorRecord,
+  listProducts,
+  recordAudit,
+} from "@/lib/admin";
 import { GrantForm } from "../grant-form";
 import { RevokeButton } from "../revoke-button";
 import { listLiveProducts, listPushOnlyProducts } from "@/lib/products";
@@ -42,14 +48,75 @@ import { PaymentList } from "../../billing/payment-list";
 
 export const revalidate = 0;
 
-export async function generateMetadata({
-  params,
+// A fixed title: the browser keeps titles in history, so no address goes in it.
+export const metadata = { title: "Vendor" };
+
+function decodeRef(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    notFound();
+  }
+}
+
+/** Email addresses are still accepted so that saved links keep working. */
+async function redirectFromEmail(
+  email: string,
+  search: Record<string, string | string[] | undefined>,
+): Promise<never> {
+  const vendorId = await findVendorId(email.toLowerCase());
+  // The flag explains the landing without putting the address in this URL.
+  if (!vendorId) redirect("/admin/vendors?no-account=1");
+  const query = new URLSearchParams(
+    Object.entries(search).flatMap(([key, value]) =>
+      [value ?? []].flat().map((v) => [key, v]),
+    ),
+  ).toString();
+  const suffix = query ? `?${query}` : "";
+  redirect(`/admin/vendors/${vendorId}${suffix}`);
+}
+
+function ActivityLogLink({ vendorId }: { vendorId: string }) {
+  return (
+    <Link
+      href={`/admin/activity?vendor=${vendorId}`}
+      className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
+    >
+      Admin activity log
+    </Link>
+  );
+}
+
+// Any account has an ID, staff and customers included, so one with nothing on
+// it is offered no billing or access controls.
+function UnknownAccount({
+  email,
+  vendorId,
 }: {
-  params: Promise<{ email: string }>;
+  email: string;
+  vendorId: string;
 }) {
-  await requireMerqoTeam();
-  const { email } = await params;
-  return { title: decodeURIComponent(email) };
+  return (
+    <main className="mx-auto max-w-7xl space-y-8 px-5 py-8">
+      <PageHeader
+        eyebrow="Admin"
+        title={<span className="break-all">{email}</span>}
+      />
+      <EmptyState
+        size="compact"
+        title="This account has no kits or billing records, so it may not be a vendor."
+      />
+      <div className="flex flex-wrap gap-x-6">
+        <Link
+          href="/admin/vendors"
+          className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
+        >
+          Grant a kit from the vendor list
+        </Link>
+        <ActivityLogLink vendorId={vendorId} />
+      </div>
+    </main>
+  );
 }
 
 async function loadBilling(vendorId: string, requestId: string | undefined) {
@@ -120,18 +187,25 @@ export default async function VendorDetailPage({
   params,
   searchParams,
 }: {
-  params: Promise<{ email: string }>;
-  searchParams: Promise<{ request?: string }>;
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { user } = await requireMerqoTeam();
-  const { email: raw } = await params;
-  const email = decodeURIComponent(raw);
-  const { request: requestId } = await searchParams;
-  const [grant, products] = await Promise.all([
+  const ref = decodeRef((await params).id);
+  const search = await searchParams;
+  if (ref.includes("@")) await redirectFromEmail(ref, search);
+  if (!z.guid().safeParse(ref).success) notFound();
+  const vendorId = ref.toLowerCase();
+  const email = await getVendorEmail(vendorId);
+  if (!email) notFound();
+  const requestId =
+    typeof search.request === "string" ? search.request : undefined;
+  const [linked, products] = await Promise.all([
     getVendorGrant(email),
     listProducts(),
   ]);
-  if (!grant) notFound();
+  // An account keeps its page, and its billing history, after the last kit goes.
+  const grant = linked ?? { email: email.toLowerCase(), kits: [] };
 
   // A short hash keeps a second copy of the email out of the audit log.
   const emailHash = createHash("sha256")
@@ -140,21 +214,22 @@ export default async function VendorDetailPage({
     .slice(0, 12);
   await recordAudit(user.id, "view_vendor", null, { email_hash: emailHash });
 
+  if (grant.kits.length === 0 && !(await hasVendorRecord(vendorId))) {
+    return <UnknownAccount email={grant.email} vendorId={vendorId} />;
+  }
+
   const activeSlugs = new Set(
     grant.kits.filter((k) => k.status === "active").map((k) => k.slug),
   );
-  const vendorId = await findVendorId(grant.email);
-  const [billing, trial, payments] = vendorId
-    ? await Promise.all([
-        loadBilling(vendorId, requestId),
-        loadVendorTrial(vendorId),
-        listVendorPayments(vendorId, grant.email),
-      ])
-    : [null, null, []];
+  const [billing, trial, payments] = await Promise.all([
+    loadBilling(vendorId, requestId),
+    loadVendorTrial(vendorId),
+    listVendorPayments(vendorId, grant.email),
+  ]);
   // printkit has no grant row (its entitlement derives from the qkit Full
   // tier), so a push-only kit counts as the vendor's once a sync row grants it.
   const syncedSlugs = new Set(
-    (billing?.syncRows ?? []).filter(syncRowGrantsAccess).map((r) => r.kitSlug),
+    billing.syncRows.filter(syncRowGrantsAccess).map((r) => r.kitSlug),
   );
   const [liveProducts, pushOnlyProducts] = await Promise.all([
     listLiveProducts(),
@@ -187,6 +262,8 @@ export default async function VendorDetailPage({
         Kits, subscriptions and activity for this vendor.
       </PageHeader>
 
+      <ActivityLogLink vendorId={vendorId} />
+
       <Section title="Kits" surface="none">
         {grant.kits.length === 0 ? (
           <EmptyState size="compact" title="No kits yet. Grant one below." />
@@ -212,35 +289,24 @@ export default async function VendorDetailPage({
         )}
       </Section>
 
-      {billing ? (
-        <SubscriptionSection
+      <SubscriptionSection
+        email={grant.email}
+        {...billing}
+        pushOnlySlugs={pushOnlySlugs}
+        today={sgDayKey(now)}
+        nowMs={now}
+      />
+
+      <TrialSection email={grant.email} trial={trial} nowMs={now} />
+
+      <Section title="Payments" surface="elevated">
+        <PaymentForm fixedEmail={grant.email} today={sgDayKey(now)} />
+        <PaymentList
+          payments={payments}
           email={grant.email}
-          {...billing}
-          pushOnlySlugs={pushOnlySlugs}
-          today={sgDayKey(now)}
-          nowMs={now}
+          showVendor={false}
         />
-      ) : (
-        <EmptyState
-          size="compact"
-          title="This vendor has no Merqo account yet, so subscriptions and event passes unlock after they sign in once."
-        />
-      )}
-
-      {billing && (
-        <TrialSection email={grant.email} trial={trial} nowMs={now} />
-      )}
-
-      {billing && (
-        <Section title="Payments" surface="elevated">
-          <PaymentForm fixedEmail={grant.email} today={sgDayKey(now)} />
-          <PaymentList
-            payments={payments}
-            email={grant.email}
-            showVendor={false}
-          />
-        </Section>
-      )}
+      </Section>
 
       {activityCandidates.length > 0 && (
         <Section title="Activity" surface="none">

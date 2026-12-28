@@ -53,6 +53,74 @@ async function loadVendorGrants(email?: string): Promise<VendorGrant[]> {
   return groupVendorGrants(links as LinkRow[], nameBySlug);
 }
 
+/** The email on an account, or null when no account has this id. */
+export async function getVendorEmail(vendorId: string): Promise<string | null> {
+  const supabase = await createServiceClient();
+  const emails = await adminEmailsById(supabase, [vendorId]);
+  return emails.get(vendorId) ?? null;
+}
+
+/**
+ * Account ids keyed by lowercased email. An address with no account has no key.
+ * Throws when the directory cannot be read, so that is never taken for "none".
+ */
+export async function vendorIdsByEmail(
+  emails: string[],
+): Promise<Record<string, string>> {
+  const wanted = new Set(emails.map((email) => email.toLowerCase()));
+  const ids: Record<string, string> = {};
+  if (wanted.size === 0) return ids;
+  const supabase = await createServiceClient();
+  // There is no bulk lookup by email, so this walks the auth directory until
+  // every address is found. Only an empty page ends it early, in case the
+  // server caps the page size below the one asked for.
+  let page = 1;
+  while (wanted.size > 0) {
+    const { data, error } = await supabase.auth.admin.listUsers({
+      page,
+      perPage: 1000,
+    });
+    if (error) throw new Error(`list users: ${error.message}`);
+    if (data.users.length === 0) break;
+    for (const user of data.users) {
+      const email = user.email?.toLowerCase();
+      if (email && wanted.delete(email)) ids[email] = user.id;
+    }
+    page += 1;
+  }
+  return ids;
+}
+
+// Each of these holds its account under `vendor_id`.
+const RECORD_TABLES = [
+  "subscriptions",
+  "event_passes",
+  "plan_orders",
+  "subscription_requests",
+  "payments",
+  "trials",
+] as const;
+
+/**
+ * Whether any billing record names this account. Throws when a table cannot be
+ * read, so an unread table never counts as empty.
+ */
+export async function hasVendorRecord(vendorId: string): Promise<boolean> {
+  const supabase = await createServiceClient();
+  const found = await Promise.all(
+    RECORD_TABLES.map(async (table) => {
+      const { data, error } = await supabase
+        .from(table)
+        .select("vendor_id")
+        .eq("vendor_id", vendorId)
+        .limit(1);
+      if (error) throw new Error(`${table} read: ${error.message}`);
+      return data.length > 0;
+    }),
+  );
+  return found.includes(true);
+}
+
 export async function listProducts(): Promise<ProductOption[]> {
   const supabase = await createServiceClient();
   return readAdminRows("products read", (from, to) =>

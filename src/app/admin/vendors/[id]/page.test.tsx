@@ -16,7 +16,15 @@ const {
   findVendorIdMock,
   countFoundersMock,
   getPendingRequestMock,
+  getVendorEmailMock,
+  redirectMock,
+  hasVendorRecordMock,
 } = vi.hoisted(() => ({
+  hasVendorRecordMock: vi.fn(),
+  getVendorEmailMock: vi.fn(),
+  redirectMock: vi.fn((url: string) => {
+    throw new Error(`NEXT_REDIRECT ${url}`);
+  }),
   findVendorIdMock: vi.fn(),
   countFoundersMock: vi.fn(),
   getPendingRequestMock: vi.fn(),
@@ -35,7 +43,9 @@ const {
 
 vi.mock("@/lib/team", () => ({ requireMerqoTeam: requireMerqoTeamMock }));
 vi.mock("@/lib/admin", () => ({
+  getVendorEmail: getVendorEmailMock,
   getVendorGrant: getVendorGrantMock,
+  hasVendorRecord: hasVendorRecordMock,
   listProducts: listProductsMock,
   recordAudit: recordAuditMock,
 }));
@@ -46,7 +56,10 @@ vi.mock("@/lib/products", () => ({
 vi.mock("@/lib/vendor-activity-client", () => ({
   getVendorActivity: getVendorActivityMock,
 }));
-vi.mock("next/navigation", () => ({ notFound: notFoundMock }));
+vi.mock("next/navigation", () => ({
+  notFound: notFoundMock,
+  redirect: redirectMock,
+}));
 vi.mock("@/lib/entitlements/store", () => ({
   FOUNDER_CAP: 20,
   findVendorId: findVendorIdMock,
@@ -158,7 +171,16 @@ vi.mock("./subscription-actions", () => ({
   repushEntitlementsAction: vi.fn(),
 }));
 
-import VendorDetailPage, { generateMetadata } from "./page";
+import VendorDetailPage, { metadata } from "./page";
+
+const VENDOR_ID = "22222222-2222-4222-8222-222222222222";
+const REQUEST_ID = "11111111-1111-4111-8111-111111111111";
+
+const open = (id: string, search: Record<string, string> = {}) =>
+  VendorDetailPage({
+    params: Promise.resolve({ id }),
+    searchParams: Promise.resolve(search),
+  });
 
 const GRANT = {
   email: "vendor@business.sg",
@@ -180,7 +202,9 @@ describe("VendorDetailPage", () => {
     requireMerqoTeamMock.mockResolvedValue({ user: { id: "admin-1" } });
     getVendorGrantMock.mockResolvedValue(GRANT);
     listProductsMock.mockResolvedValue([]);
-    findVendorIdMock.mockResolvedValue("vendor-1");
+    findVendorIdMock.mockResolvedValue(VENDOR_ID);
+    getVendorEmailMock.mockResolvedValue("vendor@business.sg");
+    hasVendorRecordMock.mockResolvedValue(true);
     countFoundersMock.mockResolvedValue(7);
     getPendingRequestMock.mockResolvedValue(null);
     listPushOnlyProductsMock.mockResolvedValue([
@@ -225,7 +249,7 @@ describe("VendorDetailPage", () => {
 
     render(
       await VendorDetailPage({
-        params: Promise.resolve({ email: "vendor@business.sg" }),
+        params: Promise.resolve({ id: VENDOR_ID }),
         searchParams: Promise.resolve({}),
       }),
     );
@@ -261,7 +285,7 @@ describe("VendorDetailPage", () => {
 
     render(
       await VendorDetailPage({
-        params: Promise.resolve({ email: "vendor@business.sg" }),
+        params: Promise.resolve({ id: VENDOR_ID }),
         searchParams: Promise.resolve({}),
       }),
     );
@@ -306,7 +330,7 @@ describe("VendorDetailPage", () => {
 
     render(
       await VendorDetailPage({
-        params: Promise.resolve({ email: "vendor@business.sg" }),
+        params: Promise.resolve({ id: VENDOR_ID }),
         searchParams: Promise.resolve({}),
       }),
     );
@@ -332,7 +356,7 @@ describe("VendorDetailPage", () => {
     getVendorActivityMock.mockResolvedValue({ ok: false, slug: "x" });
     render(
       await VendorDetailPage({
-        params: Promise.resolve({ email: "vendor@business.sg" }),
+        params: Promise.resolve({ id: VENDOR_ID }),
         searchParams: Promise.resolve({}),
       }),
     );
@@ -345,7 +369,7 @@ describe("VendorDetailPage", () => {
     getVendorActivityMock.mockResolvedValue({ ok: false, slug: "x" });
     render(
       await VendorDetailPage({
-        params: Promise.resolve({ email: "vendor@business.sg" }),
+        params: Promise.resolve({ id: VENDOR_ID }),
         searchParams: Promise.resolve({}),
       }),
     );
@@ -358,7 +382,7 @@ describe("VendorDetailPage", () => {
     getVendorActivityMock.mockResolvedValue({ ok: false });
     render(
       await VendorDetailPage({
-        params: Promise.resolve({ email: "vendor@business.sg" }),
+        params: Promise.resolve({ id: VENDOR_ID }),
         searchParams: Promise.resolve({}),
       }),
     );
@@ -393,7 +417,7 @@ describe("VendorDetailPage", () => {
 
     render(
       await VendorDetailPage({
-        params: Promise.resolve({ email: "vendor@business.sg" }),
+        params: Promise.resolve({ id: VENDOR_ID }),
         searchParams: Promise.resolve({}),
       }),
     );
@@ -410,7 +434,7 @@ describe("VendorDetailPage", () => {
 
     render(
       await VendorDetailPage({
-        params: Promise.resolve({ email: "vendor@business.sg" }),
+        params: Promise.resolve({ id: VENDOR_ID }),
         searchParams: Promise.resolve({}),
       }),
     );
@@ -424,7 +448,7 @@ describe("VendorDetailPage", () => {
 
     render(
       await VendorDetailPage({
-        params: Promise.resolve({ email: "Vendor%40Business.sg" }),
+        params: Promise.resolve({ id: VENDOR_ID }),
         searchParams: Promise.resolve({}),
       }),
     );
@@ -442,21 +466,122 @@ describe("VendorDetailPage", () => {
     expect(JSON.stringify(recordAuditMock.mock.calls)).not.toMatch(/business/i);
   });
 
-  it("calls notFound when the vendor has no grant at all", async () => {
+  it.each([null, { email: "vendor@business.sg", kits: [] }])(
+    "offers no controls for an account with no kits and no records",
+    async (grant) => {
+      getVendorGrantMock.mockResolvedValue(grant);
+      hasVendorRecordMock.mockResolvedValue(false);
+
+      render(await open(VENDOR_ID));
+
+      expect(hasVendorRecordMock).toHaveBeenCalledWith(VENDOR_ID);
+      expect(
+        screen.getByRole("heading", { level: 1, name: "vendor@business.sg" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "This account has no kits or billing records, so it may not be a vendor.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getAllByRole("link").map((a) => a.getAttribute("href")),
+      ).toEqual(["/admin/vendors", `/admin/activity?vendor=${VENDOR_ID}`]);
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+      expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+      expect(recordAuditMock).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("keeps the full page for an account with kits, without a record check", async () => {
+    hasVendorRecordMock.mockResolvedValue(false);
+
+    render(await open(VENDOR_ID));
+
+    expect(hasVendorRecordMock).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Record payment" }),
+    ).toBeInTheDocument();
+  });
+
+  it("fails, rather than calling an account no vendor, when the record check fails", async () => {
+    getVendorGrantMock.mockResolvedValue(null);
+    hasVendorRecordMock.mockRejectedValue(new Error("trials read: down"));
+
+    await expect(open(VENDOR_ID)).rejects.toThrow("trials read: down");
+  });
+
+  it("opens a vendor who has records but no kits left", async () => {
     getVendorGrantMock.mockResolvedValue(null);
 
+    render(await open(VENDOR_ID));
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "vendor@business.sg" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("No kits yet. Grant one below."),
+    ).toBeInTheDocument();
+  });
+
+  it("links to the vendor's own activity with a full-size target", async () => {
+    render(await open(VENDOR_ID));
+
+    const link = screen.getByRole("link", { name: "Admin activity log" });
+    expect(link).toHaveAttribute("href", `/admin/activity?vendor=${VENDOR_ID}`);
+    expect(link).toHaveClass("min-h-11");
+  });
+
+  it.each(["vendor-1", "not%", `${VENDOR_ID}x`])(
+    "calls notFound for the invalid value %s",
+    async (id) => {
+      await expect(open(id)).rejects.toThrow("NEXT_NOT_FOUND");
+      expect(getVendorEmailMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it("calls notFound for an id with no account", async () => {
+    getVendorEmailMock.mockResolvedValue(null);
+
+    await expect(open(VENDOR_ID)).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(recordAuditMock).not.toHaveBeenCalled();
+  });
+
+  it("redirects an old email address to the id page, keeping the query", async () => {
     await expect(
-      VendorDetailPage({
-        params: Promise.resolve({ email: "ghost@business.sg" }),
-        searchParams: Promise.resolve({}),
-      }),
-    ).rejects.toThrow("NEXT_NOT_FOUND");
+      open("Vendor%40Business.sg", { request: REQUEST_ID }),
+    ).rejects.toThrow(
+      `NEXT_REDIRECT /admin/vendors/${VENDOR_ID}?request=${REQUEST_ID}`,
+    );
+    expect(findVendorIdMock).toHaveBeenCalledWith("vendor@business.sg");
+    expect(recordAuditMock).not.toHaveBeenCalled();
+  });
+
+  it("sends an email with no account to the list, without the email", async () => {
+    findVendorIdMock.mockResolvedValue(null);
+
+    await expect(
+      open("ghost%40business.sg", { request: REQUEST_ID }),
+    ).rejects.toThrow(/^NEXT_REDIRECT \/admin\/vendors\?no-account=1$/);
+  });
+
+  it("checks staff access before looking an email up", async () => {
+    requireMerqoTeamMock.mockRejectedValue(new Error("NEXT_REDIRECT /login"));
+
+    await expect(open("vendor%40business.sg")).rejects.toThrow("/login");
+    expect(findVendorIdMock).not.toHaveBeenCalled();
+  });
+
+  it("fails, rather than showing an empty vendor, when a read fails", async () => {
+    getVendorEmailMock.mockRejectedValue(new Error("read user: down"));
+
+    await expect(open(VENDOR_ID)).rejects.toThrow("read user: down");
+    expect(notFoundMock).not.toHaveBeenCalled();
   });
 
   it("renders the subscription, event pass and push state sections", async () => {
     render(
       await VendorDetailPage({
-        params: Promise.resolve({ email: "vendor@business.sg" }),
+        params: Promise.resolve({ id: VENDOR_ID }),
         searchParams: Promise.resolve({}),
       }),
     );
@@ -493,7 +618,7 @@ describe("VendorDetailPage", () => {
   it("offers only plans that are on sale in the grant form", async () => {
     render(
       await VendorDetailPage({
-        params: Promise.resolve({ email: "vendor@business.sg" }),
+        params: Promise.resolve({ id: VENDOR_ID }),
         searchParams: Promise.resolve({}),
       }),
     );
@@ -512,7 +637,7 @@ describe("VendorDetailPage", () => {
     });
     render(
       await VendorDetailPage({
-        params: Promise.resolve({ email: "vendor@business.sg" }),
+        params: Promise.resolve({ id: VENDOR_ID }),
         searchParams: Promise.resolve({
           request: "11111111-1111-4111-8111-111111111111",
         }),
@@ -521,35 +646,23 @@ describe("VendorDetailPage", () => {
     expect(screen.getByText(/Open request: upgrade to/)).toBeInTheDocument();
     expect(getPendingRequestMock).toHaveBeenCalledWith(
       "11111111-1111-4111-8111-111111111111",
-      "vendor-1",
+      VENDOR_ID,
     );
 
     getPendingRequestMock.mockClear();
     render(
       await VendorDetailPage({
-        params: Promise.resolve({ email: "vendor@business.sg" }),
+        params: Promise.resolve({ id: VENDOR_ID }),
         searchParams: Promise.resolve({ request: "not-a-uuid" }),
       }),
     );
     expect(getPendingRequestMock).not.toHaveBeenCalled();
   });
 
-  it("explains a vendor with no Merqo account instead of billing controls", async () => {
-    findVendorIdMock.mockResolvedValue(null);
-    render(
-      await VendorDetailPage({
-        params: Promise.resolve({ email: "vendor@business.sg" }),
-        searchParams: Promise.resolve({}),
-      }),
-    );
-    expect(screen.getByText(/no Merqo account yet/)).toBeInTheDocument();
-    expect(screen.queryByText("Subscriptions")).not.toBeInTheDocument();
-  });
-
   it("renders the Admin eyebrow, email heading and description", async () => {
     render(
       await VendorDetailPage({
-        params: Promise.resolve({ email: "vendor@business.sg" }),
+        params: Promise.resolve({ id: VENDOR_ID }),
         searchParams: Promise.resolve({}),
       }),
     );
@@ -562,11 +675,7 @@ describe("VendorDetailPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("titles the page with the decoded vendor email", async () => {
-    await expect(
-      generateMetadata({
-        params: Promise.resolve({ email: "vendor%40business.sg" }),
-      }),
-    ).resolves.toEqual({ title: "vendor@business.sg" });
+  it("keeps the vendor's email out of the page title", () => {
+    expect(metadata).toEqual({ title: "Vendor" });
   });
 });

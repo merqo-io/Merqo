@@ -26,13 +26,13 @@ const products = [
 
 describe("VendorList", () => {
   it("renders every vendor with no filters applied", () => {
-    render(<VendorList grants={grants} products={products} />);
+    render(<VendorList vendorIds={{}} grants={grants} products={products} />);
     expect(screen.getByText("alice@x.sg")).toBeInTheDocument();
     expect(screen.getByText("bob@x.sg")).toBeInTheDocument();
   });
 
   it("narrows the list as the search box is typed into", () => {
-    render(<VendorList grants={grants} products={products} />);
+    render(<VendorList vendorIds={{}} grants={grants} products={products} />);
     fireEvent.change(screen.getByPlaceholderText("Search by email…"), {
       target: { value: "alice" },
     });
@@ -41,7 +41,7 @@ describe("VendorList", () => {
   });
 
   it("shows a no-match message when filters exclude everyone", () => {
-    render(<VendorList grants={grants} products={products} />);
+    render(<VendorList vendorIds={{}} grants={grants} products={products} />);
     fireEvent.change(screen.getByPlaceholderText("Search by email…"), {
       target: { value: "nobody" },
     });
@@ -51,7 +51,7 @@ describe("VendorList", () => {
   });
 
   it("shows the empty-list message when there are no grants at all", () => {
-    render(<VendorList grants={[]} products={products} />);
+    render(<VendorList vendorIds={{}} grants={[]} products={products} />);
     expect(
       screen.getByText("No vendors yet. Approved requests show up here."),
     ).toBeInTheDocument();

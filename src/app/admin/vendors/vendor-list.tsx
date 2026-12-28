@@ -21,9 +21,12 @@ import { RevokeButton } from "./revoke-button";
 
 export function VendorList({
   grants,
+  vendorIds,
   products,
 }: {
   grants: VendorGrant[];
+  /** Keyed by lowercased email; a vendor with no account has no entry. */
+  vendorIds: Record<string, string>;
   products: ProductOption[];
 }) {
   const [query, setQuery] = useState("");
@@ -105,12 +108,16 @@ export function VendorList({
               // secondary treatment — a list row, not the vendor's own active kit
               className="rounded-xl border bg-secondary/30 p-4"
             >
-              <Link
-                href={`/admin/vendors/${encodeURIComponent(v.email)}`}
-                className="font-medium hover:underline"
-              >
-                {v.email}
-              </Link>
+              {vendorIds[v.email.toLowerCase()] ? (
+                <Link
+                  href={`/admin/vendors/${vendorIds[v.email.toLowerCase()]}`}
+                  className="font-medium break-all hover:underline"
+                >
+                  {v.email}
+                </Link>
+              ) : (
+                <span className="font-medium break-all">{v.email}</span>
+              )}
               <div className="mt-2.5 flex flex-wrap gap-2">
                 {v.kits.map((k) => (
                   <Badge

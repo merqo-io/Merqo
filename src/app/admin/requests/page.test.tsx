@@ -60,7 +60,7 @@ describe("RequestsPage", () => {
     expect(screen.getByText("Upgrade")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Resolve" })).toHaveAttribute(
       "href",
-      `/admin/vendors/vendor%40business.sg?request=${request.id}`,
+      `/admin/vendors/v1?request=${request.id}`,
     );
     expect(
       screen.getByRole("button", {

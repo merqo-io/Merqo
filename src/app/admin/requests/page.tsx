@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireMerqoTeam } from "@/lib/team";
-import { ElevatedCard, EmptyState, PageHeader } from "@merqo/ui";
+import { ElevatedCard, EmptyState, PageHeader, ADMIN_MAIN } from "@merqo/ui";
 import {
   listPendingRequests,
   vendorEmailsById,
@@ -9,7 +9,6 @@ import { Badge } from "@merqo/ui/primitives";
 import { Button } from "@merqo/ui/primitives";
 import { PagedList } from "../paged-list";
 import { DeclineButton } from "./decline-button";
-import { ADMIN_WIDTH } from "../page-width";
 
 export const revalidate = 0;
 
@@ -27,7 +26,7 @@ export default async function RequestsPage() {
   const emails = await vendorEmailsById(requests.map((r) => r.vendorId));
 
   return (
-    <main className={`${ADMIN_WIDTH} space-y-8 px-5 py-8`}>
+    <main className={`${ADMIN_MAIN} space-y-8`}>
       <PageHeader eyebrow="Admin" title="Requests">
         Plan changes vendors asked for from their dashboard. Resolve one by
         making the change on the vendor page.
@@ -67,7 +66,7 @@ export default async function RequestsPage() {
                   <div className="flex items-center gap-2">
                     <Button asChild size="xs" variant="outline">
                       <Link
-                        href={`/admin/vendors/${encodeURIComponent(email)}?request=${r.id}`}
+                        href={`/admin/vendors/${r.vendorId}?request=${r.id}`}
                       >
                         Resolve
                       </Link>

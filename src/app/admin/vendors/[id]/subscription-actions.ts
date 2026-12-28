@@ -152,7 +152,7 @@ async function afterChange(vendor: {
   email: string;
 }): Promise<void> {
   await syncVendorEntitlements(vendor);
-  revalidatePath(`/admin/vendors/${encodeURIComponent(vendor.email)}`);
+  revalidatePath(`/admin/vendors/${vendor.id}`);
   revalidatePath("/admin/vendors");
   revalidatePath("/admin/requests");
 }
@@ -401,7 +401,7 @@ export async function settleEventPassAction(
       email: data.email,
       settled_cents: cents,
     });
-    revalidatePath(`/admin/vendors/${encodeURIComponent(data.email)}`);
+    revalidatePath(`/admin/vendors/${vendorId}`);
     return { success: true };
   } catch (err) {
     console.error("settleEventPassAction failed", err);
@@ -428,7 +428,7 @@ export async function repushEntitlementsAction(
     await recordAudit(user.id, "repush_entitlements", vendorId, {
       email: parsed.data.email,
     });
-    revalidatePath(`/admin/vendors/${encodeURIComponent(parsed.data.email)}`);
+    revalidatePath(`/admin/vendors/${vendorId}`);
     const pushed = outcomes.filter((o) => o.result.ok).length;
     return { success: true, pushed, failed: outcomes.length - pushed };
   } catch (err) {

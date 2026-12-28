@@ -41,9 +41,9 @@ const paymentSchema = z.object({
   note: z.string().trim().max(500),
 });
 
-function refresh(email?: string): void {
+function refresh(vendorId?: string): void {
   revalidatePath("/admin/billing");
-  if (email) revalidatePath(`/admin/vendors/${encodeURIComponent(email)}`);
+  if (vendorId) revalidatePath(`/admin/vendors/${vendorId}`);
 }
 
 /** Set or clear the revenue cap (entered in dollars) and the window start. */
@@ -103,7 +103,7 @@ export async function recordPaymentAction(
       received_on: date,
       method,
     });
-    refresh(email);
+    refresh(vendorId);
     return { success: true };
   } catch (err) {
     console.error("recordPaymentAction failed", err);
@@ -132,7 +132,7 @@ export async function deletePaymentAction(
       amount_cents: existing.amountCents,
       received_on: existing.receivedOn,
     });
-    refresh(parsed.data.email);
+    refresh(existing.vendorId ?? undefined);
     return { success: true };
   } catch (err) {
     console.error("deletePaymentAction failed", err);
