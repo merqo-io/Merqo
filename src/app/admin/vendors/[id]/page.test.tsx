@@ -278,6 +278,27 @@ describe("VendorDetailPage", () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    ["healthy" as const, "Healthy"],
+    [null, "No status"],
+  ])("heads the page with the status %s reads as %s", async (status, label) => {
+    getVendorActivityMock.mockResolvedValue({
+      ok: true,
+      slug: "qkit",
+      data: {
+        active: true,
+        plan: "pro",
+        status,
+        metrics: [],
+        lastActivityAt: null,
+      },
+    });
+
+    render(await open(VENDOR_ID));
+
+    expect(screen.getByText(label)).toBeInTheDocument();
+  });
+
   it("adds printkit to the activity candidates when it has a sync row", async () => {
     loadSyncRowsMock.mockResolvedValue([
       {

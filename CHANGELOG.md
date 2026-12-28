@@ -22,6 +22,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Fixed: viewing a vendor now records the vendor as the target, so the Activity log names and links them. Earlier views stay blank.
 - The staff overview follows the shared `@merqo/ui` overview layout: needs attention (each row says why and links on), key numbers with their periods, the kit cards, and onboarding counts as shortcuts. A read that fails now shows as unavailable instead of failing the whole page.
 - The Feedback, Print jobs, Products and Requests admin pages use the wider shared page width.
+- The Billing page and the vendor page views outside the shared template use the same wider shared page width.
 - Bumped `@merqo/ui` from 0.85.1 to 0.86.0 for that layout.
 - Staff vendor pages are addressed by account id (`/admin/vendors/<user id>`) instead of email, and their titles no longer hold the address. Old email links redirect. The Overview's attention links use the account id too. Known limit: old bookmarks still carry the email, so it can reach browser history until they are followed. A vendor with an account keeps their page after their last kit is revoked; an account with no kits or billing records gets a notice and no controls. An address with no account has no page and shows as plain text.
 - Bumped `@merqo/ui` from 0.85.0 to 0.85.1: the Terms and Privacy Policy are version 2026-12-27, which discloses that GitHub stores the encrypted database backups and corrects brand casing.

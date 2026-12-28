@@ -8,6 +8,7 @@ PrintKit) and the brand as lowercase "merqo". Later billing settings belong here
 
 ## Contents
 
+- The page uses the shared `ADMIN_MAIN` width.
 - `page.tsx`: `BillingPage` (`revalidate = 0`). Shows the offer state (open, or
   closed by date or by 20 founders), spots left, the close date (billing open
   date plus 60 days) and the founder price read from the plan catalog (S$149/yr or S$14.90/mo; admin only).
