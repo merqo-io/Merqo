@@ -124,10 +124,7 @@ test.describe("authed areas", () => {
     await revokeButton.click();
     await confirmDialog(page, "Revoke");
     await expect(
-      page
-        .locator("main")
-        .getByRole("listitem")
-        .filter({ hasText: vendorEmail }),
+      page.locator("main").getByRole("row").filter({ hasText: vendorEmail }),
     ).toHaveCount(0);
 
     // Round-trips the whole audit pipeline against the real local Supabase

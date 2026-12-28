@@ -1,6 +1,6 @@
 # [id]
 
-`[id]` is the vendor's account id. An account with no kits left still has its page; an unknown or malformed value is a 404. A value with `@` in it is an old email link: after the team check it redirects to the id page with its query kept, or to the list with `?no-account=1` when the address has no account. An account with no kits and no billing record (`hasVendorRecord`) may not be a vendor, so it shows a notice, a link to the list and its Activity link, with no controls. The redirect happens in the page, under `admin/loading.tsx`, so the browser receives it in the streamed response and not as an HTTP status. The title is fixed, and the page links to its own Activity (`/admin/activity?vendor=<id>`).
+`[id]` is the vendor's account id. An account with no kits left still has its page; an unknown or malformed value is a 404. A value with `@` in it is an old email link: after the team check it redirects to the id page with its query kept, or to the list with `?no-account=1` when the address has no account. An account with no kits and no billing record (`hasVendorRecord`) may not be a vendor, so it shows a notice, a link to the list and its Activity link, with no controls. The redirect happens in the page, under `admin/loading.tsx`, so the browser receives it in the streamed response and not as an HTTP status. The title is fixed, and "All activity" links to its own Activity (`/admin/activity?vendor=<id>`).
 
 ## Purpose
 
@@ -14,38 +14,48 @@ own admin console separately.
 
 - `page.tsx` — `VendorDetailPage` (`revalidate = 0`). Team-gated
   (`requireMerqoTeam`); 404s via `notFound()` for a value that is not an account
-  id or an email, and for an id with no account. Renders the existing Kits list +
-  Grant form, plus a new Activity section. Candidates are the live kits (`listLiveProducts`) the vendor is
+  id or an email, and for an id with no account. Renders `@merqo/ui`'s
+  `AdminVendorPage`, which fixes the order: header (status and six facts from
+  `vendor-summary.ts`), Actions (grant a kit), Needs attention, the panels (Kits
+  with revoke, Subscriptions, Event passes, Kit entitlements, Free trial,
+  Payments, Kit activity) and the ten latest rows from `listActivity` for this
+  vendor. When that log cannot be read, `vendor-without-activity.tsx` renders
+  the same facts, actions, attention and panels with "Could not load recent
+  activity." where the log goes, because the template has no failed state for
+  that section and would say nothing was recorded. A vendor's pending plan
+  request is listed under Needs attention whatever the URL says. `loading.tsx`
+  is `AdminVendorPageSkeleton`. Candidates are the live kits (`listLiveProducts`) the vendor is
   `active` on, plus the push-only kits (`listPushOnlyProducts`, i.e. PrintKit)
   the vendor has an entitlement sync row for. PrintKit has no grant row because
   its entitlement derives from the qkit Full tier, so the sync row is the only
   per-vendor record of it; the Kit entitlements list notes "Included with QKit
   Full, no grant needed" on the PrintKit row. The page calls `getVendorActivity()`
   (`@/lib/vendor-activity-client`) in parallel for every candidate and renders
-  one `VendorActivityCard` each; the section shows whenever there is at least
-  one candidate. It renders `SubscriptionSection`, the trial and payments for
-  the account; `?request=<id>` prefills the grant form
+  one `VendorActivityCard` each; the panel shows whenever there is at least
+  one candidate; `?request=<id>` prefills the grant form
   from a pending request. A kit that 404s/times out or hasn't
   implemented `/api/merqo/vendor-activity` yet renders a muted "Couldn't load
   activity" card, never a thrown error. After the grant lookup succeeds the
-  page calls `recordAudit(user.id, "view_vendor", null, { email_hash })`,
+  page calls `recordAudit(user.id, "view_vendor", vendorId, { email_hash })`,
   where `email_hash` is the first 12 hex chars of sha256 of the lowercased
   email, so the audit trail shows who opened which tenant without a second
   copy of the email.
-- The browser title is the fixed word "Vendor". The page shows the shared admin
-  header (Admin eyebrow, email heading, one-line description) and the
-  dashed-card empty state for no kits.
+- The browser title is the fixed word "Vendor"; the heading is the email.
+- `vendor-summary.ts`: the header status, facts and attention items, from data
+  the page already reads. The status is the most urgent one any kit reports;
+  while a kit cannot be read, only attention, expiring or stuck is claimed.
+  `vendor-summary.test.ts` covers it.
 - `page.test.tsx` — also covers the subscription, event pass and push state
   sections, the prefilled request, the old-email redirect and the 404 cases (system date pinned so fixture periods stay deterministic).
   Mocked-dependency coverage: renders a card only for
   active-status kits (not waitlist) plus PrintKit when it has a sync row
-  (including a vendor with no grants at all), renders no Activity section
+  (including a vendor with no grants at all), renders no Kit activity panel
   when there are no candidates, and opens an account with no kits.
   Also asserts a kit card's incident list (with and
   without `incidents`) and that the `view_vendor` audit row is written once
   with the expected hash and never the raw email.
-- `subscription-section.tsx`: server-rendered Subscriptions, Event passes and
-  Kit entitlements sections. Shows each subscription's locked price, period and
+- `subscription-section.tsx`: `subscriptionPanels()`, the server-rendered
+  Subscriptions, Event passes and Kit entitlements panels. Shows each subscription's locked price, period and
   founder window (with the kept number, for example "Founder #07"), an open request banner, the grant form, event pass minting (priced from the catalog's `priceCents`) and
   the last push per kit (status, failure kind and HTTP code, last success).
   Dates are shown in Singapore time via `formatDay`, a canceled
@@ -100,7 +110,7 @@ own admin console separately.
   so every card reads consistently regardless of which kit it's reporting
   on.
 
-The page header's way back to the vendor list is `@merqo/ui`'s `BackButton`, given `next/link`.
+The way back to the vendor list is the template's "All vendors" link.
 
 ## Parent
 
@@ -124,7 +134,7 @@ Money shows through `formatMoney` and relative times through `RelativeTime` (`@/
 
 The grant form parses the price with `parseDollarsToCents` and rejects a blank or malformed price in the browser; `grantSubscriptionAction` still validates `priceCents` as a non-negative integer. Event passes start at `startOfSgDay`.
 
-The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. The mint-event-pass button is the shared `AsyncSubmitButton`; change-plan stays a local small `Button`, because `AsyncSubmitButton` has no size prop and would be taller than the small select beside it.
+The mint-event-pass button is the shared `AsyncSubmitButton`; change-plan stays a local small `Button`, because `AsyncSubmitButton` has no size prop and would be taller than the small select beside it.
 
 Small labels use `text-xs`, the 12px floor, not an arbitrary size below it.
 

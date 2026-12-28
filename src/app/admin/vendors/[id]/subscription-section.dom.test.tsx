@@ -12,7 +12,15 @@ vi.mock("./subscription-actions", () => ({
 }));
 
 import type { SubscriptionRow } from "@/lib/entitlements/store";
-import { SubscriptionSection } from "./subscription-section";
+import { subscriptionPanels } from "./subscription-section";
+
+const SubscriptionSection = (props: Parameters<typeof subscriptionPanels>[0]) =>
+  subscriptionPanels(props).map((panel) => (
+    <section key={panel.title} aria-label={panel.title}>
+      <h2>{panel.title}</h2>
+      {panel.content}
+    </section>
+  ));
 
 const terms = {
   priceCents: 1400,
