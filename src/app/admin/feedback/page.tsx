@@ -2,14 +2,19 @@ import { requireMerqoTeam } from "@/lib/team";
 import { createServerClient } from "@/lib/supabase/server";
 import { KITS } from "@/lib/kits";
 import { NpsCard } from "@/components/nps-card";
-import { ElevatedCard, EmptyState, PageHeader, Section } from "@merqo/ui";
+import {
+  ElevatedCard,
+  EmptyState,
+  PageHeader,
+  Section,
+  ADMIN_MAIN,
+} from "@merqo/ui";
 import { Badge } from "@merqo/ui/primitives";
 import { PagedList } from "../paged-list";
 import {
   groupVendorFeedbackByKit,
   type VendorFeedbackRow,
 } from "@/lib/vendor-feedback";
-import { ADMIN_WIDTH } from "../page-width";
 
 export const revalidate = 0;
 
@@ -49,7 +54,7 @@ export default async function AdminFeedbackPage() {
   const vendorComments = vendorFeedback.filter((f) => f.message?.trim());
 
   return (
-    <main className={`${ADMIN_WIDTH} px-5 py-8`}>
+    <main className={ADMIN_MAIN}>
       <PageHeader eyebrow="Admin" title="Feedback">
         What vendors score and say about each kit.
       </PageHeader>

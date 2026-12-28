@@ -16,4 +16,4 @@ Each per-kit NPS card is titled with the kit display name from `KITS`, falling b
 
 - `page.tsx` pages both comment lists through `PagedList`, shows each comment's kit by display name, and labels the NPS card with its cap only when that cap is reached.
 
-The page uses `ADMIN_WIDTH` from `../page-width`.
+The page uses `ADMIN_MAIN` from `@merqo/ui` for the shared staff-page width.

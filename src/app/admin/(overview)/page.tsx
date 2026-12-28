@@ -168,7 +168,7 @@ async function readTenantHealth(
 }
 
 /** `null` when any source failed: a partial list would read as the whole one. */
-function readAttention({
+async function readAttention({
   products,
   grants,
   support,
@@ -218,7 +218,7 @@ export default async function AdminOverviewPage() {
   let metrics: AdminOverviewProps["metrics"] = null;
   if (reported) metrics = products.length === 0 ? [] : keyNumbers(totals);
 
-  const attention = readAttention({
+  const attention = await readAttention({
     products,
     results,
     grants,

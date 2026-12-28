@@ -12,7 +12,10 @@ vi.mock("@/lib/products", () => ({
   listLiveProducts: mocks.products,
   listPushOnlyProducts: vi.fn().mockResolvedValue([]),
 }));
-vi.mock("@/lib/admin", () => ({ listVendorGrants: mocks.grants }));
+vi.mock("@/lib/admin", () => ({
+  listVendorGrants: mocks.grants,
+  vendorIdsByEmail: async () => ({}),
+}));
 vi.mock("@/lib/support", () => ({ listOpenSupportMessages: mocks.support }));
 vi.mock("@/lib/metrics-client", () => ({ fetchProductMetrics: mocks.metrics }));
 vi.mock("@/app/admin/support-message-row", () => ({

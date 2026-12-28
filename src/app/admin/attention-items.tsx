@@ -1,5 +1,6 @@
 import type { AdminOverviewProps } from "@merqo/ui";
-import { findVendorGrant, type VendorGrant } from "@/lib/vendor-grants";
+import { vendorIdsByEmail } from "@/lib/admin";
+import type { VendorGrant } from "@/lib/vendor-grants";
 import type { OpenSupportMessage } from "@/lib/support";
 import type { TenantHealthRow } from "@/lib/tenant-health";
 import type { MetricsResult } from "@/lib/metrics-client";
@@ -14,8 +15,23 @@ export const ATTENTION_PREVIEW = 5;
 const plural = (n: number, one: string, many = `${one}s`) =>
   `${n} ${n === 1 ? one : many}`;
 
-const vendorHref = (email: string) =>
-  `/admin/vendors/${encodeURIComponent(email)}`;
+/** Vendor pages are addressed by account id; `undefined` means no account. */
+async function vendorLinks(emails: string[]) {
+  // The lookup only adds links, so the items still show when it fails.
+  const ids = await vendorIdsByEmail(emails).catch(
+    (err: unknown): Record<string, string> => {
+      console.error(
+        "admin overview: vendor id lookup failed",
+        err instanceof Error ? err.message : "unknown",
+      );
+      return {};
+    },
+  );
+  return (email: string) => {
+    const id = ids[email.toLowerCase()];
+    return id ? `/admin/vendors/${id}` : undefined;
+  };
+}
 
 function preview<T>(
   rows: T[],
@@ -30,6 +46,7 @@ function preview<T>(
 function flaggedItem(
   row: TenantHealthRow,
   kitName: (slug: string) => string,
+  vendorHref: (email: string) => string | undefined,
 ): Item {
   const reasons = row.perKit.flatMap((k) => {
     if (k.incidentCount > 0)
@@ -47,7 +64,7 @@ function flaggedItem(
   };
 }
 
-export function attentionItems({
+export async function attentionItems({
   products,
   results,
   grants,
@@ -59,7 +76,7 @@ export function attentionItems({
   grants: VendorGrant[];
   support: OpenSupportMessage[];
   tenantHealth: TenantHealthRow[];
-}): Item[] {
+}): Promise<Item[]> {
   const names = new Map(products.map((p) => [p.slug, p.name]));
   const flagged = tenantHealth.filter((r) => r.worst === "attention");
   // A vendor whose every check failed may be in trouble, so it is not all clear.
@@ -70,11 +87,17 @@ export function attentionItems({
       kits: g.kits.filter((k) => k.status === "waitlist"),
     }))
     .filter((v) => v.kits.length > 0);
+  // One lookup for every address below, not one per row.
+  const vendorHref = await vendorLinks([
+    ...flagged.map((r) => r.email),
+    ...waitlisted.map((v) => v.email),
+    ...support.flatMap((m) => m.email ?? []),
+  ]);
 
   return [
     ...preview(
       flagged,
-      (row) => flaggedItem(row, (slug) => names.get(slug) ?? slug),
+      (row) => flaggedItem(row, (slug) => names.get(slug) ?? slug, vendorHref),
       (n) => ({
         id: "health-more",
         title: `${plural(n, "more vendor")} with incidents or stuck work`,
@@ -106,16 +129,12 @@ export function attentionItems({
     ),
     ...preview(
       support,
-      (m) => {
-        // The vendor page is not found for a sender without a grant.
-        const grant = m.email ? findVendorGrant(grants, m.email) : null;
-        return {
-          id: `support-${m.id}`,
-          title: m.email ?? "Unknown",
-          href: grant ? vendorHref(grant.email) : undefined,
-          detail: <SupportMessageRow message={m} />,
-        };
-      },
+      (m) => ({
+        id: `support-${m.id}`,
+        title: m.email ?? "Unknown",
+        href: m.email ? vendorHref(m.email) : undefined,
+        detail: <SupportMessageRow message={m} />,
+      }),
       (n) => ({
         id: "support-more",
         title: plural(n, "more support message"),

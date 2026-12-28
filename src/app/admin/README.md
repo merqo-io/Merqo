@@ -32,8 +32,6 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
   basis keeps a tile from stretching across a row by itself.
 - `product-tile.tsx`, `product-health-badge.tsx`, `status-banner.tsx` — one
   kit's numbers, its health badge and the all-kits status line.
-- `page-width.ts` — `ADMIN_WIDTH`, the page width the staff tabs share
-  (`@merqo/ui` does not export its own).
 - `confirm-admin-action.tsx` — adapts admin server-action results to `ConfirmDialog`; `destructive` (default on) paints the confirm button red, `body`, `consequence` and `open`/`onOpenChange` pass through for forms inside the dialog.
 - `confirm-admin-action.dom.test.tsx` — also pins that the page behind an open confirm dialog is hidden from role queries until the action succeeds, which the e2e specs rely on.
 - `loading.tsx` — a neutral skeleton for child routes without their own.

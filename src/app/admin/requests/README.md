@@ -40,4 +40,4 @@ The decline button is a red outline `xs` button.
 
 - `page.tsx` pages the pending requests through `PagedList`.
 
-The page uses `ADMIN_WIDTH` from `../page-width`.
+The page uses `ADMIN_MAIN` from `@merqo/ui` for the shared staff-page width.

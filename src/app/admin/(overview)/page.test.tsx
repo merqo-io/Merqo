@@ -10,6 +10,7 @@ const {
   listOpenSupportMessagesMock,
   fetchProductMetricsMock,
   getTenantHealthMock,
+  vendorIdsByEmailMock,
 } = vi.hoisted(() => ({
   requireMerqoTeamMock: vi.fn(),
   listLiveProductsMock: vi.fn(),
@@ -18,6 +19,7 @@ const {
   listOpenSupportMessagesMock: vi.fn(),
   fetchProductMetricsMock: vi.fn(),
   getTenantHealthMock: vi.fn(),
+  vendorIdsByEmailMock: vi.fn(),
 }));
 
 vi.mock("@/lib/team", () => ({ requireMerqoTeam: requireMerqoTeamMock }));
@@ -25,7 +27,10 @@ vi.mock("@/lib/products", () => ({
   listLiveProducts: listLiveProductsMock,
   listPushOnlyProducts: listPushOnlyProductsMock,
 }));
-vi.mock("@/lib/admin", () => ({ listVendorGrants: listVendorGrantsMock }));
+vi.mock("@/lib/admin", () => ({
+  listVendorGrants: listVendorGrantsMock,
+  vendorIdsByEmail: vendorIdsByEmailMock,
+}));
 vi.mock("@/lib/support", () => ({
   listOpenSupportMessages: listOpenSupportMessagesMock,
 }));
@@ -105,10 +110,12 @@ beforeEach(() => {
   listOpenSupportMessagesMock.mockResolvedValue([]);
   fetchProductMetricsMock.mockResolvedValue(reporting());
   getTenantHealthMock.mockResolvedValue([]);
+  vendorIdsByEmailMock.mockResolvedValue({});
 });
 
 describe("needs attention", () => {
   it("says why each flagged vendor needs a look and links to its page", async () => {
+    vendorIdsByEmailMock.mockResolvedValue({ "a@x.sg": "vendor-a" });
     listVendorGrantsMock.mockResolvedValue([
       { email: "a@x.sg", kits: [kit("qkit", "active")] },
     ]);
@@ -131,8 +138,13 @@ describe("needs attention", () => {
     );
     expect(screen.getByRole("link", { name: "a@x.sg" })).toHaveAttribute(
       "href",
-      "/admin/vendors/a%40x.sg",
+      "/admin/vendors/vendor-a",
     );
+    // b@x.sg has no account, so there is no page to link to.
+    expect(screen.getByText("b@x.sg")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "b@x.sg" }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByText("1 incident in Queue Kit. Stuck in loopkit."),
     ).toBeInTheDocument();
@@ -150,15 +162,70 @@ describe("needs attention", () => {
       },
     ]);
 
+    vendorIdsByEmailMock.mockResolvedValue({ "w@x.sg": "vendor-w" });
+
     await show();
 
     expect(screen.getByRole("link", { name: "w@x.sg" })).toHaveAttribute(
       "href",
-      "/admin/vendors/w%40x.sg",
+      "/admin/vendors/vendor-w",
     );
     expect(
       screen.getByText("Waitlisted for Queue Kit, loopkit."),
     ).toBeInTheDocument();
+  });
+
+  it("shows a waitlisted vendor with no account as plain text", async () => {
+    listVendorGrantsMock.mockResolvedValue([
+      { email: "w@x.sg", kits: [kit("qkit", "waitlist")] },
+    ]);
+
+    await show();
+
+    expect(screen.getByText("w@x.sg")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "w@x.sg" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("looks every listed address up in one call", async () => {
+    listVendorGrantsMock.mockResolvedValue([
+      { email: "w@x.sg", kits: [kit("qkit", "waitlist")] },
+    ]);
+    getTenantHealthMock.mockResolvedValue([
+      flagged("a@x.sg", [
+        { slug: "qkit", status: "attention", incidentCount: 1 },
+      ]),
+    ]);
+    listOpenSupportMessagesMock.mockResolvedValue([
+      message(1),
+      { ...message(2), email: null },
+    ]);
+
+    await show();
+
+    expect(vendorIdsByEmailMock.mock.calls).toEqual([
+      [["a@x.sg", "w@x.sg", "help1@x.sg"]],
+    ]);
+  });
+
+  it("keeps the rows as plain text when the id lookup fails", async () => {
+    listVendorGrantsMock.mockResolvedValue([
+      { email: "w@x.sg", kits: [kit("qkit", "waitlist")] },
+    ]);
+    vendorIdsByEmailMock.mockRejectedValue(new Error("boom"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await show();
+
+    expect(screen.getByText("w@x.sg")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "w@x.sg" }),
+    ).not.toBeInTheDocument();
+    expect(log).toHaveBeenCalledWith(
+      "admin overview: vendor id lookup failed",
+      "boom",
+    );
   });
 
   it("shows open support messages with a resolve button", async () => {
@@ -167,11 +234,13 @@ describe("needs attention", () => {
     ]);
     listOpenSupportMessagesMock.mockResolvedValue([message(1)]);
 
+    vendorIdsByEmailMock.mockResolvedValue({ "help1@x.sg": "vendor-h" });
+
     await show();
 
     expect(screen.getByRole("link", { name: "help1@x.sg" })).toHaveAttribute(
       "href",
-      "/admin/vendors/help1%40x.sg",
+      "/admin/vendors/vendor-h",
     );
     expect(screen.getByText(/billing, message 1/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Resolve" })).toBeInTheDocument();
@@ -340,7 +409,7 @@ describe("attention never gives a false all-clear", () => {
     expect(screen.getByText("Unknown")).toBeInTheDocument();
   });
 
-  it("does not link a support sender who has no vendor grant", async () => {
+  it("does not link a support sender who has no account", async () => {
     listOpenSupportMessagesMock.mockResolvedValue([message(1)]);
 
     await show();
@@ -351,17 +420,17 @@ describe("attention never gives a false all-clear", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("links a sender to the granted email whatever its case", async () => {
-    listVendorGrantsMock.mockResolvedValue([
-      { email: "Help1@X.sg", kits: [kit("qkit", "active")] },
+  it("links a sender with an account whatever the email's case", async () => {
+    listOpenSupportMessagesMock.mockResolvedValue([
+      { ...message(1), email: "Help1@X.sg" },
     ]);
-    listOpenSupportMessagesMock.mockResolvedValue([message(1)]);
+    vendorIdsByEmailMock.mockResolvedValue({ "help1@x.sg": "vendor-h" });
 
     await show();
 
-    expect(screen.getByRole("link", { name: "help1@x.sg" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Help1@X.sg" })).toHaveAttribute(
       "href",
-      "/admin/vendors/Help1%40X.sg",
+      "/admin/vendors/vendor-h",
     );
   });
 
