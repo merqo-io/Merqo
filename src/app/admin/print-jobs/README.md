@@ -9,3 +9,5 @@ Team-gated, read-only list of recent PrintKit print jobs across all vendors, for
 - `print-jobs-view.tsx` is a client component: the table is paged 20 rows at a time through `DataTable` `pagination`, the Source column reads as kit plus a readable reference, and the Created column shows one date.
 
 The page asks PrintKit for `PRINT_JOBS_LIMIT` (100) jobs and shows "Showing the latest 100 jobs." when that many come back. Source cells show the kit name, plus "Customer receipt" or "Label N" when the reference is one of those; other references are not shown.
+
+The page uses `ADMIN_MAIN` from `@merqo/ui` for the shared staff-page width.

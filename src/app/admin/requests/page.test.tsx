@@ -36,7 +36,8 @@ describe("RequestsPage", () => {
   it("shows an empty state", async () => {
     mocks.listPendingRequests.mockResolvedValue([]);
     mocks.vendorEmailsById.mockResolvedValue(new Map());
-    render(await RequestsPage());
+    const { container } = render(await RequestsPage());
+    expect(container.querySelector("main")).toHaveClass("max-w-screen-2xl");
     expect(
       screen.getByRole("heading", { name: "Requests" }),
     ).toBeInTheDocument();

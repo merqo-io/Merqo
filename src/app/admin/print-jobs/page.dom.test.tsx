@@ -102,6 +102,11 @@ describe("AdminPrintJobsPage", () => {
     expect(screen.queryByRole("link", { name: "x@biz.sg" })).toBeNull();
   });
 
+  it("uses the shared staff page width", async () => {
+    await renderPage();
+    expect(screen.getByRole("main")).toHaveClass("max-w-screen-2xl");
+  });
+
   it("sets the title and renders rows and counts", async () => {
     getPrintJobsMock.mockResolvedValue(
       ok([

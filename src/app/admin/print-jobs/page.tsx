@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requireMerqoTeam } from "@/lib/team";
-import { PageHeader } from "@merqo/ui";
+import { PageHeader, ADMIN_MAIN } from "@merqo/ui";
 import { listPushOnlyProducts } from "@/lib/products";
 import { vendorIdsByEmail } from "@/lib/admin";
 import {
@@ -58,7 +58,7 @@ export default async function AdminPrintJobsPage({
   const now = Date.now();
 
   return (
-    <main className="mx-auto max-w-7xl px-5 py-8">
+    <main className={ADMIN_MAIN}>
       <PageHeader eyebrow="Admin" title="Print jobs">
         Recent PrintKit print jobs across all vendors.
       </PageHeader>

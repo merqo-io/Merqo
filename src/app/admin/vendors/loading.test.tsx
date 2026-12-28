@@ -6,6 +6,8 @@ import VendorsLoading from "./loading";
 describe("VendorsLoading", () => {
   it("renders a busy skeleton at the shared admin page width", () => {
     const { container } = render(<VendorsLoading />);
-    expect(container.querySelector("main.max-w-5xl")).toBeInTheDocument();
+    expect(
+      container.querySelector("main.max-w-screen-2xl"),
+    ).toBeInTheDocument();
   });
 });

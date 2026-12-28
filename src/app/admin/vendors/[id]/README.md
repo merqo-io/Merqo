@@ -24,7 +24,7 @@ own admin console separately.
   activity." where the log goes, because the template has no failed state for
   that section and would say nothing was recorded. A vendor's pending plan
   request is listed under Needs attention whatever the URL says. `loading.tsx`
-  is `AdminVendorPageSkeleton`. Candidates are the live kits (`listLiveProducts`) the vendor is
+  is `AdminVendorPageSkeleton`, at the same width as the shared page. Candidates are the live kits (`listLiveProducts`) the vendor is
   `active` on, plus the push-only kits (`listPushOnlyProducts`, i.e. PrintKit)
   the vendor has an entitlement sync row for. PrintKit has no grant row because
   its entitlement derives from the qkit Full tier, so the sync row is the only

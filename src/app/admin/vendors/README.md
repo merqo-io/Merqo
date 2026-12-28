@@ -10,6 +10,6 @@ A vendor page is addressed by account id (`/admin/vendors/<user id>`), so the li
 
 The search is the template's `?q=`, as on every kit, so search text, often an email address, lands in the URL and in browser history.
 
-`loading.tsx` is `AdminVendorListSkeleton`. `revoke-button.tsx` is a quiet ghost button with a full-size touch target, red only in the confirm dialog. The grant form hints "Pick a kit to grant access." while submit is disabled. Grant and revoke errors read "Could not grant access. Try again." and "Could not revoke access. Try again."
+`loading.tsx` is `AdminVendorListSkeleton`, at the same width as the shared list. `revoke-button.tsx` is a quiet ghost button with a full-size touch target, red only in the confirm dialog. The grant form hints "Pick a kit to grant access." while submit is disabled. Grant and revoke errors read "Could not grant access. Try again." and "Could not revoke access. Try again."
 
 Buttons, inputs, labels and selects, and cn, are imported from `@merqo/ui/primitives`; there are no local copies. Server Actions here return the shared `ActionResult` from `@merqo/ui/kit-api`.

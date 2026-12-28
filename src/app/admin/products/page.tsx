@@ -1,7 +1,7 @@
 import { requireMerqoTeam } from "@/lib/team";
 import { listLiveProducts, listPushOnlyProducts } from "@/lib/products";
 import { fetchProductMetrics } from "@/lib/metrics-client";
-import { EmptyState, PageHeader } from "@merqo/ui";
+import { EmptyState, PageHeader, ADMIN_MAIN } from "@merqo/ui";
 import { ProductHealthCard } from "./product-health-card";
 import { TenantHealthSection } from "./tenant-health-section";
 
@@ -31,7 +31,7 @@ export default async function AdminProductsPage() {
   const now = Date.now();
 
   return (
-    <main className="mx-auto max-w-7xl px-5 py-8">
+    <main className={ADMIN_MAIN}>
       <PageHeader eyebrow="Admin" title="Products" className="mb-0">
         Per-kit performance and health, then which vendors need attention.
       </PageHeader>

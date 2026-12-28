@@ -1,13 +1,10 @@
-import { ListSkeleton, StatTileSkeleton } from "@merqo/ui";
+import { ADMIN_MAIN, ListSkeleton, StatTileSkeleton } from "@merqo/ui";
 import { Skeleton } from "@merqo/ui/primitives";
 
-export default function DashboardLoading() {
+/** For any staff page without a skeleton of its own, so it names none. */
+export default function AdminLoading() {
   return (
-    <main
-      className="mx-auto max-w-7xl px-5 py-8"
-      role="status"
-      aria-busy="true"
-    >
+    <main className={ADMIN_MAIN} role="status" aria-busy="true">
       <span className="sr-only">Loading</span>
       <div aria-hidden>
         <Skeleton className="h-9 w-40" />

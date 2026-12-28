@@ -66,7 +66,7 @@ export function ProductTile({
         </Badge>
       )}
 
-      <div className="mt-4 grid grid-cols-2 gap-4">
+      <div className="mt-4 flex flex-wrap gap-x-8 gap-y-3">
         <div>
           <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
             <DollarSign className="size-3.5" />

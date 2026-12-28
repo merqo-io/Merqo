@@ -22,21 +22,19 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
   tab bar and footer when printing.
 - `contract.test.ts` — holds the folder to the shared admin standard
   (`checkAdminContract`); `health/` is the one folder with no tab.
-- `page.tsx` — `AdminOverviewPage` (`revalidate = 0`). Fetches live products,
-  vendor grants and open support messages in parallel, pulls each product's
-  metrics via `fetchProductMetrics`, and derives ecosystem totals
-  (`summarizeOverview`), per-product health (`classifyHealth`), and the
-  onboarding funnel (`onboardingFunnel`). Renders `StatusBanner`, a
-  "Needs attention" section (vendors flagged by `getTenantHealth`, with a
-  "View health" link to `health/`, which redirects to `products/`; waitlisted vendors, open support messages,
-  pending upgrade requests), summary `@merqo/ui` `StatCard`s, `OnboardingFunnelView`, and
-  a `ProductTile` grid.
+- `(overview)/` — the `/admin` page and its skeleton; see its README.
+- `attention-items.tsx` — `attentionItems()`, the loaded data mapped to the
+  attention rows.
+- `support-message-row.tsx` — `SupportMessageRow`, a message's kit, category,
+  body and Resolve button.
+- `paged-list.tsx` — client pager over keyed children.
+- `product-grid.tsx` — `ProductGrid`, the `ProductTile` list; its wide-screen
+  basis keeps a tile from stretching across a row by itself.
+- `product-tile.tsx`, `product-health-badge.tsx`, `status-banner.tsx` — one
+  kit's numbers, its health badge and the all-kits status line.
 - `confirm-admin-action.tsx` — adapts admin server-action results to `ConfirmDialog`; `destructive` (default on) paints the confirm button red, `body`, `consequence` and `open`/`onOpenChange` pass through for forms inside the dialog.
 - `confirm-admin-action.dom.test.tsx` — also pins that the page behind an open confirm dialog is hidden from role queries until the action succeeds, which the e2e specs rely on.
-- `page.test.tsx` — mocked-dependency coverage for the overview's flagged-vendor
-  count: only active kits are passed to `getTenantHealth`, only `attention` rows
-  count, and the row links to `/admin/health` (which redirects to products).
-- `loading.tsx` — skeleton for `page.tsx` (stat-card and product-tile shapes).
+- `loading.tsx` — a neutral skeleton for child routes without their own.
 - `actions.ts` — `"use server"` module; `resolveSupportMessageAction(id)` marks
   a hub-level `support_messages` row resolved (team-gated, writes via the
   service client, revalidates `/admin`) and calls `recordAudit()`
@@ -45,17 +43,13 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
 - `actions.test.ts` — mocked `requireMerqoTeam`/`createServiceClient`/
   `recordAudit`/`revalidatePath` coverage for the action above: happy path
   (asserting the `recordAudit` call).
-- `onboarding-funnel.tsx` — `OnboardingFunnelView({ counts })`. Renders the
-  3-stage vendor onboarding funnel (Waitlisted → Granted → Using) as
-  relative-magnitude bars against each stage's raw count. Deliberately shows
-  no stage-to-stage conversion percentage — the three counts are distinct,
-  non-narrowing populations (`using` can exceed `granted` by design, per
+- `onboarding-funnel.tsx` — `onboardingShortcuts()`, the Waitlisted, Granted
+  and Using counts as overview shortcuts. Deliberately shows no stage-to-stage
+  conversion percentage — the three counts are distinct, non-narrowing
+  populations (`using` can exceed `granted` by design, per
   `OnboardingCounts`' own contract in `src/lib/funnel.ts`), so a "% of
   previous stage" figure would misrepresent the data rather than just round
   it oddly.
-- `page.tsx` fetches kit metrics before tenant health so the per-vendor kit
-  calls cannot inflate metric latency and mark healthy kits lagging; push-only
-  kits (PrintKit) get a tile but are left out of the banner and totals.
 - `product-tile.tsx` — `ProductTile({ name, result, now })`. One kit's card on
   the overview grid: health badge (reporting/lagging/down), revenue/active-
   vendor figures, and GMV/signups/pro-vendor/orders chips with a 7d trend
@@ -132,7 +126,7 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
 mutating action across those sub-routes calls `recordAudit()`, except this
 folder's `actions.ts`, which runs through `runAdminAction`
 (`@/lib/admin-runner`); `activity/page.tsx` is where those rows surface. The tab
-bar highlights whichever sub-route is active. `page.tsx` is the overview dashboard, built
+bar highlights whichever sub-route is active. `(overview)/page.tsx` is the overview dashboard, built
 from this folder's own components (`StatusBanner`, `OnboardingFunnelView`,
 `ProductTile`, `SupportMessageRow`) plus `@merqo/ui`'s `StatCard`. `actions.ts` is called by
 `resolve-support-message-button.tsx`, which client components trigger via
@@ -167,7 +161,7 @@ Money shows through `formatMoney` and relative times through `Timestamp`, both f
 
 Admin badges use the shared `Badge`; the red status treatment is the `soft-destructive` variant.
 
-The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. `loading.tsx` is built from `Skeleton`, `StatTileSkeleton` and `ListSkeleton`, with the pulsing blocks hidden from assistive tech under the one `role="status"` region. The "no product is reporting" notice on the overview and the unreachable product tile are the shared `EmptyState`.
+The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. `loading.tsx` is built from `Skeleton`, `StatTileSkeleton` and `ListSkeleton`, with the pulsing blocks hidden from assistive tech under the one `role="status"` region. The unreachable product tile is the shared `EmptyState`.
 
 `product-tile.tsx`: an unreachable product keeps its name as an `h3` with the status badge beside it (outside the heading), and the compact `EmptyState` below says no live metrics.
 
