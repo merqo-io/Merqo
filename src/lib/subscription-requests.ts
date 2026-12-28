@@ -113,6 +113,21 @@ export async function getPendingRequest(
   return data ? toRequest(data as Row) : null;
 }
 
+/** The vendor's one open request, or null. */
+export async function getVendorPendingRequest(
+  vendorId: string,
+): Promise<SubscriptionRequest | null> {
+  const supabase = await createServiceClient();
+  const { data, error } = await supabase
+    .from("subscription_requests")
+    .select(COLUMNS)
+    .eq("vendor_id", vendorId)
+    .eq("status", "pending")
+    .maybeSingle();
+  if (error) throw new Error(`request read: ${error.message}`);
+  return data ? toRequest(data as Row) : null;
+}
+
 /** Close a pending request; false if someone else already did. */
 export async function closeRequest(
   id: string,

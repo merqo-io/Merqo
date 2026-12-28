@@ -11,7 +11,7 @@ export function RevokeButton({ email, slug }: { email: string; slug: string }) {
           variant="ghost"
           size="xs"
           aria-label={`Revoke ${slug} from ${email}`}
-          className="text-muted-foreground hover:text-foreground"
+          className="min-h-11 min-w-11 text-muted-foreground hover:text-foreground"
         >
           Revoke
         </Button>

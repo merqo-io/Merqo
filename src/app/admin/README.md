@@ -81,21 +81,21 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
   `remove_team_member`) — `add_team_member`'s `target_id` is the newly
   added member's own user id (returned by `addTeamMemberByEmail()`), not
   the acting admin's.
-- `vendors/` — sub-route: vendor list + per-vendor (`[email]/`) kit-access
+- `vendors/` — sub-route: vendor list + per-vendor (`[id]/`) kit-access
   grant/revoke management (`grant-form.tsx`, `revoke-button.tsx`, server
-  `actions.ts`). Both actions call `recordAudit()` after a successful write
+  `actions.ts`), on the shared vendor list and vendor page templates. Both actions call `recordAudit()` after a successful write
   (`grant_kit_access`, `revoke_kit_access`) — vendors are email-keyed with
   no stable uuid at grant time, so `target_id` is `null` and the vendor
-  email + kit slug travel in `detail` instead. `[email]/page.tsx` also
-  renders an "Activity" section — one card per kit the vendor is `active`
+  email + kit slug travel in `detail` instead. `[id]/page.tsx` also
+  renders a "Kit activity" panel — one card per kit the vendor is `active`
   on, pulled live via `getVendorActivity()` (`@/lib/vendor-activity-client`),
   each card carrying that kit's 72-hour incident list. Opening the page
-  records a `view_vendor` audit row with only an email hash. The vendors page
-  header shows "Founder slots left: N of 20". `[email]/` also holds the
+  records a `view_vendor` audit row targeting the account, with an email hash. The vendors page
+  header shows "Founder slots left: N of 20". `[id]/` also holds the
   subscription card, event pass minting and per-kit push state, all audited
   (`grant_subscription`, `cancel_subscription`, `mint_event_pass`,
   `cancel_event_pass`, `repush_entitlements`, `resolve_subscription_request`).
-  See `[email]/README.md`.
+  See `[id]/README.md`.
 - `requests/` — sub-route: the queue of plan changes vendors asked for from
   their dashboard; resolve on the vendor page or decline. See
   `requests/README.md`.
@@ -169,4 +169,4 @@ Small labels use `text-xs`, the 12px floor, not an arbitrary size below it.
 
 Kit names shown in admin dropdowns and tables come from `merqo.products.name`, which migration 0058 sets to the short form (QKit, LoopKit); the admin text uses "Merqo" capitalised.
 
-- `paged-list.tsx` and `paged-list.dom.test.tsx`: `PagedList`, 20 keyed children per page with the `@merqo/ui` `DataTablePager`; remount with a new `key` to return to page 1. Every admin list that can grow (vendors, payments, requests, plan orders, team, feedback comments, overview support and waitlist cards) renders through it. `layout.tsx` also adds Plan orders to the secondary nav when the plan-orders flag is on, and every admin page uses the same `max-w-7xl` width.
+- `paged-list.tsx` and `paged-list.dom.test.tsx`: `PagedList`, 20 keyed children per page with the `@merqo/ui` `DataTablePager`; remount with a new `key` to return to page 1. Every admin list that can grow (payments, requests, plan orders, team, feedback comments, overview support and waitlist cards) renders through it. `layout.tsx` also adds Plan orders to the secondary nav when the plan-orders flag is on, and every admin page uses the same `max-w-7xl` width apart from the shared templates (vendors, vendor page, activity).

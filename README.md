@@ -12,7 +12,7 @@ Current release: 0.26.0 (see `CHANGELOG.md`). Public pricing copy now offers a 3
 This app is the public brand landing plus a role-gated operator console:
 
 - `/dashboard` — the vendor's Overview (post-login home): today's sales across QKit and PayKit, a To do list, coming bookings, setup steps before the first sale, then a card per kit; with plan orders on it also shows what a vendor's granted PayNow orders give them (Event Pass active until a Singapore-time date, monthly plan renewal), listing buyable plans by catalog name ("Pro", "Event Pass") with their monthly or per-event price
-- `/admin/vendors` — grant/revoke kit access per vendor, plus subscriptions, event passes and the entitlements pushed to each kit
+- `/admin/vendors` — a searchable, filtered vendor list and one page per vendor: grant/revoke kit access, subscriptions, event passes, the entitlements pushed to each kit, what needs attention and recent activity
 - `/admin/requests` — plan-change requests vendors raised from their dashboard
 - `/admin/team` — manage merqo-team members
 - `/admin/products` — per-kit health from the metrics API

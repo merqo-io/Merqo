@@ -36,16 +36,13 @@ export function TrialSection({
   const badge = trial ? BADGES[trial.status as keyof typeof BADGES] : null;
   const live = trial ? isTrialLive(trial, nowMs) : false;
   return (
-    <section className="rounded-xl border bg-card p-5 shadow-sm">
-      <div className="flex items-center gap-2">
-        <h2 className="font-display text-lg font-bold">Free trial</h2>
-        {badge && (
-          <Badge variant={badge.variant} className="border-0 px-1.5 py-0">
-            {badge.label}
-          </Badge>
-        )}
-      </div>
-      <p className="mt-2 text-sm text-muted-foreground">
+    <div className="rounded-xl border bg-card p-5 shadow-sm">
+      {badge && (
+        <Badge variant={badge.variant} className="mb-2 border-0 px-1.5 py-0">
+          {badge.label}
+        </Badge>
+      )}
+      <p className=" text-sm text-muted-foreground">
         {trialStatusLine(trial, nowMs)}
       </p>
       {trial?.firstOrderAt && (
@@ -63,6 +60,6 @@ export function TrialSection({
         paynowUen={trial?.paynowUen ?? null}
         canOverride={!live}
       />
-    </section>
+    </div>
   );
 }

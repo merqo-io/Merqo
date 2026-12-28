@@ -76,3 +76,5 @@ Badges anywhere under this tree come from `Badge` in `@merqo/ui/primitives` (var
 `page.tsx` passes `reserveBackToTop` to `Footer` because it renders `BackToTop`; no other page or layout renders `BackToTop`, so none of them pass it (`@merqo/ui` 0.74.0 reserves the space only when asked).
 
 Small labels use `text-xs`, the 12px floor, not an arbitrary size below it.
+
+`loading-a11y.test.tsx` holds each route skeleton to a busy, announced loading state; the staff vendor list and vendor page use the shared `@merqo/ui` admin skeletons.

@@ -1,5 +1,5 @@
 // No supabase/server import here on purpose — this file must stay safe to
-// import from a client component (vendor-list.tsx does). See the equivalent
+// import from a client component. See the equivalent
 // comment in metrics-client.ts for why that boundary matters: pulling
 // "next/headers" into a client bundle fails the Next.js build.
 

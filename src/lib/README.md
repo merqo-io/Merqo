@@ -6,7 +6,7 @@ require the caller to establish the relevant authorization first.
 
 ## Authorization and persistence
 
-`team.ts` and `admin.ts` establish team access and support the operator console. `admin-manifest.ts` declares its sections, capabilities and older audit action names, `admin-runner.ts` runs a capability (team check, then audit) and `admin-activity.ts` reads the filtered audit log. `admin.ts` also turns vendor emails into account ids (`vendorIdsByEmail`, one pass over the auth directory) so staff links never carry an address.
+`team.ts` and `admin.ts` establish team access and support the operator console. `admin-manifest.ts` declares its sections, capabilities and older audit action names, `admin-runner.ts` runs a capability (team check, then audit) and `admin-activity.ts` reads the filtered audit log. `admin.ts` also turns vendor emails into account ids (`vendorIdsByEmail`, one pass over the auth directory) so staff links never carry an address. `admin-vendors.ts` builds one page of the staff vendor list (filters, paging, account links) and `loadFailed` for the page templates.
 `vendor.ts` establishes signed-in vendor context and current legal acceptance.
 `merqo-vendor-profile.ts` reads/provisions the shared profile and applies
 owner-scoped field patches. `schemas.ts` validates profile input, including
@@ -35,7 +35,7 @@ HTTP calls. Metrics and vendor metrics have separate response schemas and
 clients; `vendor-activity-client.ts` validates with `vendorActivityPayloadSchema`
 from `@merqo/ui/contracts` (optional `incidents`/`recent`) and also accepts an optional `firstOrderAt` (ISO or null; a malformed value is dropped) that starts the free trial, and an optional `paynow` (`{ uen, mobile }` or null, PayKit's PayNow ID; absent or malformed stays undefined). `print-jobs-client.ts` (`getPrintJobs`) reads PrintKit's `/api/merqo/print-jobs` for `/admin/print-jobs` (optional status/email/limit filters, never throws, `ok: false` with a reason on any failure). `tenant-health.ts`
 `getTenantHealth()` pools those activity reads (6 at a time, 3000 ms timeout)
-into per-vendor incident rows for `/admin/products`, never throwing on a dead kit. `subscription-requests.ts` files and closes vendor upgrade/cancel requests for the admin queue;
+into per-vendor incident rows for `/admin/products`, never throwing on a dead kit. `subscription-requests.ts` files, reads (also one vendor's open request, for their page) and closes vendor upgrade/cancel requests;
 `landing-nav-user.ts` (`getLandingNavUser`) builds the public pages' nav user: a read-only service-client select of `stall_name` for the session user (`merqo.vendor_profile` has RLS with no policies, so the user client cannot read it), never creating a row, falling back to `toNavUser(user)` on a miss or error.
 
 `event-pass-usage-client.ts` reads the cups a vendor sold on QKit inside an Event Pass window (`getEventPassUsage`, never throws, `ok: false` when unavailable) for the admin settle view;

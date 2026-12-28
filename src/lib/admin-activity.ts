@@ -37,6 +37,7 @@ const VENDOR_TARGET = new Set([
   "set_trial_uen",
   "override_trial",
   "repush_entitlements",
+  "view_vendor",
 ]);
 // Their target and `detail.email` name a colleague, not a vendor.
 const TEAM_ACTIONS = new Set(["add_team_member", "remove_team_member"]);
@@ -232,12 +233,13 @@ async function vendorRecordIds(
 }
 
 /**
- * The `or()` filter for one vendor: rows by them, targeting their account, or
- * naming their email (or the hash a page view stores). The record ids are added
- * by the caller.
+ * The `or()` filter for one vendor: rows targeting their account, or naming
+ * their email (or the hash a page view stores). The record ids are added by the
+ * caller. Never by actor: every row here comes from a staff action, so a vendor
+ * who is also staff would collect their work on other vendors.
  */
 function vendorFilter(vendor: string, email: string | null): string {
-  const filters = [`target_id.eq.${vendor}`, `admin_id.eq.${vendor}`];
+  const filters = [`target_id.eq.${vendor}`];
   if (email) {
     const address = email.toLowerCase();
     // Quoted: an address may hold characters the filter syntax reserves.

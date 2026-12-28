@@ -166,7 +166,7 @@ describe("listActivity", () => {
     expect(named("or")).toEqual([
       [
         "or",
-        `target_id.eq.${VENDOR},admin_id.eq.${VENDOR},detail->>email.eq."shop@vendor.sg",detail->>email_hash.eq.${hash}`,
+        `target_id.eq.${VENDOR},detail->>email.eq."shop@vendor.sg",detail->>email_hash.eq.${hash}`,
       ],
     ]);
     expect(result?.vendorName).toBe("shop@vendor.sg");
@@ -296,6 +296,46 @@ describe("listActivity", () => {
     expect(entry.target).toBe("shop@vendor.sg");
     expect(entry.targetHref).toBe(`/admin/vendors/${VENDOR}`);
     expect(entry.detail).toBe("Method: paynow, Amount: $5.00");
+  });
+
+  it("names and links the vendor a page view was of", async () => {
+    answer({
+      data: [
+        row({
+          action: "view_vendor",
+          target_id: VENDOR,
+          detail: { email_hash: "0123456789ab" },
+        }),
+      ],
+      count: 1,
+      error: null,
+    });
+
+    const [entry] = (await listActivity(
+      { ...STATE, action: "view_vendor" },
+      SHOWN,
+    ))!.rows;
+
+    expect(entry.target).toBe("shop@vendor.sg");
+    expect(entry.targetHref).toBe(`/admin/vendors/${VENDOR}`);
+  });
+
+  it("leaves the target blank for a page view recorded without one", async () => {
+    answer({
+      data: [
+        row({ action: "view_vendor", detail: { email_hash: "0123456789ab" } }),
+      ],
+      count: 1,
+      error: null,
+    });
+
+    const [entry] = (await listActivity(
+      { ...STATE, action: "view_vendor" },
+      SHOWN,
+    ))!.rows;
+
+    expect(entry.target).toBeNull();
+    expect(entry.targetHref).toBeUndefined();
   });
 });
 

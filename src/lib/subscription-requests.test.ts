@@ -10,6 +10,7 @@ import {
   closeRequest,
   createSubscriptionRequest,
   getPendingRequest,
+  getVendorPendingRequest,
   listPendingRequests,
   upgradePlanForKit,
 } from "./subscription-requests";
@@ -159,6 +160,18 @@ describe("requests store", () => {
     expect(await getPendingRequest("r1", "v1")).toBeNull();
     mocks.from.mockReturnValue(chain({ error: { message: "boom" } }));
     await expect(getPendingRequest("r1", "v1")).rejects.toThrow("request read");
+  });
+
+  it("reads a vendor's open request without knowing its id", async () => {
+    const q = chain({ data: row });
+    mocks.from.mockReturnValue(q);
+    expect((await getVendorPendingRequest("v1"))?.id).toBe("r1");
+    expect(q.eq).toHaveBeenCalledWith("vendor_id", "v1");
+    expect(q.eq).toHaveBeenCalledWith("status", "pending");
+    mocks.from.mockReturnValue(chain({ data: null }));
+    expect(await getVendorPendingRequest("v1")).toBeNull();
+    mocks.from.mockReturnValue(chain({ error: { message: "boom" } }));
+    await expect(getVendorPendingRequest("v1")).rejects.toThrow("request read");
   });
 
   it("closes a request only while it is pending", async () => {

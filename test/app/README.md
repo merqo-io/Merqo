@@ -18,7 +18,7 @@ Profile regressions verify independent simultaneous saves, rejected-save feedbac
 
 `login-page.test.tsx` and `login-rejections.test.tsx` assert the friendly auth error copy from `src/lib/auth-error-copy.ts` rather than raw provider messages (including the weak-password message and requirements hint on signup), while `profile-form.test.tsx` checks the "Business name" field and rejected-save retry, and `profile-actions.test.ts` checks the friendly profile save error when the RPC throws.
 
-`vendor-list.test.tsx` and `admin-overview-health.test.tsx` assert the admin empty-state copy ("No vendors yet", "No products yet", "No live products yet"). `vendor-list.test.tsx` passes an empty `vendorIds` map, so its rows are vendors with no account.
+`admin-overview-health.test.tsx` asserts the admin empty-state copy ("No products yet", "No live products yet"). The vendor list is covered beside its page, in `src/app/admin/vendors/page.test.tsx`.
 
 Tests that mocked the deleted local primitive paths import from `@merqo/ui/primitives` instead.
 

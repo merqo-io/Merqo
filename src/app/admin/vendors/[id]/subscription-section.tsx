@@ -139,7 +139,9 @@ function PassUsageLine({
   );
 }
 
-export function SubscriptionSection({
+/** The vendor page's billing panels. A plain function, not a component, so the
+ *  page template can give each one its own section and heading. */
+export function subscriptionPanels({
   email,
   subscriptions,
   eventPasses,
@@ -273,124 +275,129 @@ export function SubscriptionSection({
     </ElevatedCard>
   );
 
-  return (
-    <>
-      <Section title="Subscriptions" surface="none">
-        {request && (
-          <p className="rounded-xl border border-dashed bg-card p-3 text-sm">
-            Open request: {request.kind} to{" "}
-            <span className="font-medium">{planLabel(request.planSlug)}</span>.
-            Making the change below resolves it.
-          </p>
-        )}
-        {subscriptions.length === 0 ? (
-          <EmptyState
-            size="compact"
-            title="No subscriptions. This vendor is on the free tier."
-          />
-        ) : (
-          <div className="space-y-2">
-            {currentSubs.length > 0 && (
-              <ul className="space-y-2">{currentSubs.map(subscriptionRow)}</ul>
-            )}
-            <PastRows
-              noun="subscriptions"
-              rows={pastSubs.map(subscriptionRow)}
-            />
-          </div>
-        )}
-        <Section
-          title="Grant or change a subscription"
-          description={`Founder slots left: ${slotsLeft} of ${FOUNDER_CAP}. Saving a plan the vendor already holds updates it in place.`}
-          surface="elevated"
-        >
-          <GrantSubscriptionForm
+  const subscriptionsPanel = (
+    <div className="space-y-3">
+      {request && (
+        <p className="rounded-xl border border-dashed bg-card p-3 text-sm">
+          Open request: {request.kind} to{" "}
+          <span className="font-medium">{planLabel(request.planSlug)}</span>.
+          Making the change below resolves it.
+        </p>
+      )}
+      {subscriptions.length === 0 ? (
+        <EmptyState
+          size="compact"
+          title="No subscriptions. This vendor is on the free tier."
+        />
+      ) : (
+        <div className="space-y-2">
+          {currentSubs.length > 0 && (
+            <ul className="space-y-2">{currentSubs.map(subscriptionRow)}</ul>
+          )}
+          <PastRows noun="subscriptions" rows={pastSubs.map(subscriptionRow)} />
+        </div>
+      )}
+      <Section
+        title="Grant or change a subscription"
+        description={`Founder slots left: ${slotsLeft} of ${FOUNDER_CAP}. Saving a plan the vendor already holds updates it in place.`}
+        surface="elevated"
+      >
+        <GrantSubscriptionForm
+          email={email}
+          plans={plans}
+          today={today}
+          founderSlotsLeft={slotsLeft}
+          founderPlans={founderPlans}
+          current={subscriptions
+            .filter((s) => s.status === "active")
+            .map((s) => planLabel(s.planSlug))}
+          request={request}
+        />
+      </Section>
+    </div>
+  );
+
+  const passesPanel = (
+    <div className="space-y-3">
+      {eventPasses.length === 0 ? (
+        <EmptyState size="compact" title="No event passes." />
+      ) : (
+        <div className="space-y-2">
+          {currentPasses.length > 0 && (
+            <ul className="space-y-2">{currentPasses.map(passRow)}</ul>
+          )}
+          <PastRows noun="passes" rows={pastPasses.map(passRow)} />
+        </div>
+      )}
+      {eventTerms && (
+        <Section title="Mint an event pass" surface="elevated">
+          <MintEventPassForm
             email={email}
-            plans={plans}
             today={today}
-            founderSlotsLeft={slotsLeft}
-            founderPlans={founderPlans}
-            current={subscriptions
-              .filter((s) => s.status === "active")
-              .map((s) => planLabel(s.planSlug))}
-            request={request}
+            priceCents={eventTerms.priceCents}
+            durationDays={eventTerms.durationDays}
           />
         </Section>
-      </Section>
-
-      <Section title="Event passes" surface="none">
-        {eventPasses.length === 0 ? (
-          <EmptyState size="compact" title="No event passes." />
-        ) : (
-          <div className="space-y-2">
-            {currentPasses.length > 0 && (
-              <ul className="space-y-2">{currentPasses.map(passRow)}</ul>
-            )}
-            <PastRows noun="passes" rows={pastPasses.map(passRow)} />
-          </div>
-        )}
-        {eventTerms && (
-          <Section title="Mint an event pass" surface="elevated">
-            <MintEventPassForm
-              email={email}
-              today={today}
-              priceCents={eventTerms.priceCents}
-              durationDays={eventTerms.durationDays}
-            />
-          </Section>
-        )}
-      </Section>
-
-      <Section title="Kit entitlements" surface="none">
-        <div>
-          <RepushButton email={email} />
-        </div>
-        {syncRows.length === 0 ? (
-          <EmptyState
-            size="compact"
-            title="Nothing pushed yet. Any grant, cancel or pass pushes it."
-          />
-        ) : (
-          <ul className="space-y-2">
-            {syncRows.map((r) => {
-              const badge = SYNC_BADGES[r.lastStatus];
-              const failure = syncFailureLabel(r);
-              return (
-                <ElevatedCard
-                  as="li"
-                  key={r.kitSlug}
-                  className="flex flex-wrap items-center justify-between gap-2 p-3.5"
-                >
-                  <p className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="font-medium">{kitName(r.kitSlug)}</span>
-                    {r.tier && (
-                      <span className="text-muted-foreground">
-                        {tierName(r.tier)}
-                      </span>
-                    )}
-                    <StateBadge tone={badge.tone} label={badge.label} />
-                    {r.lastStatus !== "ok" && failure && (
-                      <span className="text-xs text-muted-foreground">
-                        {failure}
-                      </span>
-                    )}
-                  </p>
-                  {pushOnlySlugs.includes(r.kitSlug) &&
-                    r.kitSlug === "printkit" && (
-                      <p className="basis-full text-xs text-muted-foreground">
-                        Included with {kitName("qkit")} Full, no grant needed
-                      </p>
-                    )}
-                  <p className="text-xs text-muted-foreground">
-                    Last try {day(r.lastAttemptAt)}, last success{" "}
-                    {r.lastSuccessAt ? day(r.lastSuccessAt) : "never"}
-                  </p>
-                </ElevatedCard>
-              );
-            })}
-          </ul>
-        )}
-      </Section>
-    </>
+      )}
+    </div>
   );
+
+  const entitlementsPanel = (
+    <div className="space-y-3">
+      <div>
+        <RepushButton email={email} />
+      </div>
+      {syncRows.length === 0 ? (
+        <EmptyState
+          size="compact"
+          title="Nothing pushed yet. Any grant, cancel or pass pushes it."
+        />
+      ) : (
+        <ul className="space-y-2">
+          {syncRows.map((r) => {
+            const badge = SYNC_BADGES[r.lastStatus];
+            const failure = syncFailureLabel(r);
+            return (
+              <ElevatedCard
+                as="li"
+                key={r.kitSlug}
+                className="flex flex-wrap items-center justify-between gap-2 p-3.5"
+              >
+                <p className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="font-medium">{kitName(r.kitSlug)}</span>
+                  {r.tier && (
+                    <span className="text-muted-foreground">
+                      {tierName(r.tier)}
+                    </span>
+                  )}
+                  <StateBadge tone={badge.tone} label={badge.label} />
+                  {r.lastStatus !== "ok" && failure && (
+                    <span className="text-xs text-muted-foreground">
+                      {failure}
+                    </span>
+                  )}
+                </p>
+                {pushOnlySlugs.includes(r.kitSlug) &&
+                  r.kitSlug === "printkit" && (
+                    <p className="basis-full text-xs text-muted-foreground">
+                      Included with {kitName("qkit")} Full, no grant needed
+                    </p>
+                  )}
+                <p className="text-xs text-muted-foreground">
+                  Last try {day(r.lastAttemptAt)}, last success{" "}
+                  {r.lastSuccessAt ? day(r.lastSuccessAt) : "never"}
+                </p>
+              </ElevatedCard>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+
+  return [
+    { title: "Subscriptions", content: subscriptionsPanel },
+    { title: "Event passes", content: passesPanel },
+    { title: "Kit entitlements", content: entitlementsPanel },
+  ];
 }
