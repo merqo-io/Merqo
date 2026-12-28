@@ -61,7 +61,8 @@ describe("AdminFeedbackPage", () => {
     });
 
     const { default: AdminFeedbackPage } = await import("./page");
-    render(await AdminFeedbackPage());
+    const { container } = render(await AdminFeedbackPage());
+    expect(container.querySelector("main")).toHaveClass("max-w-screen-2xl");
 
     expect(screen.getAllByText("LoopKit").length).toBeGreaterThan(0);
     expect(screen.getByText("PayKit")).toBeInTheDocument();

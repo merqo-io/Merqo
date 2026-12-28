@@ -20,7 +20,6 @@ const BASE: OpenSupportMessage = {
 describe("SupportMessageRow", () => {
   it("renders the kit slug, category, and body for a kit-specific message", () => {
     render(<SupportMessageRow message={BASE} />);
-    expect(screen.getByText("vendor@example.com")).toBeInTheDocument();
     expect(screen.getByText("paykit", { exact: false })).toBeInTheDocument();
     expect(
       screen.getByText(/payment, my qr isn't generating\./i),
@@ -32,8 +31,9 @@ describe("SupportMessageRow", () => {
     expect(screen.getByText("merqo", { exact: false })).toBeInTheDocument();
   });
 
-  it("renders 'Unknown' when the email couldn't be resolved", () => {
-    render(<SupportMessageRow message={{ ...BASE, email: null }} />);
-    expect(screen.getByText("Unknown")).toBeInTheDocument();
+  it("offers to resolve the message and leaves the sender to its row title", () => {
+    render(<SupportMessageRow message={BASE} />);
+    expect(screen.getByRole("button", { name: "Resolve" })).toBeInTheDocument();
+    expect(screen.queryByText("vendor@example.com")).not.toBeInTheDocument();
   });
 });

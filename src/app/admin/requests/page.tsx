@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireMerqoTeam } from "@/lib/team";
-import { ElevatedCard, EmptyState, PageHeader } from "@merqo/ui";
+import { ElevatedCard, EmptyState, PageHeader, ADMIN_MAIN } from "@merqo/ui";
 import {
   listPendingRequests,
   vendorEmailsById,
@@ -26,7 +26,7 @@ export default async function RequestsPage() {
   const emails = await vendorEmailsById(requests.map((r) => r.vendorId));
 
   return (
-    <main className="mx-auto max-w-7xl space-y-8 px-5 py-8">
+    <main className={`${ADMIN_MAIN} space-y-8`}>
       <PageHeader eyebrow="Admin" title="Requests">
         Plan changes vendors asked for from their dashboard. Resolve one by
         making the change on the vendor page.

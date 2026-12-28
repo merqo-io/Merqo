@@ -29,7 +29,8 @@ describe("AdminProductsPage", () => {
     requireMerqoTeamMock.mockResolvedValue(undefined);
     listLiveProductsMock.mockResolvedValue([]);
 
-    render(await AdminProductsPage());
+    const { container } = render(await AdminProductsPage());
+    expect(container.querySelector("main")).toHaveClass("max-w-screen-2xl");
 
     expect(metadata.title).toBe("Products");
     expect(screen.getByText("Admin")).toBeInTheDocument();
