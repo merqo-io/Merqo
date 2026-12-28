@@ -15,6 +15,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The staff Team and Plan orders pages use the shared admin width, with members and orders laid out in columns on wider screens.
 - The staff vendor list and vendor page use the shared `@merqo/ui` admin templates. The list keeps search, status and kit filters and the page number in the URL (25 a page, with a "Needs setup" status filter added). The vendor page shows key facts, what needs attention and the vendor's recent activity around the same controls.
 - Fixed: a vendor's Activity log no longer includes that person's own staff actions on other vendors.
 - Fixed: viewing a vendor now records the vendor as the target, so the Activity log names and links them. Earlier views stay blank.
