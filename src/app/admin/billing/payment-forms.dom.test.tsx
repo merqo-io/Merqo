@@ -90,25 +90,41 @@ describe("RevenueCapForm", () => {
 });
 
 describe("PaymentForm", () => {
-  it("shows a busy Recording label while the payment is saving", async () => {
-    const user = userEvent.setup();
-    let finish: (v: { success: true }) => void = () => {};
-    mocks.record.mockReturnValue(
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-    );
-    render(<PaymentForm fixedEmail="v@t.sg" today="2026-03-01" />);
-    await user.type(screen.getByLabelText("Amount (S$)"), "5");
+  const openDialog = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.pointer({
       keys: "[TouchA]",
       target: screen.getByRole("button", { name: "Record payment" }),
     });
-    const busy = await screen.findByRole("button", { name: "Recording…" });
-    expect(busy).toBeDisabled();
-    expect(busy).toHaveAttribute("aria-busy", "true");
-    finish({ success: true });
-    await screen.findByRole("button", { name: "Record payment" });
+    return screen.findByRole("alertdialog");
+  };
+  const confirm = (
+    user: ReturnType<typeof userEvent.setup>,
+    dialog: HTMLElement,
+  ) =>
+    user.click(within(dialog).getByRole("button", { name: "Record payment" }));
+
+  it("keeps the button off until the vendor and amount are valid", async () => {
+    const user = userEvent.setup();
+    render(<PaymentForm today="2026-03-01" />);
+    const button = screen.getByRole("button", { name: "Record payment" });
+    expect(button).toBeDisabled();
+    await user.type(screen.getByLabelText("Amount (S$)"), "5");
+    expect(button).toBeDisabled();
+    await user.type(screen.getByLabelText("Vendor email"), "v@t.sg");
+    expect(button).toBeEnabled();
+    await user.type(screen.getByLabelText("Amount (S$)"), ".999");
+    expect(button).toBeDisabled();
+  });
+
+  it("restates the payment before anything is saved", async () => {
+    const user = userEvent.setup();
+    render(<PaymentForm fixedEmail="v@t.sg" today="2026-03-01" />);
+    await user.type(screen.getByLabelText("Amount (S$)"), "1234.5");
+    const dialog = await openDialog(user);
+    expect(dialog).toHaveTextContent(
+      "Record S$1,234.50 received from v@t.sg on 1 Mar 2026 by PayNow.",
+    );
+    expect(mocks.record).not.toHaveBeenCalled();
   });
 
   it("records a payment and clears the amount", async () => {
@@ -119,7 +135,7 @@ describe("PaymentForm", () => {
     await user.click(screen.getByRole("combobox", { name: "Method" }));
     await user.click(await screen.findByRole("option", { name: "Other" }));
     await user.type(screen.getByLabelText("Reference"), "r1");
-    await user.click(screen.getByRole("button", { name: "Record payment" }));
+    await confirm(user, await openDialog(user));
     await waitFor(() =>
       expect(mocks.record).toHaveBeenCalledWith({
         email: "v@t.sg",
@@ -133,29 +149,22 @@ describe("PaymentForm", () => {
     await waitFor(() =>
       expect(screen.getByLabelText("Amount (S$)")).toHaveValue(""),
     );
+    expect(mocks.success).toHaveBeenCalledWith("Payment recorded");
   });
 
-  it("uses the fixed vendor email without an email field", async () => {
+  it("shows the error and keeps the values when recording fails", async () => {
+    mocks.record.mockResolvedValue({ success: false, error: "nope" });
     const user = userEvent.setup();
     render(<PaymentForm fixedEmail="v@t.sg" today="2026-03-01" />);
     expect(screen.queryByLabelText("Vendor email")).toBeNull();
     await user.type(screen.getByLabelText("Amount (S$)"), "1");
     await user.type(screen.getByLabelText("Note"), "hi");
-    await user.click(screen.getByRole("button", { name: "Record payment" }));
-    await waitFor(() =>
-      expect(mocks.record).toHaveBeenCalledWith(
-        expect.objectContaining({ email: "v@t.sg", note: "hi" }),
-      ),
-    );
-  });
-
-  it("shows the error when recording fails", async () => {
-    mocks.record.mockResolvedValue({ success: false, error: "nope" });
-    const user = userEvent.setup();
-    render(<PaymentForm fixedEmail="v@t.sg" today="2026-03-01" />);
-    await user.type(screen.getByLabelText("Amount (S$)"), "1");
-    await user.click(screen.getByRole("button", { name: "Record payment" }));
-    await waitFor(() => expect(mocks.error).toHaveBeenCalledWith("nope"));
+    const dialog = await openDialog(user);
+    await confirm(user, dialog);
+    expect(await within(dialog).findByText("nope")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.getByLabelText("Amount (S$)")).toHaveValue("1");
+    expect(screen.getByLabelText("Note")).toHaveValue("hi");
   });
 });
 
@@ -190,18 +199,36 @@ describe("PaymentList", () => {
     expect(screen.getByText("No payments recorded yet.")).toBeInTheDocument();
   });
 
-  it("deletes only after confirming", async () => {
+  it.each([
+    ["the vendor's email", "v@t.sg", "v@t.sg"],
+    ["the amount when there is no email", null, "S$1,234.56"],
+  ])("deletes only with a reason and %s typed", async (_, email, phrase) => {
     const user = userEvent.setup();
-    render(<PaymentList payments={[row]} email="v@t.sg" showVendor={false} />);
-    await user.click(
-      screen.getByRole("button", { name: "Delete this payment" }),
+    render(
+      <PaymentList
+        payments={[{ ...row, vendorEmail: email }]}
+        showVendor={false}
+      />,
     );
-    expect(mocks.remove).not.toHaveBeenCalled();
-    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await user.pointer({
+      keys: "[TouchA]",
+      target: screen.getByRole("button", { name: "Delete payment" }),
+    });
+    const dialog = await screen.findByRole("alertdialog");
+    const button = within(dialog).getByRole("button", { name: "Delete" });
+    expect(button).toBeDisabled();
+    await user.type(within(dialog).getByLabelText("Reason"), "entered twice");
+    expect(button).toBeDisabled();
+    await user.type(
+      within(dialog).getByLabelText(`Type ${phrase} to confirm`),
+      phrase,
+    );
+    await user.click(button);
     await waitFor(() =>
       expect(mocks.remove).toHaveBeenCalledWith({
         id: row.id,
-        email: "v@t.sg",
+        email: undefined,
+        reason: "entered twice",
       }),
     );
   });

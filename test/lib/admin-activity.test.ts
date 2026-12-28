@@ -497,3 +497,102 @@ describe("listActivity vendor records", () => {
     expect(listUsersMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("listActivity, payment and subscription capabilities", () => {
+  const SUB = "33333333-3333-4333-8333-333333333333";
+
+  beforeEach(() => {
+    calls = [];
+    records = {};
+    listUsersMock.mockReset().mockResolvedValue({
+      data: { users: [{ id: VENDOR, email: EMAIL[VENDOR] }] },
+      error: null,
+    });
+    getUserByIdMock.mockReset().mockImplementation(async (id: string) => ({
+      data: { user: EMAIL[id] ? { email: EMAIL[id] } : null },
+      error: null,
+    }));
+  });
+
+  it.each([
+    ["merqo.payment.record", "record_payment"],
+    ["merqo.payment.delete", "delete_payment"],
+    ["merqo.subscription.pause", "pause_subscription"],
+    ["merqo.subscription.end-pause", "end_pause"],
+    ["merqo.subscription.upgrade", "upgrade_subscription"],
+    ["merqo.subscription.schedule-change", "schedule_plan_change"],
+    ["merqo.subscription.clear-schedule", "clear_scheduled_plan"],
+  ])("files %s and %s under one name", async (current, retired) => {
+    answer({ data: [row({ action: retired })], count: 1, error: null });
+
+    const result = await listActivity({ ...STATE, action: current }, SHOWN);
+
+    expect(named("in")).toEqual([["in", "action", [current, retired]]]);
+    expect(result?.rows[0].action).toBe(current);
+  });
+
+  it("links a payment row to the vendor it targets", async () => {
+    answer({
+      data: [row({ action: "merqo.payment.record", target_id: VENDOR })],
+      count: 1,
+      error: null,
+    });
+
+    const result = await listActivity(STATE, SHOWN);
+
+    expect(result?.rows[0]).toMatchObject({
+      target: "shop@vendor.sg",
+      targetHref: `/admin/vendors/${VENDOR}`,
+    });
+  });
+
+  it("names and links the vendor of a row that targets a subscription", async () => {
+    answer({
+      data: [
+        row({
+          action: "merqo.subscription.upgrade",
+          target_id: SUB,
+          detail: { email: "shop@vendor.sg", outcome: "completed" },
+        }),
+      ],
+      count: 1,
+      error: null,
+    });
+
+    const result = await listActivity(STATE, SHOWN);
+
+    expect(result?.rows[0]).toMatchObject({
+      target: "shop@vendor.sg",
+      targetHref: `/admin/vendors/${VENDOR}`,
+    });
+  });
+
+  it("shows a runner outcome once and keeps an older one in the summary", async () => {
+    answer({
+      data: [
+        row({ id: "a", detail: { outcome: "failed" } }),
+        row({ id: "b", detail: { outcome: "confirmed_in_paykit" } }),
+      ],
+      count: 2,
+      error: null,
+    });
+
+    const result = await listActivity(STATE, SHOWN);
+
+    expect(result?.rows[0].outcome).toBe("failed");
+    expect(result?.rows[0].detail).toBeUndefined();
+    expect(result?.rows[1].detail).toBe("Outcome: confirmed in paykit");
+  });
+
+  it("finds the new rows with the vendor filter", async () => {
+    answer({ data: [], count: 0, error: null });
+    records = { subscriptions: [SUB] };
+
+    await listActivity({ ...STATE, vendor: VENDOR }, SHOWN);
+
+    const [[, filter]] = named("or") as [string, string][];
+    expect(filter).toContain(`target_id.eq.${VENDOR}`);
+    expect(filter).toContain('detail->>email.eq."shop@vendor.sg"');
+    expect(filter).toContain(`target_id.in.(${SUB})`);
+  });
+});

@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
 import { toast } from "sonner";
-import { useAsyncAction } from "@/hooks/use-async-action";
-import { AsyncSubmitButton } from "@merqo/ui";
+import { z } from "zod";
+import { AdminActionDialog, formatMoney } from "@merqo/ui";
 import {
   Input,
   Label,
@@ -12,6 +12,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@merqo/ui/primitives";
+import { admin } from "@/lib/admin-manifest";
+import { dollarsToCents, MAX_AMOUNT_CENTS } from "@/lib/entitlements/revenue";
+import { formatDay } from "../vendors/[id]/format-day";
 import { recordPaymentAction } from "./payment-actions";
 
 const METHODS = [
@@ -29,7 +32,6 @@ export function PaymentForm({
   fixedEmail?: string;
   today: string;
 }) {
-  const { pending, run } = useAsyncAction();
   const [email, setEmail] = useState(fixedEmail ?? "");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(today);
@@ -37,31 +39,40 @@ export function PaymentForm({
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
 
-  function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (pending) return;
-    run(async () => {
-      const res = await recordPaymentAction({
-        email,
-        amount,
-        date,
-        method,
-        reference,
-        note,
-      });
-      if (res.success) {
-        toast.success("Payment recorded");
-        setAmount("");
-        setReference("");
-        setNote("");
-      } else {
-        toast.error(res.error);
-      }
+  const cents = dollarsToCents(amount);
+  const vendor = email.trim().toLowerCase();
+  const valid =
+    z.email().safeParse(vendor).success &&
+    cents !== null &&
+    cents > 0 &&
+    cents <= MAX_AMOUNT_CENTS &&
+    date !== "";
+  const methodLabel = METHODS.find((m) => m.value === method)?.label;
+
+  async function record() {
+    const res = await recordPaymentAction({
+      email,
+      amount,
+      date,
+      method,
+      reference,
+      note,
     });
+    if (res.success) {
+      toast.success("Payment recorded");
+      setAmount("");
+      setReference("");
+      setNote("");
+    }
+    return res;
   }
 
   return (
-    <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-3">
+    <form
+      onSubmit={(e) => e.preventDefault()}
+      aria-label="Record a payment"
+      className="mt-4 grid gap-3 sm:grid-cols-3"
+    >
       {!fixedEmail && (
         <div className="space-y-1.5">
           <Label htmlFor="payment-email">Vendor email</Label>
@@ -126,9 +137,20 @@ export function PaymentForm({
         />
       </div>
       <div className="sm:col-span-3">
-        <AsyncSubmitButton pending={pending} pendingChildren="Recording…">
-          Record payment
-        </AsyncSubmitButton>
+        <AdminActionDialog
+          capability={admin.capabilities["merqo.payment.record"]}
+          triggerVariant="default"
+          title="Record this payment?"
+          description={
+            valid
+              ? `Record ${formatMoney(cents)} received from ${vendor} on ${formatDay(date)} by ${methodLabel}.`
+              : undefined
+          }
+          pendingLabel="Recording…"
+          disabled={!valid}
+          className="min-h-11"
+          onAction={record}
+        />
       </div>
     </form>
   );

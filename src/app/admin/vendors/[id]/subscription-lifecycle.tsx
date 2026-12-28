@@ -69,7 +69,12 @@ function changeOptions(
         quote.kind === "upgrade"
           ? `Upgrades now. Collect ${formatMoney(quote.owedCents)} by PayNow for the rest of this period. The billing date stays ${formatDay(sub.currentPeriodEnd)}.`
           : `Takes effect when you renew on ${formatDay(sub.currentPeriodEnd)}.`;
-      return { slug: p.slug, label: planLabel(p.slug), hint };
+      return {
+        slug: p.slug,
+        label: planLabel(p.slug),
+        hint,
+        kind: quote.kind,
+      };
     });
 }
 

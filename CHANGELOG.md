@@ -15,6 +15,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Staff confirm every payment and subscription change in a dialog that states what will happen. Recording a payment, pausing, ending a pause, changing plan and dropping a scheduled change are confirmed; pausing also needs a reason (the optional reason field on the pause form is gone); deleting a payment needs a reason and the vendor's email (or the amount) typed.
+- The Activity log records these under new capability names, filed together with the older rows. Recording and deleting a payment, pausing and changing plan log a started row before the change and then completed or failed; if the first cannot be written, nothing changes.
 - The staff vendor list and vendor page use the shared `@merqo/ui` admin templates. The list keeps search, status and kit filters and the page number in the URL (25 a page, with a "Needs setup" status filter added). The vendor page shows key facts, what needs attention and the vendor's recent activity around the same controls.
 - Fixed: a vendor's Activity log no longer includes that person's own staff actions on other vendors.
 - Fixed: viewing a vendor now records the vendor as the target, so the Activity log names and links them. Earlier views stay blank.

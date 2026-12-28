@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   requireMerqoTeam: vi.fn(),
-  recordAudit: vi.fn(),
+  insertAudit: vi.fn(),
   revalidatePath: vi.fn(),
   loadPlanCatalog: vi.fn(),
   findVendorId: vi.fn(),
@@ -14,7 +14,10 @@ const mocks = vi.hoisted(() => ({
   syncVendorEntitlements: vi.fn(),
 }));
 vi.mock("@/lib/team", () => ({ requireMerqoTeam: mocks.requireMerqoTeam }));
-vi.mock("@/lib/admin", () => ({ recordAudit: mocks.recordAudit }));
+vi.mock("@/lib/supabase/server", () => ({
+  createServiceClient: () =>
+    Promise.resolve({ from: () => ({ insert: mocks.insertAudit }) }),
+}));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("@/lib/pricing/catalog", () => ({
   loadPlanCatalog: mocks.loadPlanCatalog,
@@ -50,6 +53,20 @@ import {
 const SUB = "11111111-1111-4111-8111-111111111111";
 const PAUSE = "22222222-2222-4222-8222-222222222222";
 const DAY = 86_400_000;
+
+// Every row the runner appended to the audit log, in order.
+const auditRows = () =>
+  mocks.insertAudit.mock.calls.map(
+    ([row]) =>
+      row as {
+        action: string;
+        target_id: string | null;
+        detail: Record<string, unknown>;
+      },
+  );
+const outcomes = () => auditRows().map((r) => r.detail.outcome);
+const auditDown = () =>
+  mocks.insertAudit.mockResolvedValue({ error: { message: "down" } });
 
 const plan = (
   slug: string,
@@ -98,6 +115,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
   mocks.requireMerqoTeam.mockResolvedValue({ user: { id: "admin-1" } });
+  mocks.insertAudit.mockResolvedValue({ error: null });
+  mocks.endPause.mockResolvedValue(undefined);
+  mocks.revalidatePath.mockReset();
   mocks.findVendorId.mockResolvedValue("vendor-1");
   mocks.loadVendorSubscriptions.mockResolvedValue([row()]);
   mocks.loadPlanCatalog.mockResolvedValue([
@@ -113,6 +133,26 @@ beforeEach(() => {
   mocks.syncVendorEntitlements.mockResolvedValue([]);
 });
 
+describe("access", () => {
+  it("stops every action and logs nothing", async () => {
+    mocks.requireMerqoTeam.mockRejectedValue(new Error("nope"));
+    const target = { email: "v@b.sg", subscriptionId: SUB };
+    for (const call of [
+      () => pauseSubscriptionAction(pause),
+      () => endPauseAction({ email: "v@b.sg", pauseId: PAUSE }),
+      () => changePlanAction({ ...target, planSlug: "qkit" }),
+      () => clearScheduledPlanAction(target),
+    ]) {
+      await expect(call()).rejects.toThrow();
+    }
+    expect(mocks.pauseSubscription).not.toHaveBeenCalled();
+    expect(mocks.endPause).not.toHaveBeenCalled();
+    expect(mocks.upgradeSubscription).not.toHaveBeenCalled();
+    expect(mocks.setScheduledPlan).not.toHaveBeenCalled();
+    expect(auditRows()).toEqual([]);
+  });
+});
+
 describe("pauseSubscriptionAction", () => {
   it("pauses, audits, pushes and revalidates", async () => {
     expect(await pauseSubscriptionAction(pause)).toEqual({ success: true });
@@ -123,16 +163,64 @@ describe("pauseSubscriptionAction", () => {
       reason: "away",
       createdBy: "admin-1",
     });
-    expect(mocks.recordAudit).toHaveBeenCalledWith(
-      "admin-1",
-      "pause_subscription",
-      "pause-1",
-      expect.objectContaining({ days: 10 }),
-    );
+    const [started, completed] = auditRows();
+    expect(started).toMatchObject({
+      action: "merqo.subscription.pause",
+      target_id: SUB,
+    });
+    expect(started.detail).toEqual({
+      email: "vendor@business.sg",
+      subscription_id: SUB,
+      starts_on: "2026-11-10",
+      ends_on: "2026-11-20",
+      days: 10,
+      reason: "away",
+      outcome: "started",
+      correlationId: expect.any(String),
+    });
+    expect(completed.detail).toEqual({
+      ...started.detail,
+      outcome: "completed",
+    });
     expect(mocks.syncVendorEntitlements).toHaveBeenCalledWith({
       id: "vendor-1",
       email: "vendor@business.sg",
     });
+  });
+
+  it("refuses a missing or blank reason", async () => {
+    for (const reason of [undefined, "  "]) {
+      expect(await pauseSubscriptionAction({ ...pause, reason })).toEqual({
+        success: false,
+        error: "Enter a reason for this action.",
+      });
+    }
+    expect(mocks.pauseSubscription).not.toHaveBeenCalled();
+    expect(auditRows()).toEqual([]);
+  });
+
+  it("cuts only the pause row's copy of a long reason", async () => {
+    const reason = "a".repeat(300);
+    await pauseSubscriptionAction({ ...pause, reason });
+    expect(mocks.pauseSubscription).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: "a".repeat(200) }),
+    );
+    expect(auditRows()[0].detail.reason).toBe(reason);
+  });
+
+  it("does not pause when the audit log cannot be written", async () => {
+    auditDown();
+    expect((await pauseSubscriptionAction(pause)).success).toBe(false);
+    expect(mocks.pauseSubscription).not.toHaveBeenCalled();
+  });
+
+  it("still records completed when the push fails after the pause", async () => {
+    mocks.syncVendorEntitlements.mockRejectedValue(new Error("push"));
+    expect(await pauseSubscriptionAction(pause)).toEqual({ success: true });
+    expect(outcomes()).toEqual(["started", "completed"]);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith(
+      "/admin/vendors/vendor-1",
+    );
   });
 
   it("rejects bad dates, empty and over-long spans before touching the db", async () => {
@@ -145,6 +233,7 @@ describe("pauseSubscriptionAction", () => {
       expect(res.success).toBe(false);
     }
     expect(mocks.pauseSubscription).not.toHaveBeenCalled();
+    expect(auditRows()).toEqual([]);
   });
 
   it("refuses a vendor with no account or another vendor's subscription", async () => {
@@ -154,6 +243,7 @@ describe("pauseSubscriptionAction", () => {
     mocks.loadVendorSubscriptions.mockResolvedValue([row({ id: PAUSE })]);
     expect((await pauseSubscriptionAction(pause)).success).toBe(false);
     expect(mocks.pauseSubscription).not.toHaveBeenCalled();
+    expect(auditRows()).toEqual([]);
   });
 
   it("turns a database rule into a plain message", async () => {
@@ -175,6 +265,7 @@ describe("pauseSubscriptionAction", () => {
       success: false,
       error: "Could not save that. Try again.",
     });
+    expect(outcomes()).toEqual(["started", "failed"]);
   });
 });
 
@@ -192,12 +283,20 @@ describe("endPauseAction", () => {
       PAUSE,
       new Date().toISOString().slice(0, 10),
     );
-    expect(mocks.recordAudit).toHaveBeenCalledWith(
-      "admin-1",
-      "end_pause",
-      PAUSE,
-      { email: "v@b.sg" },
-    );
+    expect(auditRows()).toEqual([
+      expect.objectContaining({
+        action: "merqo.subscription.end-pause",
+        target_id: PAUSE,
+        detail: { email: "v@b.sg" },
+      }),
+    ]);
+  });
+
+  it("succeeds and logs when the push fails after the write", async () => {
+    withPause();
+    mocks.syncVendorEntitlements.mockRejectedValue(new Error("push"));
+    expect(await endPauseAction(input)).toEqual({ success: true });
+    expect(auditRows()).toHaveLength(1);
   });
 
   it("refuses a pause the vendor does not own and bad ids", async () => {
@@ -208,6 +307,7 @@ describe("endPauseAction", () => {
     mocks.findVendorId.mockResolvedValue(null);
     expect((await endPauseAction(input)).success).toBe(false);
     expect(mocks.endPause).not.toHaveBeenCalled();
+    expect(auditRows()).toEqual([]);
   });
 
   it("maps a pause error and hides others", async () => {
@@ -219,6 +319,7 @@ describe("endPauseAction", () => {
     });
     mocks.endPause.mockRejectedValueOnce(new Error("boom"));
     expect((await endPauseAction(input)).success).toBe(false);
+    expect(auditRows()).toEqual([]);
   });
 });
 
@@ -240,12 +341,23 @@ describe("changePlanAction", () => {
         plan: expect.objectContaining({ slug: "qkit" }),
       }),
     );
-    expect(mocks.recordAudit).toHaveBeenCalledWith(
-      "admin-1",
-      "upgrade_subscription",
-      "sub-new",
-      expect.objectContaining({ from: "loopkit", to: "qkit", replaced: SUB }),
-    );
+    const [started, completed] = auditRows();
+    expect(started).toMatchObject({
+      action: "merqo.subscription.upgrade",
+      target_id: SUB,
+      detail: {
+        email: "vendor@business.sg",
+        from: "loopkit",
+        to: "qkit",
+        replaced: SUB,
+        outcome: "started",
+      },
+    });
+    expect(started.detail.owed_cents).toBeGreaterThan(0);
+    expect(completed.detail).toEqual({
+      ...started.detail,
+      outcome: "completed",
+    });
     expect(mocks.syncVendorEntitlements).toHaveBeenCalledTimes(1);
   });
 
@@ -258,12 +370,30 @@ describe("changePlanAction", () => {
       "cheap",
     );
     expect(mocks.upgradeSubscription).not.toHaveBeenCalled();
-    expect(mocks.recordAudit).toHaveBeenCalledWith(
-      "admin-1",
-      "schedule_plan_change",
-      SUB,
-      expect.objectContaining({ to: "cheap" }),
-    );
+    expect(auditRows()[0]).toMatchObject({
+      action: "merqo.subscription.schedule-change",
+      target_id: SUB,
+      detail: { email: "vendor@business.sg", from: "loopkit", to: "cheap" },
+    });
+    expect(outcomes()).toEqual(["started", "completed"]);
+  });
+
+  it("writes nothing when the audit log cannot be written", async () => {
+    auditDown();
+    for (const slug of ["qkit", "cheap"]) {
+      expect((await changePlanAction(input(slug))).success).toBe(false);
+    }
+    expect(mocks.upgradeSubscription).not.toHaveBeenCalled();
+    expect(mocks.setScheduledPlan).not.toHaveBeenCalled();
+  });
+
+  it("still records completed when the push fails after an upgrade", async () => {
+    mocks.syncVendorEntitlements.mockRejectedValue(new Error("push"));
+    expect(await changePlanAction(input("qkit"))).toMatchObject({
+      success: true,
+      kind: "upgrade",
+    });
+    expect(outcomes()).toEqual(["started", "completed"]);
   });
 
   it("refuses closed rows, other sources, founders and the same plan", async () => {
@@ -283,6 +413,7 @@ describe("changePlanAction", () => {
     expect((await changePlanAction(input("qkit"))).success).toBe(false);
     expect(mocks.upgradeSubscription).not.toHaveBeenCalled();
     expect(mocks.setScheduledPlan).not.toHaveBeenCalled();
+    expect(auditRows()).toEqual([]);
   });
 
   it("refuses plans that are not on sale", async () => {
@@ -320,6 +451,7 @@ describe("changePlanAction", () => {
   it("reports a downgrade on a row that closed meanwhile", async () => {
     mocks.setScheduledPlan.mockResolvedValue(false);
     expect((await changePlanAction(input("cheap"))).success).toBe(false);
+    expect(outcomes()).toEqual(["started", "failed"]);
   });
 
   it("rejects a missing plan and hides unexpected failures", async () => {
@@ -331,6 +463,7 @@ describe("changePlanAction", () => {
       success: false,
       error: "Could not save that. Try again.",
     });
+    expect(outcomes()).toEqual(["started", "failed"]);
   });
 });
 
@@ -340,12 +473,13 @@ describe("clearScheduledPlanAction", () => {
   it("clears the scheduled plan and audits", async () => {
     expect(await clearScheduledPlanAction(input)).toEqual({ success: true });
     expect(mocks.setScheduledPlan).toHaveBeenCalledWith("vendor-1", SUB, null);
-    expect(mocks.recordAudit).toHaveBeenCalledWith(
-      "admin-1",
-      "clear_scheduled_plan",
-      SUB,
-      { email: "v@b.sg" },
-    );
+    expect(auditRows()).toEqual([
+      expect.objectContaining({
+        action: "merqo.subscription.clear-schedule",
+        target_id: SUB,
+        detail: { email: "v@b.sg" },
+      }),
+    ]);
   });
 
   it("fails on bad input, no account, a closed row or an error", async () => {
@@ -359,5 +493,6 @@ describe("clearScheduledPlanAction", () => {
     expect((await clearScheduledPlanAction(input)).success).toBe(false);
     mocks.findVendorId.mockResolvedValue(null);
     expect((await clearScheduledPlanAction(input)).success).toBe(false);
+    expect(auditRows()).toEqual([]);
   });
 });

@@ -1,11 +1,9 @@
 "use client";
-import { formatMoney } from "@merqo/ui";
+import { AdminActionDialog, formatMoney } from "@merqo/ui";
 import { formatDay } from "./format-day";
 import { useState } from "react";
 import { toast } from "sonner";
-import { useAsyncAction } from "@/hooks/use-async-action";
 import {
-  Button,
   Input,
   Label,
   Select,
@@ -14,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@merqo/ui/primitives";
-import { ConfirmAdminAction } from "../../confirm-admin-action";
+import { admin } from "@/lib/admin-manifest";
 import {
   changePlanAction,
   clearScheduledPlanAction,
@@ -26,6 +24,7 @@ export interface PlanChangeOption {
   slug: string;
   label: string;
   hint: string;
+  kind: "upgrade" | "downgrade";
 }
 
 export function PauseSubscriptionForm({
@@ -37,37 +36,30 @@ export function PauseSubscriptionForm({
   subscriptionId: string;
   today: string;
 }) {
-  const { pending, run } = useAsyncAction();
   const [startsOn, setStartsOn] = useState(today);
   const [endsOn, setEndsOn] = useState("");
-  const [reason, setReason] = useState("");
+  const valid = startsOn !== "" && endsOn > startsOn;
 
-  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (pending) return;
-    run(async () => {
-      const res = await pauseSubscriptionAction({
-        email,
-        subscriptionId,
-        startsOn,
-        endsOn,
-        reason,
-      });
-      if (res.success) {
-        toast.success(`Paused until ${endsOn}`);
-        setEndsOn("");
-        setReason("");
-      } else {
-        toast.error(res.error);
-      }
+  async function pause({ reason }: { reason?: string }) {
+    const res = await pauseSubscriptionAction({
+      email,
+      subscriptionId,
+      startsOn,
+      endsOn,
+      reason,
     });
+    if (res.success) {
+      toast.success(`Paused until ${endsOn}`);
+      setEndsOn("");
+    }
+    return res;
   }
 
   return (
     <form
-      onSubmit={onSubmit}
+      onSubmit={(e) => e.preventDefault()}
       aria-label="Pause subscription"
-      className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      className="grid gap-3 sm:grid-cols-3"
     >
       <div className="space-y-1.5">
         <Label htmlFor={`pause-start-${subscriptionId}`}>Pause from</Label>
@@ -89,22 +81,23 @@ export function PauseSubscriptionForm({
           onChange={(e) => setEndsOn(e.target.value)}
         />
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor={`pause-reason-${subscriptionId}`}>
-          Reason (optional)
-        </Label>
-        <Input
-          id={`pause-reason-${subscriptionId}`}
-          maxLength={200}
-          placeholder="e.g. Away on holiday"
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-        />
-      </div>
       <div className="self-end">
-        <Button type="submit" size="sm" disabled={pending || !endsOn}>
-          {pending ? "Pausing…" : "Pause"}
-        </Button>
+        <AdminActionDialog
+          capability={admin.capabilities["merqo.subscription.pause"]}
+          triggerLabel="Pause"
+          triggerVariant="default"
+          title="Pause this subscription?"
+          description={
+            valid
+              ? `${email} is paused from ${formatDay(startsOn)} and back on ${formatDay(endsOn)}. While paused this plan gives no paid features, so kits drop to Free unless another plan or pass covers them. The paid period is extended by the paused days.`
+              : undefined
+          }
+          confirmLabel="Pause"
+          pendingLabel="Pausing…"
+          disabled={!valid}
+          className="min-h-11"
+          onAction={pause}
+        />
       </div>
     </form>
   );
@@ -118,24 +111,18 @@ export function EndPauseButton({
   pauseId: string;
 }) {
   return (
-    <ConfirmAdminAction
-      trigger={
-        <Button type="button" variant="ghost" size="xs">
-          End pause
-        </Button>
-      }
-      title={<>End this pause for {email}?</>}
-      description={
-        <>
-          The plan resumes today and the paid period gives back the days not
-          paused.
-        </>
-      }
-      action={() => endPauseAction({ email, pauseId })}
-      successMessage={`Ended the pause for ${email}`}
-      confirmLabel="End pause"
-      destructive={false}
+    <AdminActionDialog
+      capability={admin.capabilities["merqo.subscription.end-pause"]}
+      triggerVariant="ghost"
+      className="min-h-11"
+      title={`End this pause for ${email}?`}
+      description="The plan resumes today and the paid period gives back the days not paused."
       pendingLabel="Ending…"
+      onAction={async () => {
+        const res = await endPauseAction({ email, pauseId });
+        if (res.success) toast.success(`Ended the pause for ${email}`);
+        return res;
+      }}
     />
   );
 }
@@ -149,37 +136,32 @@ export function ChangePlanForm({
   subscriptionId: string;
   options: PlanChangeOption[];
 }) {
-  const { pending, run } = useAsyncAction();
   const [slug, setSlug] = useState(options[0]?.slug ?? "");
   const chosen = options.find((o) => o.slug === slug);
 
-  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (pending || !chosen) return;
-    run(async () => {
-      const res = await changePlanAction({
-        email,
-        subscriptionId,
-        planSlug: slug,
-      });
-      if (!res.success) {
-        toast.error(res.error);
-      } else if (res.kind === "upgrade") {
-        toast.success(
-          `Now on ${chosen.label}. Collect ${formatMoney(res.owedCents)} by PayNow.`,
-        );
-      } else {
-        toast.success(
-          `Changes to ${chosen.label} on ${formatDay(res.effectiveOn)}`,
-        );
-      }
+  if (options.length === 0) return null;
+
+  async function change() {
+    const res = await changePlanAction({
+      email,
+      subscriptionId,
+      planSlug: slug,
     });
+    if (res.success && res.kind === "upgrade") {
+      toast.success(
+        `Now on ${chosen?.label}. Collect ${formatMoney(res.owedCents)} by PayNow.`,
+      );
+    } else if (res.success) {
+      toast.success(
+        `Changes to ${chosen?.label} on ${formatDay(res.effectiveOn)}`,
+      );
+    }
+    return res;
   }
 
-  if (options.length === 0) return null;
   return (
     <form
-      onSubmit={onSubmit}
+      onSubmit={(e) => e.preventDefault()}
       aria-label="Change plan"
       className="flex flex-wrap items-end gap-3"
     >
@@ -202,9 +184,24 @@ export function ChangePlanForm({
           </SelectContent>
         </Select>
       </div>
-      <Button type="submit" size="sm" disabled={pending}>
-        {pending ? "Saving…" : "Change plan"}
-      </Button>
+      <AdminActionDialog
+        capability={
+          admin.capabilities[
+            chosen?.kind === "downgrade"
+              ? "merqo.subscription.schedule-change"
+              : "merqo.subscription.upgrade"
+          ]
+        }
+        triggerLabel="Change plan"
+        triggerVariant="default"
+        title={`Change ${email} to ${chosen?.label}?`}
+        description={chosen?.hint}
+        confirmLabel="Change plan"
+        pendingLabel="Saving…"
+        disabled={!chosen}
+        className="min-h-11"
+        onAction={change}
+      />
       {chosen && (
         <p className="basis-full text-xs text-muted-foreground">
           {chosen.hint}
@@ -222,19 +219,20 @@ export function ClearScheduledButton({
   subscriptionId: string;
 }) {
   return (
-    <ConfirmAdminAction
-      trigger={
-        <Button type="button" variant="ghost" size="xs">
-          Keep current plan
-        </Button>
-      }
-      title={<>Drop the scheduled plan change for {email}?</>}
-      description={<>The subscription renews on its current plan.</>}
-      action={() => clearScheduledPlanAction({ email, subscriptionId })}
-      successMessage="Scheduled change removed"
+    <AdminActionDialog
+      capability={admin.capabilities["merqo.subscription.clear-schedule"]}
+      triggerLabel="Keep current plan"
+      triggerVariant="ghost"
+      className="min-h-11"
+      title={`Drop the scheduled plan change for ${email}?`}
+      description="The subscription renews on its current plan."
       confirmLabel="Drop change"
-      destructive={false}
       pendingLabel="Saving…"
+      onAction={async () => {
+        const res = await clearScheduledPlanAction({ email, subscriptionId });
+        if (res.success) toast.success("Scheduled change removed");
+        return res;
+      }}
     />
   );
 }

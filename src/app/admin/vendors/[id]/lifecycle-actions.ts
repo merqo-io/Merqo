@@ -2,9 +2,9 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { requireMerqoTeam } from "@/lib/team";
-import { recordAudit } from "@/lib/admin";
+import { runAdminAction } from "@/lib/admin-runner";
 import type { ActionResult } from "@merqo/ui/kit-api";
-import { loadPlanCatalog } from "@/lib/pricing/catalog";
+import { loadPlanCatalog, type Plan } from "@/lib/pricing/catalog";
 import {
   PauseError,
   endPause,
@@ -38,8 +38,12 @@ const pauseSchema = z.object({
   subscriptionId: uuidSchema,
   startsOn: dateSchema,
   endsOn: dateSchema,
-  reason: z.string().trim().max(200).default(""),
+  reason: z.string().optional(),
 });
+// The dialog allows a longer reason than a pause row is meant to hold; the
+// audit log keeps the whole of it.
+const PAUSE_REASON_MAX = 200;
+
 const endPauseSchema = z.object({ email: emailSchema, pauseId: uuidSchema });
 const changePlanSchema = z.object({
   email: emailSchema,
@@ -64,19 +68,44 @@ function utcToday(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+// Both run after the write has committed, so a failure here must not be
+// reported or audited as a failed action.
 async function afterChange(vendor: {
   id: string;
   email: string;
 }): Promise<void> {
-  await syncVendorEntitlements(vendor);
-  revalidatePath(`/admin/vendors/${vendor.id}`);
-  revalidatePath("/admin/vendors");
+  try {
+    await syncVendorEntitlements(vendor);
+  } catch (err) {
+    console.error("lifecycle actions: entitlement sync failed", err);
+  }
+  refreshVendor(vendor.id);
+}
+
+function refreshVendor(vendorId: string): void {
+  try {
+    revalidatePath(`/admin/vendors/${vendorId}`);
+    revalidatePath("/admin/vendors");
+  } catch (err) {
+    console.error("lifecycle actions: refresh failed", err);
+  }
+}
+
+function writeFailure(
+  action: string,
+  err: unknown,
+): { success: false; error: string } {
+  if (err instanceof PauseError) {
+    return { success: false, error: PAUSE_MESSAGES[err.kind] };
+  }
+  console.error(`${action} failed`, err);
+  return { success: false, error: GENERIC_ERROR };
 }
 
 export async function pauseSubscriptionAction(
   input: z.input<typeof pauseSchema>,
 ): Promise<ActionResult> {
-  const { user } = await requireMerqoTeam();
+  await requireMerqoTeam();
   const parsed = pauseSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: "Check the dates." };
   const data = parsed.data;
@@ -90,65 +119,83 @@ export async function pauseSubscriptionAction(
   if (days > MAX_PAUSE_DAYS) {
     return { success: false, error: PAUSE_MESSAGES.cap };
   }
+  let vendorId: string | null;
   try {
-    const vendorId = await findVendorId(data.email);
+    vendorId = await findVendorId(data.email);
     if (!vendorId) return { success: false, error: NO_ACCOUNT };
     const owns = (await loadVendorSubscriptions(vendorId)).some(
       (s) => s.id === data.subscriptionId,
     );
     if (!owns) return { success: false, error: PAUSE_MESSAGES.inactive };
-    const pauseId = await pauseSubscription({
-      subscriptionId: data.subscriptionId,
-      startsOn: data.startsOn,
-      endsOn: data.endsOn,
-      reason: data.reason,
-      createdBy: user.id,
-    });
-    await recordAudit(user.id, "pause_subscription", pauseId, {
-      email: data.email,
-      subscription_id: data.subscriptionId,
-      starts_on: data.startsOn,
-      ends_on: data.endsOn,
-      days,
-    });
-    await afterChange({ id: vendorId, email: data.email });
-    return { success: true };
   } catch (err) {
-    if (err instanceof PauseError) {
-      return { success: false, error: PAUSE_MESSAGES[err.kind] };
-    }
-    console.error("pauseSubscriptionAction failed", err);
-    return { success: false, error: GENERIC_ERROR };
+    return writeFailure("pauseSubscriptionAction", err);
   }
+  const vendor = { id: vendorId, email: data.email };
+  return runAdminAction(
+    "merqo.subscription.pause",
+    {
+      targetId: data.subscriptionId,
+      reason: data.reason,
+      detail: {
+        email: data.email,
+        subscription_id: data.subscriptionId,
+        starts_on: data.startsOn,
+        ends_on: data.endsOn,
+        days,
+      },
+    },
+    async ({ actorId, reason }) => {
+      try {
+        await pauseSubscription({
+          subscriptionId: data.subscriptionId,
+          startsOn: data.startsOn,
+          endsOn: data.endsOn,
+          reason: Array.from(reason ?? "")
+            .slice(0, PAUSE_REASON_MAX)
+            .join(""),
+          createdBy: actorId,
+        });
+      } catch (err) {
+        return writeFailure("pauseSubscriptionAction", err);
+      }
+      await afterChange(vendor);
+      return { success: true };
+    },
+  );
 }
 
 export async function endPauseAction(
   input: z.input<typeof endPauseSchema>,
 ): Promise<ActionResult> {
-  const { user } = await requireMerqoTeam();
+  await requireMerqoTeam();
   const parsed = endPauseSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: "Pick a pause." };
   const data = parsed.data;
+  let vendorId: string | null;
   try {
-    const vendorId = await findVendorId(data.email);
+    vendorId = await findVendorId(data.email);
     if (!vendorId) return { success: false, error: NO_ACCOUNT };
     const owns = (await loadVendorSubscriptions(vendorId)).some((s) =>
       s.pauses?.some((p) => p.id === data.pauseId),
     );
     if (!owns) return { success: false, error: PAUSE_MESSAGES.ended };
-    await endPause(data.pauseId, utcToday());
-    await recordAudit(user.id, "end_pause", data.pauseId, {
-      email: data.email,
-    });
-    await afterChange({ id: vendorId, email: data.email });
-    return { success: true };
   } catch (err) {
-    if (err instanceof PauseError) {
-      return { success: false, error: PAUSE_MESSAGES[err.kind] };
-    }
-    console.error("endPauseAction failed", err);
-    return { success: false, error: GENERIC_ERROR };
+    return writeFailure("endPauseAction", err);
   }
+  const vendor = { id: vendorId, email: data.email };
+  return runAdminAction(
+    "merqo.subscription.end-pause",
+    { targetId: data.pauseId, detail: { email: data.email } },
+    async () => {
+      try {
+        await endPause(data.pauseId, utcToday());
+      } catch (err) {
+        return writeFailure("endPauseAction", err);
+      }
+      await afterChange(vendor);
+      return { success: true };
+    },
+  );
 }
 
 function pauseStillOpen(sub: SubscriptionRow, nowMs: number): boolean {
@@ -169,16 +216,90 @@ function upgradeBlock(sub: SubscriptionRow, nowMs: number): string | null {
   return null;
 }
 
+type PlanChange = {
+  kind: "upgrade" | "downgrade";
+  owedCents: number;
+  effectiveOn: string;
+};
+
+function scheduleDowngrade(
+  vendorId: string,
+  email: string,
+  sub: SubscriptionRow,
+  planSlug: string,
+): Promise<ActionResult<PlanChange>> {
+  return runAdminAction<PlanChange>(
+    "merqo.subscription.schedule-change",
+    {
+      targetId: sub.id,
+      detail: { email, from: sub.planSlug, to: planSlug },
+    },
+    async () => {
+      try {
+        if (!(await setScheduledPlan(vendorId, sub.id, planSlug))) {
+          return {
+            success: false,
+            error: "That subscription is already closed.",
+          };
+        }
+      } catch (err) {
+        return writeFailure("changePlanAction", err);
+      }
+      refreshVendor(vendorId);
+      return {
+        success: true,
+        kind: "downgrade",
+        owedCents: 0,
+        effectiveOn: sub.currentPeriodEnd,
+      };
+    },
+  );
+}
+
+function upgradeNow(
+  vendor: { id: string; email: string },
+  from: SubscriptionRow,
+  plan: Plan,
+  quote: { newPriceCents: number; owedCents: number; effectiveOn: string },
+): Promise<ActionResult<PlanChange>> {
+  return runAdminAction<PlanChange>(
+    "merqo.subscription.upgrade",
+    {
+      targetId: from.id,
+      detail: {
+        email: vendor.email,
+        from: from.planSlug,
+        to: plan.slug,
+        owed_cents: quote.owedCents,
+        replaced: from.id,
+      },
+    },
+    async () => {
+      try {
+        await upgradeSubscription({
+          vendorId: vendor.id,
+          from,
+          plan,
+          priceCents: quote.newPriceCents,
+        });
+      } catch (err) {
+        return writeFailure("changePlanAction", err);
+      }
+      await afterChange(vendor);
+      return {
+        success: true,
+        kind: "upgrade",
+        owedCents: quote.owedCents,
+        effectiveOn: quote.effectiveOn,
+      };
+    },
+  );
+}
+
 export async function changePlanAction(
   input: z.input<typeof changePlanSchema>,
-): Promise<
-  ActionResult<{
-    kind: "upgrade" | "downgrade";
-    owedCents: number;
-    effectiveOn: string;
-  }>
-> {
-  const { user } = await requireMerqoTeam();
+): Promise<ActionResult<PlanChange>> {
+  await requireMerqoTeam();
   const parsed = changePlanSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: "Pick a plan." };
   const data = parsed.data;
@@ -224,47 +345,14 @@ export async function changePlanAction(
       pauses: sub.pauses,
     });
     if (quote.kind === "downgrade") {
-      if (!(await setScheduledPlan(vendorId, sub.id, plan.slug))) {
-        return {
-          success: false,
-          error: "That subscription is already closed.",
-        };
-      }
-      await recordAudit(user.id, "schedule_plan_change", sub.id, {
-        email: data.email,
-        from: sub.planSlug,
-        to: plan.slug,
-      });
-      revalidatePath(`/admin/vendors/${vendorId}`);
-      return {
-        success: true,
-        kind: "downgrade",
-        owedCents: 0,
-        effectiveOn: sub.currentPeriodEnd,
-      };
+      return await scheduleDowngrade(vendorId, data.email, sub, plan.slug);
     }
     const blocked = upgradeBlock(sub, nowMs);
     if (blocked) return { success: false, error: blocked };
-    const newId = await upgradeSubscription({
-      vendorId,
-      from: sub,
-      plan,
-      priceCents: quote.newPriceCents,
-    });
-    await recordAudit(user.id, "upgrade_subscription", newId, {
-      email: data.email,
-      from: sub.planSlug,
-      to: plan.slug,
-      owed_cents: quote.owedCents,
-      replaced: sub.id,
-    });
-    await afterChange({ id: vendorId, email: data.email });
-    return {
-      success: true,
-      kind: "upgrade",
-      owedCents: quote.owedCents,
+    return await upgradeNow({ id: vendorId, email: data.email }, sub, plan, {
+      ...quote,
       effectiveOn: new Date(nowMs).toISOString(),
-    };
+    });
   } catch (err) {
     console.error("changePlanAction failed", err);
     return { success: false, error: GENERIC_ERROR };
@@ -274,23 +362,34 @@ export async function changePlanAction(
 export async function clearScheduledPlanAction(
   input: z.input<typeof clearSchema>,
 ): Promise<ActionResult> {
-  const { user } = await requireMerqoTeam();
+  await requireMerqoTeam();
   const parsed = clearSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: "Pick a subscription." };
   const data = parsed.data;
+  let vendorId: string | null;
   try {
-    const vendorId = await findVendorId(data.email);
-    if (!vendorId) return { success: false, error: NO_ACCOUNT };
-    if (!(await setScheduledPlan(vendorId, data.subscriptionId, null))) {
-      return { success: false, error: "That subscription is already closed." };
-    }
-    await recordAudit(user.id, "clear_scheduled_plan", data.subscriptionId, {
-      email: data.email,
-    });
-    revalidatePath(`/admin/vendors/${vendorId}`);
-    return { success: true };
+    vendorId = await findVendorId(data.email);
   } catch (err) {
-    console.error("clearScheduledPlanAction failed", err);
-    return { success: false, error: GENERIC_ERROR };
+    return writeFailure("clearScheduledPlanAction", err);
   }
+  if (!vendorId) return { success: false, error: NO_ACCOUNT };
+  const id = vendorId;
+  return runAdminAction(
+    "merqo.subscription.clear-schedule",
+    { targetId: data.subscriptionId, detail: { email: data.email } },
+    async () => {
+      try {
+        if (!(await setScheduledPlan(id, data.subscriptionId, null))) {
+          return {
+            success: false,
+            error: "That subscription is already closed.",
+          };
+        }
+      } catch (err) {
+        return writeFailure("clearScheduledPlanAction", err);
+      }
+      refreshVendor(id);
+      return { success: true };
+    },
+  );
 }
