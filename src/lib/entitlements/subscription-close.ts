@@ -31,6 +31,47 @@ export function endSubscriptionNow(
   });
 }
 
+/**
+ * Closes the subscription an upgrade replaces. If that fails, the new row is
+ * closed again before the failure is thrown: two active rows would give the
+ * vendor both plans, and a retry with a third plan would pass the
+ * one-active-row-per-plan index.
+ */
+export async function closeReplacedSubscription(
+  vendorId: string,
+  oldId: string,
+  newId: string,
+): Promise<void> {
+  try {
+    if (!(await endSubscriptionNow(vendorId, oldId))) {
+      throw new Error("upgrade subscription: old plan was already closed");
+    }
+  } catch (err) {
+    await undoUpgrade(vendorId, newId, oldId);
+    throw err;
+  }
+}
+
+// Never throws, so the failure that led here is the one reported.
+async function undoUpgrade(
+  vendorId: string,
+  newId: string,
+  oldId: string,
+): Promise<void> {
+  let cause: unknown = "the new row was not active";
+  try {
+    if (await endSubscriptionNow(vendorId, newId)) return;
+  } catch (err) {
+    cause = err;
+  }
+  console.error("upgrade subscription: could not undo the new plan", {
+    vendorId,
+    newId,
+    oldId,
+    cause,
+  });
+}
+
 /** Cancel at the end of the paid period: the row stays active until
  *  current_period_end, then lapses without grace. False if it was not an
  *  active subscription of theirs. */

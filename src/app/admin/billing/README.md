@@ -50,7 +50,7 @@ The billing page shows dates with `sgDayKey` and the cap field value with `cents
 
 The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`.
 
-The Record payment and Delete payment buttons are the shared `AdminActionDialog`. Record payment stays off until the vendor email, amount and date are valid, restates them before saving, and keeps the typed values if saving fails.
+The Record payment and Delete payment buttons are the shared `AdminActionDialog`. Record payment stays off until the vendor email, amount and date are valid, restates them before saving, and keeps the typed values if saving fails. After a success the form empties once the dialog has closed (`useAfterClose`), and deleting tells staff that the reason is saved in the activity log.
 
 The payment method field is the shared `Select`, and the delete button is a red outline button.
 

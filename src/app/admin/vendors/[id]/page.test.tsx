@@ -530,6 +530,7 @@ describe("VendorDetailPage", () => {
     expect(
       screen.getByRole("button", { name: "Record payment" }),
     ).toBeInTheDocument();
+    expect(document.querySelector("main")).toHaveClass("max-w-screen-2xl");
   });
 
   it("fails, rather than calling an account no vendor, when the record check fails", async () => {
@@ -749,6 +750,7 @@ describe("VendorDetailPage", () => {
 
     render(await open(VENDOR_ID));
 
+    expect(document.querySelector("main")).toHaveClass("max-w-screen-2xl");
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Could not load recent activity.",
     );

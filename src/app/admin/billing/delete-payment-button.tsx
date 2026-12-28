@@ -21,7 +21,7 @@ export function DeletePaymentButton({
       triggerVariant="outline"
       className="min-h-11 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
       title="Delete this payment?"
-      description={`${amount} received on ${formatDay(payment.receivedOn)} is removed from the ledger and the running total.`}
+      description={`${amount} received on ${formatDay(payment.receivedOn)} is removed from the ledger and the running total. Your reason is saved with this action in the activity log.`}
       confirmPhrase={payment.vendorEmail ?? amount}
       confirmLabel="Delete"
       pendingLabel="Deleting…"

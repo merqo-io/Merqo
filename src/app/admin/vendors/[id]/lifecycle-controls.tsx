@@ -1,5 +1,6 @@
 "use client";
 import { AdminActionDialog, formatMoney } from "@merqo/ui";
+import { useAfterClose } from "../../use-after-close";
 import { formatDay } from "./format-day";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -40,7 +41,10 @@ export function PauseSubscriptionForm({
   const [endsOn, setEndsOn] = useState("");
   const valid = startsOn !== "" && endsOn > startsOn;
 
+  const closing = useAfterClose(() => setEndsOn(""));
+
   async function pause({ reason }: { reason?: string }) {
+    if (closing.hasSucceeded()) return;
     const res = await pauseSubscriptionAction({
       email,
       subscriptionId,
@@ -50,7 +54,7 @@ export function PauseSubscriptionForm({
     });
     if (res.success) {
       toast.success(`Paused until ${endsOn}`);
-      setEndsOn("");
+      closing.succeed();
     }
     return res;
   }
@@ -87,11 +91,10 @@ export function PauseSubscriptionForm({
           triggerLabel="Pause"
           triggerVariant="default"
           title="Pause this subscription?"
-          description={
-            valid
-              ? `${email} is paused from ${formatDay(startsOn)} and back on ${formatDay(endsOn)}. While paused this plan gives no paid features, so kits drop to Free unless another plan or pass covers them. The paid period is extended by the paused days.`
-              : undefined
-          }
+          description={closing.wrap(
+            valid &&
+              `${email} is paused from ${formatDay(startsOn)} and back on ${formatDay(endsOn)}. While paused this plan gives no paid features, so kits drop to Free unless another plan or pass covers them. The paid period is extended by the paused days. Your reason is saved with this action in the activity log.`,
+          )}
           confirmLabel="Pause"
           pendingLabel="Pausing…"
           disabled={!valid}
@@ -137,23 +140,37 @@ export function ChangePlanForm({
   options: PlanChangeOption[];
 }) {
   const [slug, setSlug] = useState(options[0]?.slug ?? "");
-  const chosen = options.find((o) => o.slug === slug);
+  // The page refreshes with the new plan off the list while the dialog is still
+  // up, so the plan being confirmed is held until it has closed.
+  const [confirming, setConfirming] = useState<PlanChangeOption>();
+  const chosen =
+    confirming ?? options.find((o) => o.slug === slug) ?? options[0];
+  const closing = useAfterClose(() => setConfirming(undefined));
 
   if (options.length === 0) return null;
 
   async function change() {
+    if (closing.hasSucceeded()) return;
+    setConfirming(chosen);
+    // A refusal and a rejected request both have to release the held plan, or
+    // the select stays stuck on it.
     const res = await changePlanAction({
       email,
       subscriptionId,
-      planSlug: slug,
+      planSlug: chosen.slug,
+    }).catch((err: unknown) => {
+      setConfirming(undefined);
+      throw err;
     });
+    if (res.success) closing.succeed();
+    else setConfirming(undefined);
     if (res.success && res.kind === "upgrade") {
       toast.success(
-        `Now on ${chosen?.label}. Collect ${formatMoney(res.owedCents)} by PayNow.`,
+        `Now on ${chosen.label}. Collect ${formatMoney(res.owedCents)} by PayNow.`,
       );
     } else if (res.success) {
       toast.success(
-        `Changes to ${chosen?.label} on ${formatDay(res.effectiveOn)}`,
+        `Changes to ${chosen.label} on ${formatDay(res.effectiveOn)}`,
       );
     }
     return res;
@@ -167,7 +184,7 @@ export function ChangePlanForm({
     >
       <div className="w-full space-y-1.5 sm:w-56">
         <Label htmlFor={`change-plan-${subscriptionId}`}>Change plan</Label>
-        <Select value={slug} onValueChange={setSlug}>
+        <Select value={chosen.slug} onValueChange={setSlug}>
           <SelectTrigger
             id={`change-plan-${subscriptionId}`}
             aria-label="New plan"
@@ -187,26 +204,21 @@ export function ChangePlanForm({
       <AdminActionDialog
         capability={
           admin.capabilities[
-            chosen?.kind === "downgrade"
+            chosen.kind === "downgrade"
               ? "merqo.subscription.schedule-change"
               : "merqo.subscription.upgrade"
           ]
         }
         triggerLabel="Change plan"
         triggerVariant="default"
-        title={`Change ${email} to ${chosen?.label}?`}
-        description={chosen?.hint}
+        title={`Change ${email} to ${chosen.label}?`}
+        description={closing.wrap(chosen.hint)}
         confirmLabel="Change plan"
         pendingLabel="Saving…"
-        disabled={!chosen}
         className="min-h-11"
         onAction={change}
       />
-      {chosen && (
-        <p className="basis-full text-xs text-muted-foreground">
-          {chosen.hint}
-        </p>
-      )}
+      <p className="basis-full text-xs text-muted-foreground">{chosen.hint}</p>
     </form>
   );
 }

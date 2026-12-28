@@ -66,6 +66,7 @@ const pauseInput = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.from.mockReset();
   mocks.createServiceClient.mockResolvedValue({
     from: mocks.from,
     rpc: mocks.rpc,
@@ -110,6 +111,46 @@ describe("upgradeSubscription", () => {
     await expect(
       upgradeSubscription({ vendorId: "v1", from, plan, priceCents: 1 }),
     ).rejects.toThrow("already closed");
+  });
+
+  const input = { vendorId: "v1", from, plan, priceCents: 1 };
+  const inserted = () => chain({ data: { id: "new" } });
+
+  it.each([
+    ["errors", { error: { message: "boom" } }, "boom"],
+    ["finds it already closed", { data: [] }, "already closed"],
+  ])(
+    "takes the new row back when closing the old one %s",
+    async (_, result, message) => {
+      const undo = chain({ data: [{ id: "new" }] });
+      mocks.from
+        .mockReturnValueOnce(inserted())
+        .mockReturnValueOnce(chain(result))
+        .mockReturnValueOnce(undo);
+      await expect(upgradeSubscription(input)).rejects.toThrow(message);
+      expect(undo.update).toHaveBeenCalledWith(
+        expect.objectContaining({ status: "canceled" }),
+      );
+      expect(undo.eq).toHaveBeenCalledWith("id", "new");
+      expect(undo.eq).toHaveBeenCalledWith("vendor_id", "v1");
+    },
+  );
+
+  it.each([
+    ["errors", { error: { message: "down" } }],
+    ["changes nothing", { data: [] }],
+  ])("logs both rows when the undo %s", async (_, result) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.from
+      .mockReturnValueOnce(inserted())
+      .mockReturnValueOnce(chain({ error: { message: "boom" } }))
+      .mockReturnValueOnce(chain(result));
+    await expect(upgradeSubscription(input)).rejects.toThrow("boom");
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining("could not undo"),
+      expect.objectContaining({ newId: "new", oldId: "s1" }),
+    );
+    log.mockRestore();
   });
 });
 

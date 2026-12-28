@@ -170,3 +170,4 @@ Small labels use `text-xs`, the 12px floor, not an arbitrary size below it.
 Kit names shown in admin dropdowns and tables come from `merqo.products.name`, which migration 0058 sets to the short form (QKit, LoopKit); the admin text uses "Merqo" capitalised.
 
 - `paged-list.tsx` and `paged-list.dom.test.tsx`: `PagedList`, 20 keyed children per page with the `@merqo/ui` `DataTablePager`; remount with a new `key` to return to page 1. Every admin list that can grow (payments, requests, plan orders, team, feedback comments, overview support and waitlist cards) renders through it. `layout.tsx` also adds Plan orders to the secondary nav when the plan-orders flag is on, and every admin page uses the same `max-w-7xl` width apart from the shared templates (vendors, vendor page, activity).
+- `use-after-close.tsx` (`useAfterClose`) holds a form's clean-up until its `AdminActionDialog` has closed; used by the billing and vendor forms.

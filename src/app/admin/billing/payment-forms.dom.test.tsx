@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 
 const mocks = vi.hoisted(() => ({
   setCap: vi.fn(),
@@ -19,9 +20,18 @@ vi.mock("sonner", () => ({
   toast: { success: mocks.success, error: mocks.error },
 }));
 
+import {
+  finishClosing,
+  holdDialogsWhileClosing,
+} from "../../../../test/closing-dialog";
 import { PaymentForm } from "./payment-form";
 import { PaymentList } from "./payment-list";
 import { RevenueCapForm } from "./revenue-form";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -152,6 +162,40 @@ describe("PaymentForm", () => {
     expect(mocks.success).toHaveBeenCalledWith("Payment recorded");
   });
 
+  it("closes after a recorded payment without calling it unavailable", async () => {
+    holdDialogsWhileClosing();
+    const user = userEvent.setup();
+    // Strict mode mounts effects twice, which must not count as a close.
+    render(
+      <StrictMode>
+        <PaymentForm fixedEmail="v@t.sg" today="2026-03-01" />
+      </StrictMode>,
+    );
+    await user.type(screen.getByLabelText("Amount (S$)"), "5");
+    const dialog = await openDialog(user);
+    await confirm(user, dialog);
+    await waitFor(() => expect(dialog).toHaveAttribute("data-state", "closed"));
+
+    expect(
+      screen.queryByText("This action is no longer available."),
+    ).not.toBeInTheDocument();
+    expect(dialog).toHaveTextContent("Record S$5.00 received from v@t.sg");
+    await confirm(user, dialog);
+    expect(mocks.record).toHaveBeenCalledTimes(1);
+
+    finishClosing();
+    await waitFor(() =>
+      expect(screen.getByLabelText("Amount (S$)")).toHaveValue(""),
+    );
+    expect(
+      screen.getByRole("button", { name: "Record payment" }),
+    ).toBeDisabled();
+
+    await user.type(screen.getByLabelText("Amount (S$)"), "7");
+    await confirm(user, await openDialog(user));
+    expect(mocks.record).toHaveBeenCalledTimes(2);
+  });
+
   it("shows the error and keeps the values when recording fails", async () => {
     mocks.record.mockResolvedValue({ success: false, error: "nope" });
     const user = userEvent.setup();
@@ -215,6 +259,9 @@ describe("PaymentList", () => {
       target: screen.getByRole("button", { name: "Delete payment" }),
     });
     const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent(
+      "Your reason is saved with this action in the activity log.",
+    );
     const button = within(dialog).getByRole("button", { name: "Delete" });
     expect(button).toBeDisabled();
     await user.type(within(dialog).getByLabelText("Reason"), "entered twice");

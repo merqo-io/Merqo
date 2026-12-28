@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fireEvent,
   render,
@@ -23,11 +23,20 @@ vi.mock("next/navigation", () => ({
 vi.mock("./lifecycle-actions", () => actions);
 
 import {
+  finishClosing,
+  holdDialogsWhileClosing,
+} from "../../../../../test/closing-dialog";
+import {
   ChangePlanForm,
   ClearScheduledButton,
   EndPauseButton,
   PauseSubscriptionForm,
 } from "./lifecycle-controls";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -87,6 +96,31 @@ describe("PauseSubscriptionForm", () => {
       }),
     );
     expect(toast.success).toHaveBeenCalledWith("Paused until 2026-11-20");
+  });
+
+  it("closes after a pause without calling it unavailable", async () => {
+    holdDialogsWhileClosing();
+    form();
+    setEnd("2026-11-20");
+    const dialog = await openDialog("Pause");
+    expect(dialog).toHaveTextContent(
+      "Your reason is saved with this action in the activity log.",
+    );
+    await userEvent.type(within(dialog).getByLabelText("Reason"), "away");
+    await press(dialog, "Pause");
+    await waitFor(() => expect(dialog).toHaveAttribute("data-state", "closed"));
+
+    expect(
+      screen.queryByText("This action is no longer available."),
+    ).not.toBeInTheDocument();
+    await press(dialog, "Pause");
+    expect(actions.pauseSubscriptionAction).toHaveBeenCalledTimes(1);
+
+    finishClosing();
+    await waitFor(() =>
+      expect(screen.getByLabelText("Back on")).toHaveValue(""),
+    );
+    expect(screen.getByRole("button", { name: "Pause" })).toBeDisabled();
   });
 
   it("shows the server's refusal and keeps the dates", async () => {
@@ -168,6 +202,57 @@ describe("ChangePlanForm", () => {
     expect(toast.success).toHaveBeenCalledWith(
       "Now on Pro. Collect S$2.50 by PayNow.",
     );
+  });
+
+  it("keeps the confirmed plan on screen when the offer changes under it", async () => {
+    holdDialogsWhileClosing();
+    let finish: (v: unknown) => void = () => {};
+    actions.changePlanAction.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const form = (offered: typeof options) => (
+      <ChangePlanForm email="a@b.co" subscriptionId="s1" options={offered} />
+    );
+    const { rerender } = render(form(options));
+    const dialog = await openDialog("Change plan");
+    await press(dialog, "Change plan");
+    // The page refreshes with the new plan no longer on offer.
+    rerender(form([options[1]]));
+    finish({
+      success: true,
+      kind: "upgrade",
+      owedCents: 250,
+      effectiveOn: "2026-11-10T00:00:00Z",
+    });
+    await waitFor(() => expect(dialog).toHaveAttribute("data-state", "closed"));
+
+    expect(
+      screen.queryByText("This action is no longer available."),
+    ).not.toBeInTheDocument();
+    expect(dialog).toHaveTextContent("Change a@b.co to Pro?");
+    expect(dialog).toHaveTextContent("Upgrades now.");
+
+    finishClosing();
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("button", { name: "Change plan" })).toBeEnabled();
+    expect(screen.getByText("Takes effect at renewal.")).toBeInTheDocument();
+  });
+
+  it("releases the held plan when the request itself fails", async () => {
+    actions.changePlanAction.mockRejectedValue(new Error("offline"));
+    const form = (offered: typeof options) => (
+      <ChangePlanForm email="a@b.co" subscriptionId="s1" options={offered} />
+    );
+    const { rerender } = render(form(options));
+    const dialog = await openDialog("Change plan");
+    await press(dialog, "Change plan");
+    await waitFor(() => expect(dialog).toHaveTextContent("offline"));
+    rerender(form([options[1]]));
+    expect(dialog).toHaveTextContent("Takes effect at renewal.");
   });
 
   it("announces a scheduled downgrade with its date", async () => {

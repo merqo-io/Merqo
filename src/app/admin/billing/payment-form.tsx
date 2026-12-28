@@ -14,6 +14,7 @@ import {
 } from "@merqo/ui/primitives";
 import { admin } from "@/lib/admin-manifest";
 import { dollarsToCents, MAX_AMOUNT_CENTS } from "@/lib/entitlements/revenue";
+import { useAfterClose } from "../use-after-close";
 import { formatDay } from "../vendors/[id]/format-day";
 import { recordPaymentAction } from "./payment-actions";
 
@@ -49,7 +50,14 @@ export function PaymentForm({
     date !== "";
   const methodLabel = METHODS.find((m) => m.value === method)?.label;
 
+  const closing = useAfterClose(() => {
+    setAmount("");
+    setReference("");
+    setNote("");
+  });
+
   async function record() {
+    if (closing.hasSucceeded()) return;
     const res = await recordPaymentAction({
       email,
       amount,
@@ -60,9 +68,7 @@ export function PaymentForm({
     });
     if (res.success) {
       toast.success("Payment recorded");
-      setAmount("");
-      setReference("");
-      setNote("");
+      closing.succeed();
     }
     return res;
   }
@@ -141,11 +147,10 @@ export function PaymentForm({
           capability={admin.capabilities["merqo.payment.record"]}
           triggerVariant="default"
           title="Record this payment?"
-          description={
-            valid
-              ? `Record ${formatMoney(cents)} received from ${vendor} on ${formatDay(date)} by ${methodLabel}.`
-              : undefined
-          }
+          description={closing.wrap(
+            valid &&
+              `Record ${formatMoney(cents)} received from ${vendor} on ${formatDay(date)} by ${methodLabel}.`,
+          )}
           pendingLabel="Recording…"
           disabled={!valid}
           className="min-h-11"
