@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createHash } from "node:crypto";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const {
@@ -19,7 +19,11 @@ const {
   getVendorEmailMock,
   redirectMock,
   hasVendorRecordMock,
+  listActivityMock,
+  getVendorPendingRequestMock,
 } = vi.hoisted(() => ({
+  getVendorPendingRequestMock: vi.fn(),
+  listActivityMock: vi.fn(),
   hasVendorRecordMock: vi.fn(),
   getVendorEmailMock: vi.fn(),
   redirectMock: vi.fn((url: string) => {
@@ -41,6 +45,7 @@ const {
   }),
 }));
 
+vi.mock("@/lib/admin-activity", () => ({ listActivity: listActivityMock }));
 vi.mock("@/lib/team", () => ({ requireMerqoTeam: requireMerqoTeamMock }));
 vi.mock("@/lib/admin", () => ({
   getVendorEmail: getVendorEmailMock,
@@ -139,6 +144,7 @@ vi.mock("@/lib/pricing/catalog", () => ({
 }));
 vi.mock("@/lib/subscription-requests", () => ({
   getPendingRequest: getPendingRequestMock,
+  getVendorPendingRequest: getVendorPendingRequestMock,
 }));
 vi.mock("@/lib/event-pass-usage-client", () => ({
   getEventPassUsage: vi.fn().mockResolvedValue({ ok: false }),
@@ -207,6 +213,8 @@ describe("VendorDetailPage", () => {
     hasVendorRecordMock.mockResolvedValue(true);
     countFoundersMock.mockResolvedValue(7);
     getPendingRequestMock.mockResolvedValue(null);
+    listActivityMock.mockResolvedValue({ rows: [], total: 0 });
+    getVendorPendingRequestMock.mockResolvedValue(null);
     listPushOnlyProductsMock.mockResolvedValue([
       {
         slug: "printkit",
@@ -301,7 +309,7 @@ describe("VendorDetailPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows the Activity section for a vendor with only a printkit sync row", async () => {
+  it("shows the Kit activity section for a vendor with only a printkit sync row", async () => {
     getVendorGrantMock.mockResolvedValue({
       email: "vendor@business.sg",
       kits: [],
@@ -336,7 +344,7 @@ describe("VendorDetailPage", () => {
     );
 
     expect(
-      screen.getByRole("heading", { name: "Activity" }),
+      screen.getByRole("heading", { name: "Kit activity" }),
     ).toBeInTheDocument();
     expect(getVendorActivityMock).toHaveBeenCalledTimes(1);
     expect(screen.getByText("No activity yet")).toBeInTheDocument();
@@ -426,7 +434,7 @@ describe("VendorDetailPage", () => {
     expect(screen.getByText("×2")).toBeInTheDocument();
   });
 
-  it("renders no Activity section when the vendor has no active kits", async () => {
+  it("renders no Kit activity section when the vendor has no active kits", async () => {
     getVendorGrantMock.mockResolvedValue({
       email: "vendor@business.sg",
       kits: [{ slug: "qkit", name: "qkit", status: "waitlist" as const }],
@@ -440,7 +448,7 @@ describe("VendorDetailPage", () => {
     );
 
     expect(getVendorActivityMock).not.toHaveBeenCalled();
-    expect(screen.queryByText("Activity")).not.toBeInTheDocument();
+    expect(screen.queryByText("Kit activity")).not.toBeInTheDocument();
   });
 
   it("audits the drill-in once with a 12-char email hash, never the raw email", async () => {
@@ -457,7 +465,7 @@ describe("VendorDetailPage", () => {
     const [adminId, action, target, detail] = recordAuditMock.mock.calls[0];
     expect(adminId).toBe("admin-1");
     expect(action).toBe("view_vendor");
-    expect(target).toBeNull();
+    expect(target).toBe(VENDOR_ID);
     const expected = createHash("sha256")
       .update("vendor@business.sg")
       .digest("hex")
@@ -519,16 +527,20 @@ describe("VendorDetailPage", () => {
       screen.getByRole("heading", { level: 1, name: "vendor@business.sg" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("No kits yet. Grant one below."),
+      screen.getByText("No kits yet. Grant one above."),
     ).toBeInTheDocument();
   });
 
   it("links to the vendor's own activity with a full-size target", async () => {
     render(await open(VENDOR_ID));
 
-    const link = screen.getByRole("link", { name: "Admin activity log" });
+    const link = screen.getByRole("link", { name: "All activity" });
     expect(link).toHaveAttribute("href", `/admin/activity?vendor=${VENDOR_ID}`);
-    expect(link).toHaveClass("min-h-11");
+    expect(link).toHaveClass("h-11");
+    expect(listActivityMock).toHaveBeenCalledWith(
+      { action: null, from: null, to: null, page: 1, vendor: VENDOR_ID },
+      { hideViews: true },
+    );
   });
 
   it.each(["vendor-1", "not%", `${VENDOR_ID}x`])(
@@ -578,6 +590,23 @@ describe("VendorDetailPage", () => {
     expect(notFoundMock).not.toHaveBeenCalled();
   });
 
+  it("lists an open request under Needs attention without ?request=", async () => {
+    getVendorPendingRequestMock.mockResolvedValue({
+      id: REQUEST_ID,
+      planSlug: "qkit",
+      kind: "upgrade",
+    });
+
+    render(await open(VENDOR_ID));
+
+    expect(getVendorPendingRequestMock).toHaveBeenCalledWith(VENDOR_ID);
+    expect(
+      within(screen.getByRole("region", { name: "Needs attention" })).getByText(
+        /Open request: upgrade to/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("renders the subscription, event pass and push state sections", async () => {
     render(
       await VendorDetailPage({
@@ -606,7 +635,8 @@ describe("VendorDetailPage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("S$14.00 prepaid")).toBeInTheDocument();
     expect(screen.getByText("Failed")).toBeInTheDocument();
-    expect(screen.getByText("HTTP 404")).toBeInTheDocument();
+    // Once under "Needs attention", once beside the failed push.
+    expect(screen.getAllByText("HTTP 404")).toHaveLength(2);
     expect(
       screen.getByRole("button", { name: "Re-push to kits" }),
     ).toBeInTheDocument();
@@ -643,7 +673,7 @@ describe("VendorDetailPage", () => {
         }),
       }),
     );
-    expect(screen.getByText(/Open request: upgrade to/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Open request: upgrade to/)).toHaveLength(1);
     expect(getPendingRequestMock).toHaveBeenCalledWith(
       "11111111-1111-4111-8111-111111111111",
       VENDOR_ID,
@@ -659,19 +689,70 @@ describe("VendorDetailPage", () => {
     expect(getPendingRequestMock).not.toHaveBeenCalled();
   });
 
-  it("renders the Admin eyebrow, email heading and description", async () => {
-    render(
-      await VendorDetailPage({
-        params: Promise.resolve({ id: VENDOR_ID }),
-        searchParams: Promise.resolve({}),
-      }),
-    );
-    expect(screen.getByText("Admin")).toBeInTheDocument();
+  it("keeps the shared order of the vendor page", async () => {
+    getVendorActivityMock.mockResolvedValue({ ok: false, slug: "qkit" });
+
+    render(await open(VENDOR_ID));
+
     expect(
       screen.getByRole("heading", { level: 1, name: "vendor@business.sg" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Kits, subscriptions and activity for this vendor."),
+      screen.getByRole("heading", {
+        level: 3,
+        name: "Grant or change a subscription",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Mint an event pass" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
+    ).toEqual([
+      "Actions",
+      "Needs attention",
+      "Kits",
+      "Subscriptions",
+      "Event passes",
+      "Kit entitlements",
+      "Free trial",
+      "Payments",
+      "Kit activity",
+      "Recent activity",
+    ]);
+  });
+
+  it("keeps every control when the activity log cannot be read", async () => {
+    getVendorActivityMock.mockResolvedValue({ ok: false, slug: "qkit" });
+    listActivityMock.mockResolvedValue(null);
+
+    render(await open(VENDOR_ID));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Could not load recent activity.",
+    );
+    expect(
+      screen.queryByText("No activity recorded yet."),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
+    ).toEqual([
+      "Actions",
+      "Needs attention",
+      "Kits",
+      "Subscriptions",
+      "Event passes",
+      "Kit entitlements",
+      "Free trial",
+      "Payments",
+      "Kit activity",
+      "Recent activity",
+    ]);
+    expect(
+      screen.getByRole("button", { name: "Grant access" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Re-push to kits" }),
     ).toBeInTheDocument();
   });
 
