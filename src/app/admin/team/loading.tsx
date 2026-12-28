@@ -1,13 +1,9 @@
-import { ListSkeleton } from "@merqo/ui";
+import { ADMIN_MAIN } from "@merqo/ui";
 import { Skeleton } from "@merqo/ui/primitives";
 
 export default function TeamLoading() {
   return (
-    <main
-      className="mx-auto max-w-7xl space-y-8 px-5 py-8"
-      role="status"
-      aria-busy="true"
-    >
+    <main className={`${ADMIN_MAIN} space-y-8`} role="status" aria-busy="true">
       <span className="sr-only">Loading</span>
       <div aria-hidden className="space-y-8">
         <div>
@@ -26,7 +22,18 @@ export default function TeamLoading() {
 
         <section>
           <Skeleton className="h-5 w-24" />
-          <ListSkeleton className="mt-3" rows={3} actions />
+          {/* Built here because ListSkeleton only stacks: these rows must keep the member grid's shape. */}
+          <ul className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+            {Array.from({ length: 6 }, (_, i) => (
+              <li
+                key={i}
+                className="flex items-center justify-between gap-3 rounded-xl border bg-secondary/30 p-3.5"
+              >
+                <Skeleton className="h-4 w-48 max-w-full" />
+                <Skeleton className="h-6 w-16 shrink-0" />
+              </li>
+            ))}
+          </ul>
         </section>
       </div>
     </main>

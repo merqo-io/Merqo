@@ -14,8 +14,8 @@ Buttons, inputs, labels, selects, switches and tooltips used here, and cn, are i
 
 Server Actions here return the shared `ActionResult` from `@merqo/ui/kit-api`.
 
-The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. Its `loading.tsx` uses `Skeleton` and the shared `ListSkeleton`; the add-member button is the shared `AsyncSubmitButton`.
+The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`. Its `loading.tsx` builds its member rows from `Skeleton` so they keep the list's grid; the add-member button is the shared `AsyncSubmitButton`.
 
 The remove-member button is a red outline `xs` button.
 
-- `page.tsx` pages the member list through `PagedList` and marks the signed-in member with a small `Badge`.
+- `page.tsx` uses the shared admin width (`ADMIN_MAIN`), pages the member list through `PagedList` as a grid (one column, two from `md`, three from `xl`) and marks the signed-in member with a small `Badge`.
