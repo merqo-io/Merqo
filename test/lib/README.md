@@ -9,7 +9,7 @@ names one-to-one. Audit-log fixtures use live actions only. Kit URL fixtures use
 ## Contents
 
 - `account.test.ts` — `src/lib/account.ts` metadata field reads.
-- `admin-activity.test.ts` — the audit log read: paging, filters, view events and their target, vendor scope (never by actor), failed read, the detail allowlist, rows that only name a vendor record (including the split into several requests) links by account id, and old and new action names filed together (trial rows name their vendor under both).
+- `admin-activity.test.ts` — the audit log read: team rows never linking to a vendor, paging, filters, view events and their target, vendor scope (never by actor), failed read, the detail allowlist, rows that only name a vendor record (including the split into several requests) links by account id, and old and new action names filed together (trial rows name their vendor under both).
   It also covers the payment and subscription capabilities: retired names filed under them, the vendor link on payment and subscription rows, the vendor filter and an outcome shown once.
 - `admin.test.ts` — `src/lib/admin.ts`'s read helpers (team/grant listing) and write paths (`grantKit`/`revokeKit`/`removeTeamMember`/`addTeamMemberByEmail` — the last now returns the added member's user id, or `null` when no account matches — plus `recordAudit`'s best-effort insert), incl. duplicate-grant and not-found edge cases, all against a mocked Supabase service client. `vendorIdsByEmail` resolves past 1,000 accounts and throws on a failed read. `hasVendorRecord` covers each record table and a failed read.
 - `feedback-action.test.ts` — the vendor feedback Server Action.
