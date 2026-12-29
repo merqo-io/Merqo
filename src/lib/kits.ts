@@ -139,11 +139,12 @@ export const KITS: Kit[] = [
     outcome: "Know your stock",
     tagline: "Track stock in and out, and know what your stock is worth.",
     description:
-      "Keep a running count of what you have, log restocks and waste, and see what your stock is worth and what is running low.",
+      "Keep count of your stock, its value and what is running low. Link your QKit menu items and turn it on, and completed orders lower your stock count.",
     features: [
       "Stock in and out",
       "Unit cost and total stock value",
       "Low-stock flag on your dashboard",
+      "Works with QKit orders",
     ],
     status: "early-access",
     href: STOCKKIT_URL,
