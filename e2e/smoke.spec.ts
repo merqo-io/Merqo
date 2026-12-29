@@ -163,14 +163,14 @@ test.describe("authed areas", () => {
     await page.getByLabel("Plan").click();
     await page.getByRole("option").first().click();
     await page.getByRole("button", { name: "Save subscription" }).click();
+    await confirmDialog(page, "Grant subscription");
 
     const cancelButton = page
-      .getByRole("button", {
-        name: new RegExp(`^Cancel .* for ${vendorEmail} at period end$`),
-      })
+      .getByRole("button", { name: /^Cancel .+ at period end$/ })
       .first();
     await expect(cancelButton).toBeVisible();
     await cancelButton.click();
+    await page.getByRole("alertdialog").getByLabel("Reason").fill("e2e cancel");
     await confirmDialog(page, "Cancel at period end");
     await expect(cancelButton).toHaveCount(0);
 
@@ -178,8 +178,8 @@ test.describe("authed areas", () => {
     // `span`, so the Action filter's hidden options are not matched.
     const logged = (label: string) =>
       page.locator("main span").filter({ hasText: label }).first();
-    await expect(logged("Granted subscription")).toBeVisible();
-    await expect(logged("Cancelled subscription")).toBeVisible();
+    await expect(logged("Grant subscription")).toBeVisible();
+    await expect(logged("Cancel subscription")).toBeVisible();
 
     await page.goto("/admin/vendors");
     await page
