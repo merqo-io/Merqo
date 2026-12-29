@@ -1,7 +1,10 @@
 "use client";
-import { Button } from "@merqo/ui/primitives";
-import { ConfirmAdminAction } from "../confirm-admin-action";
+import { toast } from "sonner";
+import { AdminActionDialog } from "@merqo/ui";
+import { admin } from "@/lib/admin-manifest";
+import { useAfterClose } from "../use-after-close";
 import { removeTeamMemberAction } from "./actions";
+
 export function RemoveMember({
   userId,
   label,
@@ -9,34 +12,37 @@ export function RemoveMember({
   userId: string;
   label: string;
 }) {
+  const closing = useAfterClose(() => {});
   return (
-    <ConfirmAdminAction
-      trigger={
-        <Button
-          type="button"
-          variant="outline"
-          size="xs"
-          aria-label={`Remove ${label} from the team`}
-          className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
-        >
-          Remove
-        </Button>
-      }
-      title={<>Remove {label} from the team?</>}
-      description={
-        <>
-          They&apos;ll lose access to the overview, vendors, and team pages. You
-          can add them again later.
-        </>
-      }
-      action={() => {
-        const data = new FormData();
-        data.set("user_id", userId);
-        return removeTeamMemberAction(data);
-      }}
-      successMessage={`Removed ${label} from the team`}
-      confirmLabel="Remove"
-      pendingLabel="Removing…"
-    />
+    // The dialog's trigger takes no accessible name of its own, so the group
+    // says which member each Remove button is for.
+    <div
+      role="group"
+      aria-label={`Remove ${label} from the team`}
+      className="shrink-0"
+    >
+      <AdminActionDialog
+        capability={admin.capabilities["merqo.team.remove"]}
+        triggerLabel="Remove"
+        className="min-h-11 min-w-11 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+        title={`Remove ${label} from the team?`}
+        description={closing.wrap(
+          "They lose access to the whole admin, including vendors, billing and this team list. Their merqo account stays, and you can add them again. Your reason is saved with this action in the activity log.",
+        )}
+        confirmLabel="Remove"
+        pendingLabel="Removing…"
+        onAction={async ({ reason }) => {
+          if (closing.hasSucceeded()) return;
+          const res = await removeTeamMemberAction({ userId, reason });
+          if (res.success) {
+            closing.succeed();
+            toast.success(`Removed ${label} from the team`);
+          } else {
+            toast.error(res.error);
+          }
+          return res;
+        }}
+      />
+    </div>
   );
 }

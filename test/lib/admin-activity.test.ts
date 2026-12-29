@@ -696,3 +696,64 @@ describe("listActivity, payment and subscription capabilities", () => {
     expect(result?.rows[0].detail).toBe("Old plan status unconfirmed: yes");
   });
 });
+
+describe("listActivity, team rows", () => {
+  beforeEach(() => {
+    calls = [];
+    createServiceClientMock.mockReset();
+    records = {};
+    listUsersMock.mockReset().mockResolvedValue({
+      data: { users: [] },
+      error: null,
+    });
+    getUserByIdMock.mockReset().mockImplementation(async (id: string) => ({
+      data: { user: EMAIL[id] ? { email: EMAIL[id] } : null },
+      error: null,
+    }));
+  });
+
+  const COLLEAGUE = "33333333-3333-4333-8333-333333333333";
+
+  it.each([
+    "add_team_member",
+    "remove_team_member",
+    "merqo.team.add",
+    "merqo.team.remove",
+  ])("never links a %s row to a vendor page", async (action) => {
+    answer({
+      data: [
+        row({ action, target_id: VENDOR, detail: { email: EMAIL[VENDOR] } }),
+        row({
+          id: "r2",
+          action,
+          target_id: COLLEAGUE,
+          detail: { email: "new@merqo.io" },
+        }),
+      ],
+      count: 2,
+      error: null,
+    });
+
+    const [known, gone] = (await listActivity(STATE, SHOWN))!.rows;
+
+    expect(known.target).toBe(EMAIL[VENDOR]);
+    expect(known.targetHref).toBeUndefined();
+    expect(gone.target).toBe(COLLEAGUE);
+    expect(gone.targetHref).toBeUndefined();
+    expect(listUsersMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["merqo.team.add", "add_team_member"],
+    ["merqo.team.remove", "remove_team_member"],
+    ["merqo.billing.set-opens-at", "set_billing_opens_at"],
+    ["merqo.billing.set-revenue-cap", "set_revenue_cap"],
+  ])("files the older rows under %s", async (action, retired) => {
+    answer({ data: [], count: 0, error: null });
+
+    await listActivity({ ...STATE, action }, SHOWN);
+
+    expect(named("in")).toContainEqual(["in", "action", [action, retired]]);
+    expect(FILTER_ACTIONS.map(({ name }) => name)).not.toContain(retired);
+  });
+});

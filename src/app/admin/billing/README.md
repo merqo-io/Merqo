@@ -17,13 +17,16 @@ PrintKit) and the brand as lowercase "merqo". Later billing settings belong here
 - `billing-form.tsx`: `BillingOpenForm`, a date input to set or clear the billing
   open date.
 - `actions.ts`: `setBillingOpensAtAction`, Zod-validated, reads the date as a
-  Singapore calendar day, writes `merqo.billing_config` through the service
-  client and audits `set_billing_opens_at`.
+  Singapore calendar day and writes `merqo.billing_config` through the service
+  client on `runAdminAction` (`merqo.billing.set-opens-at`, medium). Setting and
+  clearing are both confirmed.
 - Revenue: the page also shows the total received since the window start (1
   January of the Singapore year when unset), the typed cap, percent used,
   remaining and a status (No cap set, Under cap, Near cap from 80%, Over cap from
   100%), plus the latest payments. The cap is only ever a value the owner enters.
 - `revenue-form.tsx`: `RevenueCapForm`, sets or clears the cap (S$) and window.
+  Both need a reason. Clear cap also saves the window start as the form holds
+  it, and its dialog says so.
 - `payment-form.tsx`: `PaymentForm`, records a payment by vendor email (the
   vendor page passes `fixedEmail`).
 - `payment-list.tsx`, `delete-payment-button.tsx`: the ledger rows and a
@@ -35,9 +38,10 @@ PrintKit) and the brand as lowercase "merqo". Later billing settings belong here
   `requireMerqoTeam`. Recording and deleting run through `runAdminAction`
   (`merqo.payment.record`, medium with a strict audit; `merqo.payment.delete`,
   severe), which logs a started row before the write and a completed or failed
-  one after it. The reference and note never reach the log. The cap is audited
-  without its amount.
-- `page.test.tsx`, `billing-form.dom.test.tsx`, `actions.test.ts`,
+  one after it. The reference and note never reach the log. The cap
+  (`merqo.billing.set-revenue-cap`, high, so it also needs a reason and logs
+  both rows) is audited without its amount.
+- `page.test.tsx`, `billing-form.dom.test.tsx`, `revenue-form.dom.test.tsx`, `actions.test.ts`,
   `payment-actions.test.ts`, `payment-forms.dom.test.tsx`: cover them.
 
 ## Parent
@@ -54,4 +58,4 @@ The Record payment and Delete payment buttons are the shared `AdminActionDialog`
 
 The payment method field is the shared `Select`, and the delete button is a red outline button.
 
-- `payment-list.tsx` pages the ledger rows through `PagedList`; `page.tsx` loads the latest 100 payments and says so when that cap is hit. The Clear date and Clear cap buttons ask for confirmation first, and the plan-orders link moved to the admin nav.
+- `payment-list.tsx` pages the ledger rows through `PagedList`; `page.tsx` loads the latest 100 payments and says so when that cap is hit. The plan-orders link is in the admin nav.

@@ -5,14 +5,12 @@ import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 
 const mocks = vi.hoisted(() => ({
-  setCap: vi.fn(),
   record: vi.fn(),
   remove: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
 }));
 vi.mock("./payment-actions", () => ({
-  setRevenueCapAction: mocks.setCap,
   recordPaymentAction: mocks.record,
   deletePaymentAction: mocks.remove,
 }));
@@ -26,7 +24,6 @@ import {
 } from "../../../../test/closing-dialog";
 import { PaymentForm } from "./payment-form";
 import { PaymentList } from "./payment-list";
-import { RevenueCapForm } from "./revenue-form";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -35,68 +32,8 @@ afterEach(() => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.setCap.mockResolvedValue({ success: true });
   mocks.record.mockResolvedValue({ success: true });
   mocks.remove.mockResolvedValue({ success: true });
-});
-
-describe("RevenueCapForm", () => {
-  it("saves the typed cap and window", async () => {
-    const user = userEvent.setup();
-    render(
-      <RevenueCapForm
-        capDollars=""
-        windowStart={null}
-        defaultWindowStart="2026-01-01"
-      />,
-    );
-    await user.type(screen.getByLabelText("Cap (S$)"), "1234.56");
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() =>
-      expect(mocks.setCap).toHaveBeenCalledWith({
-        cap: "1234.56",
-        windowStart: "",
-      }),
-    );
-    expect(mocks.success).toHaveBeenCalled();
-  });
-
-  it("clears the cap", async () => {
-    const user = userEvent.setup();
-    render(
-      <RevenueCapForm
-        capDollars="50.00"
-        windowStart="2026-02-01"
-        defaultWindowStart="2026-01-01"
-      />,
-    );
-    await user.click(screen.getByRole("button", { name: "Clear cap" }));
-    await user.click(
-      within(await screen.findByRole("alertdialog")).getByRole("button", {
-        name: "Clear cap",
-      }),
-    );
-    await waitFor(() =>
-      expect(mocks.setCap).toHaveBeenCalledWith({
-        cap: "",
-        windowStart: "2026-02-01",
-      }),
-    );
-  });
-
-  it("shows the error when saving fails", async () => {
-    mocks.setCap.mockResolvedValue({ success: false, error: "nope" });
-    const user = userEvent.setup();
-    render(
-      <RevenueCapForm
-        capDollars="5"
-        windowStart={null}
-        defaultWindowStart="2026-01-01"
-      />,
-    );
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(mocks.error).toHaveBeenCalledWith("nope"));
-  });
 });
 
 describe("PaymentForm", () => {

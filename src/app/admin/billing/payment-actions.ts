@@ -3,7 +3,6 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@merqo/ui/kit-api";
 import { requireMerqoTeam } from "@/lib/team";
-import { recordAudit } from "@/lib/admin";
 import { runAdminAction } from "@/lib/admin-runner";
 import { findVendorId } from "@/lib/entitlements/store";
 import { setRevenueConfig } from "@/lib/entitlements/billing-config";
@@ -31,6 +30,7 @@ const cents = z
 const capSchema = z.object({
   cap: z.union([z.literal(""), cents]),
   windowStart: z.union([z.literal(""), z.iso.date()]),
+  reason: z.string().optional(),
 });
 
 const paymentSchema = z.object({
@@ -61,25 +61,31 @@ function refreshAfterWrite(vendorId?: string): void {
 export async function setRevenueCapAction(
   input: z.input<typeof capSchema>,
 ): Promise<ActionResult> {
-  const { user } = await requireMerqoTeam();
+  await requireMerqoTeam();
   const parsed = capSchema.safeParse(input);
   if (!parsed.success) {
     return { success: false, error: "Enter a cap above 0 and a valid date." };
   }
   const capCents = parsed.data.cap === "" ? null : parsed.data.cap;
   const windowStart = parsed.data.windowStart || null;
-  try {
-    await setRevenueConfig({ capCents, windowStart });
-    await recordAudit(user.id, "set_revenue_cap", null, {
-      cap_set: capCents !== null,
-      window_start: windowStart,
-    });
-    refresh();
-    return { success: true };
-  } catch (err) {
-    console.error("setRevenueCapAction failed", err);
-    return { success: false, error: GENERIC_ERROR };
-  }
+  return runAdminAction(
+    "merqo.billing.set-revenue-cap",
+    {
+      targetId: null,
+      reason: parsed.data.reason,
+      detail: { cap_set: capCents !== null, window_start: windowStart },
+    },
+    async () => {
+      try {
+        await setRevenueConfig({ capCents, windowStart });
+      } catch (err) {
+        console.error("setRevenueCapAction failed", err);
+        return { success: false, error: GENERIC_ERROR };
+      }
+      refreshAfterWrite();
+      return { success: true };
+    },
+  );
 }
 
 /** Record a payment received from a vendor, looked up by email. */

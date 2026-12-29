@@ -32,8 +32,6 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
   basis keeps a tile from stretching across a row by itself.
 - `product-tile.tsx`, `product-health-badge.tsx`, `status-banner.tsx` — one
   kit's numbers, its health badge and the all-kits status line.
-- `confirm-admin-action.tsx` — adapts admin server-action results to `ConfirmDialog`; `destructive` (default on) paints the confirm button red, `body`, `consequence` and `open`/`onOpenChange` pass through for forms inside the dialog.
-- `confirm-admin-action.dom.test.tsx` — also pins that the page behind an open confirm dialog is hidden from role queries until the action succeeds, which the e2e specs rely on.
 - `loading.tsx` — a neutral skeleton for child routes without their own.
 - `actions.ts` — `"use server"` module; `resolveSupportMessageAction(id)` marks
   a hub-level `support_messages` row resolved (team-gated, writes via the
@@ -82,11 +80,10 @@ unavailable, pushOnlyLagging, notConnected })`. Single-line, color-coded,
   (`tenant-health-section.tsx`, built from `getTenantHealth()`).
 - `health/` — redirects to `products/`.
 - `team/` — sub-route: add/remove merqo-team members (`add-team-form.tsx`,
-  `remove-member.tsx`, server `actions.ts`). Both actions call
-  `recordAudit()` after a successful write (`add_team_member`,
-  `remove_team_member`) — `add_team_member`'s `target_id` is the newly
-  added member's own user id (returned by `addTeamMemberByEmail()`), not
-  the acting admin's.
+  `remove-member.tsx`, server `actions.ts`). Both actions run on
+  `runAdminAction` (`merqo.team.add`, `merqo.team.remove`), and the row's
+  `target_id` is the added or removed member's own user id, not the acting
+  admin's.
 - `vendors/` — sub-route: vendor list + per-vendor (`[id]/`) kit-access
   grant/revoke management (`grant-form.tsx`, `revoke-button.tsx`, server
   `actions.ts`), on the shared vendor list and vendor page templates. Both actions call `recordAudit()` after a successful write
@@ -112,7 +109,7 @@ unavailable, pushOnlyLagging, notConnected })`. Single-line, color-coded,
   60 days) and the founder price (from the plan catalog: S$149/yr or S$14.90/mo, admin only). `BillingOpenForm` sets or
   clears the billing open date through `setBillingOpensAtAction` (Zod-validated,
   a Singapore calendar day, service-role write to `merqo.billing_config`,
-  audited as `set_billing_opens_at`). Later billing settings belong on this page.
+  audited as `merqo.billing.set-opens-at` through `runAdminAction`). Later billing settings belong on this page.
 - `plan-orders/` — sub-route behind `PLAN_ORDERS_ENABLED` (404 when off; a link
   appears on `billing/` only when on): lists recent PayNow plan orders with a
   "Check payment" button (reconciles with PayKit and grants once confirmed) and
@@ -144,7 +141,7 @@ layout and how this console fits the rest of merqo.
 
 ## Shared presentation and confirmations
 
-ProductTile and ProductHealthCard use ProductHealthBadge for consistent health labels. Their business and operational diagnostics remain distinct. RemoveMember delegates its dialog state to ConfirmAdminAction, a thin adapter that maps the server actions' `{ success, error }` result onto `@merqo/ui`'s `ConfirmDialog` (failures show inline in the dialog); the caller retains its own action arguments. Pending operations block dismissal, returned errors and rejected requests keep the confirmation available for retry, and successful operations close it.
+ProductTile and ProductHealthCard use ProductHealthBadge for consistent health labels. Their business and operational diagnostics remain distinct. Staff writes are confirmed in `@merqo/ui`'s `AdminActionDialog`, whose gates come from the capability's risk level in `src/lib/admin-manifest.ts`; a refused or failed action keeps the dialog open for another try.
 
 Every page and action is gated by `requireMerqoTeam()`, which also requires a verified second factor (`aal2`); a password-only session is redirected to `/mfa`.
 
