@@ -1,5 +1,5 @@
 "use client";
-import { formatMoney, InfoTooltip } from "@merqo/ui";
+import { AdminActionDialog, formatMoney, InfoTooltip } from "@merqo/ui";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useAsyncAction } from "@/hooks/use-async-action";
@@ -14,9 +14,11 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Textarea,
 } from "@merqo/ui/primitives";
+import { admin } from "@/lib/admin-manifest";
 import { ConfirmAdminAction } from "../../confirm-admin-action";
+import { useAfterClose } from "../../use-after-close";
+import { grantSummary } from "./grant-summary";
 import {
   cancelEventPassAction,
   cancelSubscriptionAction,
@@ -54,7 +56,6 @@ export function GrantSubscriptionForm({
   current: string[];
   request: RequestPrefill | null;
 }) {
-  const { pending, run } = useAsyncAction();
   const prefilled = plans.some((p) => p.slug === request?.planSlug);
   const [slug, setSlug] = useState(
     prefilled && request ? request.planSlug : (plans[0]?.slug ?? ""),
@@ -64,35 +65,60 @@ export function GrantSubscriptionForm({
   const [replaceCurrent, setReplaceCurrent] = useState(true);
   const [periodStart, setPeriodStart] = useState(today);
   const [anchorInput, setAnchorInput] = useState<string | null>(null);
+  // The page refreshes with the new plan while the dialog is still up, so the
+  // wording being confirmed is held until it has closed.
+  const [confirming, setConfirming] = useState<string>();
+  const closing = useAfterClose(() => setConfirming(undefined));
 
   const founderApplies = founderPlans.includes(slug);
   const founder = founderApplies && (founderInput ?? true);
   const anchor = anchorInput ?? periodStart;
-
-  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (pending) return;
-    run(async () => {
-      const res = await grantSubscriptionAction({
+  const chosen = plans.find((p) => p.slug === slug);
+  const valid = chosen !== undefined && periodStart !== "" && anchor !== "";
+  const summary = valid
+    ? grantSummary({
         email,
-        planSlug: slug,
+        plan: planLabel(slug),
+        monthlyCents: chosen.monthlyCents,
         interval,
         periodStart,
-        renewalAnchor: anchor,
         founder,
         replaceCurrent,
-        requestId: request?.id,
-      });
-      if (res.success) {
-        toast.success(`Saved ${planLabel(slug)} for ${email}`);
-      } else {
-        toast.error(res.error);
-      }
+        current,
+      })
+    : undefined;
+
+  async function grant() {
+    if (closing.hasSucceeded()) return;
+    setConfirming(summary);
+    const res = await grantSubscriptionAction({
+      email,
+      planSlug: slug,
+      interval,
+      periodStart,
+      renewalAnchor: anchor,
+      founder,
+      replaceCurrent,
+      requestId: request?.id,
+    }).catch((err: unknown) => {
+      setConfirming(undefined);
+      throw err;
     });
+    if (!res.success) {
+      setConfirming(undefined);
+      return res;
+    }
+    closing.succeed();
+    if (res.warning) toast.warning(res.warning);
+    else toast.success(`Saved ${planLabel(slug)} for ${email}`);
+    return res;
   }
 
   return (
-    <form onSubmit={onSubmit} className="mt-4 grid gap-4 sm:grid-cols-2">
+    <form
+      onSubmit={(e) => e.preventDefault()}
+      className="mt-4 grid gap-4 sm:grid-cols-2"
+    >
       <div className="space-y-1.5">
         <Label htmlFor="sub-plan">Plan</Label>
         <Select value={slug} onValueChange={setSlug}>
@@ -194,9 +220,18 @@ export function GrantSubscriptionForm({
         )}
       </div>
       <div className="sm:col-span-2">
-        <Button type="submit" size="sm" disabled={pending || !slug}>
-          {pending ? "Saving…" : "Save subscription"}
-        </Button>
+        <AdminActionDialog
+          capability={admin.capabilities["merqo.subscription.grant"]}
+          triggerLabel="Save subscription"
+          triggerVariant="default"
+          title={`Grant ${planLabel(slug)} to ${email}?`}
+          description={closing.wrap(confirming ?? summary)}
+          confirmLabel="Grant subscription"
+          pendingLabel="Saving…"
+          disabled={!valid}
+          className="min-h-11"
+          onAction={grant}
+        />
       </div>
     </form>
   );
@@ -213,35 +248,32 @@ export function CancelSubscriptionButton({
   label: string;
   requestId?: string;
 }) {
+  const closing = useAfterClose(() => {});
   return (
-    <ConfirmAdminAction
-      trigger={
-        <Button
-          type="button"
-          variant="outline"
-          size="xs"
-          aria-label={`Cancel ${label} for ${email} at period end`}
-        >
-          Cancel at period end
-        </Button>
-      }
-      title={
-        <>
-          Cancel {label} for {email}?
-        </>
-      }
-      description={
-        <>
-          They keep the plan until the end of the period they paid for, then
-          drop to Free. To end it now after a refund, use Refund and end now.
-        </>
-      }
-      action={() =>
-        cancelSubscriptionAction({ email, subscriptionId, requestId })
-      }
-      successMessage={`${label} for ${email} ends at the end of the period`}
+    <AdminActionDialog
+      capability={admin.capabilities["merqo.subscription.cancel"]}
+      triggerLabel={`Cancel ${label} at period end`}
+      className="min-h-11"
+      title={`Cancel ${label} for ${email}?`}
+      description={closing.wrap(
+        "They keep the plan until the end of the period they paid for, then drop to Free. To end it now after a refund, use Refund and end now. Your reason is saved with this action in the activity log.",
+      )}
       confirmLabel="Cancel at period end"
       pendingLabel="Cancelling…"
+      onAction={async ({ reason }) => {
+        if (closing.hasSucceeded()) return;
+        const res = await cancelSubscriptionAction({
+          email,
+          subscriptionId,
+          requestId,
+          reason,
+        });
+        if (res.success) {
+          closing.succeed();
+          toast.success(`${label} for ${email} ends at the end of the period`);
+        }
+        return res;
+      }}
     />
   );
 }
@@ -255,57 +287,32 @@ export function RefundEndSubscriptionButton({
   subscriptionId: string;
   label: string;
 }) {
-  const [reason, setReason] = useState("");
-  const [open, setOpen] = useState(false);
+  const closing = useAfterClose(() => {});
   return (
-    <ConfirmAdminAction
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) setReason("");
-      }}
-      trigger={
-        <Button
-          type="button"
-          variant="outline"
-          size="xs"
-          aria-label={`Refund and end ${label} now for ${email}`}
-          className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
-        >
-          Refund and end now
-        </Button>
-      }
-      title={
-        <>
-          Refund and end {label} for {email} now?
-        </>
-      }
-      description={
-        <>
-          Merqo does not move money: send the refund yourself, this only records
-          it.
-        </>
-      }
-      consequence={<>Their kits drop to Free right away.</>}
-      body={
-        <div className="space-y-1.5">
-          <Label htmlFor="refund-reason">Reason (optional)</Label>
-          <Textarea
-            id="refund-reason"
-            rows={3}
-            value={reason}
-            maxLength={200}
-            placeholder="e.g. Refunded S$19.90 by PayNow, ref 1234"
-            onChange={(e) => setReason(e.target.value)}
-          />
-        </div>
-      }
-      action={() =>
-        refundEndSubscriptionAction({ email, subscriptionId, reason })
-      }
-      successMessage={`Ended ${label} for ${email} and recorded the refund`}
+    <AdminActionDialog
+      capability={admin.capabilities["merqo.subscription.refund-end"]}
+      triggerLabel={`Refund and end ${label} now`}
+      className="min-h-11 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+      title={`Refund and end ${label} for ${email} now?`}
+      description={closing.wrap(
+        "Merqo does not move money: send the refund yourself, this only records it. Your reason is saved with this action in the activity log.",
+      )}
+      consequence="Their kits drop to Free right away unless another plan or pass covers them."
       confirmLabel="Refund and end now"
       pendingLabel="Ending…"
+      onAction={async ({ reason }) => {
+        if (closing.hasSucceeded()) return;
+        const res = await refundEndSubscriptionAction({
+          email,
+          subscriptionId,
+          reason,
+        });
+        if (res.success) {
+          closing.succeed();
+          toast.success(`Ended ${label} for ${email} and recorded the refund`);
+        }
+        return res;
+      }}
     />
   );
 }
@@ -443,37 +450,37 @@ export function SettleEventPassButton({
 }
 
 export function RepushButton({ email }: { email: string }) {
-  const { pending, run } = useAsyncAction();
-
-  function onClick() {
-    if (pending) return;
-    run(async () => {
-      const res = await repushEntitlementsAction({ email });
-      if (!res.success) {
-        toast.error(res.error);
-      } else if (res.failed === 0) {
-        toast.success(
-          `Updated ${res.pushed} ${res.pushed === 1 ? "kit" : "kits"}`,
-        );
-      } else {
-        toast.error(
-          res.failed === 1
-            ? "1 kit could not be updated. Try again."
-            : `${res.failed} kits could not be updated. Try again.`,
-        );
-      }
-    });
-  }
+  const closing = useAfterClose(() => {});
 
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      onClick={onClick}
-      disabled={pending}
-    >
-      {pending ? "Pushing…" : "Re-push to kits"}
-    </Button>
+    <AdminActionDialog
+      capability={admin.capabilities["merqo.entitlements.repush"]}
+      triggerLabel="Re-push to kits"
+      className="min-h-11"
+      title={`Re-push to kits for ${email}?`}
+      description={closing.wrap(
+        "Sends their current plan and passes to every live kit again. This is recorded in the activity log.",
+      )}
+      confirmLabel="Re-push"
+      pendingLabel="Pushing…"
+      onAction={async () => {
+        if (closing.hasSucceeded()) return;
+        const res = await repushEntitlementsAction({ email });
+        if (!res.success) return res;
+        closing.succeed();
+        if (res.failed === 0) {
+          toast.success(
+            `Updated ${res.pushed} ${res.pushed === 1 ? "kit" : "kits"}`,
+          );
+        } else {
+          toast.error(
+            res.failed === 1
+              ? "1 kit could not be updated. Try again."
+              : `${res.failed} kits could not be updated. Try again.`,
+          );
+        }
+        return res;
+      }}
+    />
   );
 }

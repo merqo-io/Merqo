@@ -4,6 +4,7 @@ import { startOfSgDay } from "@merqo/ui";
 import { revalidatePath } from "next/cache";
 import { requireMerqoTeam } from "@/lib/team";
 import { recordAudit } from "@/lib/admin";
+import { runAdminAction } from "@/lib/admin-runner";
 import type { ActionResult } from "@merqo/ui/kit-api";
 import { loadPlanCatalog, type Plan } from "@/lib/pricing/catalog";
 import {
@@ -23,7 +24,12 @@ import { eventPassTopUpCents } from "@/lib/pricing/calc";
 import { orderAmountCents } from "@/lib/plan-orders/service";
 import { loadFounderPricing } from "@/lib/entitlements/founder-pricing";
 import { syncVendorEntitlements } from "@/lib/entitlements/push";
-import { closeRequest, getPendingRequest } from "@/lib/subscription-requests";
+import {
+  afterCommit,
+  cancelSuperseded,
+  refresh,
+  resolveRequest,
+} from "./subscription-follow-ups";
 
 const DAY_MS = 86_400_000;
 
@@ -50,13 +56,14 @@ const grantSchema = z.object({
 const refundSchema = z.object({
   email: emailSchema,
   subscriptionId: uuidSchema,
-  reason: z.string().trim().max(200).default(""),
+  reason: z.string().optional(),
 });
 
 const cancelSchema = z.object({
   email: emailSchema,
   subscriptionId: uuidSchema,
   requestId: uuidSchema.optional(),
+  reason: z.string().optional(),
 });
 
 const mintSchema = z.object({
@@ -96,38 +103,6 @@ function utcDay(day: string): Date {
   return new Date(`${day}T00:00:00.000Z`);
 }
 
-/** Mark the request this change answers as resolved, if it is still open. */
-async function resolveRequest(
-  adminId: string,
-  vendorId: string,
-  requestId: string | undefined,
-): Promise<void> {
-  if (!requestId || !(await getPendingRequest(requestId, vendorId))) return;
-  if (await closeRequest(requestId, "resolved", adminId)) {
-    await recordAudit(adminId, "resolve_subscription_request", requestId, {});
-  }
-}
-
-/** Close the vendor's other active subscriptions so a plan change replaces
- *  the old plan instead of stacking on it. */
-async function cancelSuperseded(
-  adminId: string,
-  vendorId: string,
-  email: string,
-  keepId: string,
-): Promise<void> {
-  const subs = await loadVendorSubscriptions(vendorId);
-  for (const sub of subs) {
-    if (sub.id === keepId || sub.status !== "active") continue;
-    if (await endSubscriptionNow(vendorId, sub.id)) {
-      await recordAudit(adminId, "cancel_subscription", sub.id, {
-        email,
-        replaced_by: keepId,
-      });
-    }
-  }
-}
-
 /** Price and founder flag for a grant, decided here and never taken from the
  *  form; `founder` can only opt out, or opt in where founder pricing applies. */
 async function quoteGrant(
@@ -157,22 +132,45 @@ async function afterChange(vendor: {
   revalidatePath("/admin/requests");
 }
 
+function writeFailure(
+  action: string,
+  err: unknown,
+): { success: false; error: string } {
+  if (err instanceof FounderCapError) {
+    return { success: false, error: "All 20 founder slots are taken." };
+  }
+  if (err instanceof FounderClosedError) {
+    return { success: false, error: "The founder offer has closed." };
+  }
+  console.error(`${action} failed`, err);
+  return { success: false, error: GENERIC_ERROR };
+}
+
+const OLD_PLAN_OPEN =
+  "Plan saved, but the old plan was not cancelled. Cancel it from the list.";
+
+/** `warning` marks a grant that was saved but left the old plan open. It is a
+ *  success, so nobody grants a second time. */
 export async function grantSubscriptionAction(
   input: z.input<typeof grantSchema>,
-): Promise<ActionResult> {
-  const { user } = await requireMerqoTeam();
+): Promise<ActionResult<{ warning?: string }>> {
+  await requireMerqoTeam();
   const parsed = grantSchema.safeParse(input);
   if (!parsed.success) {
     return { success: false, error: "Check the plan, price and dates." };
   }
   const data = parsed.data;
+  let vendorId: string | null;
+  let plan: Plan;
+  let applied: boolean;
+  let quote: { founder: boolean; priceCents: number };
   try {
     const catalog = await loadPlanCatalog();
     const requested = catalog.find((p) => p.slug === data.planSlug);
     if (!requested || !isSellable(requested)) {
       return { success: false, error: "That plan is not on sale." };
     }
-    const vendorId = await findVendorId(data.email);
+    vendorId = await findVendorId(data.email);
     if (!vendorId) {
       return {
         success: false,
@@ -180,85 +178,127 @@ export async function grantSubscriptionAction(
           "That vendor has no Merqo account yet. Ask them to sign in once.",
       };
     }
-    const plan = await effectivePlan(vendorId, requested, catalog);
-    const applied = plan !== requested;
-    const quote = await quoteGrant(vendorId, plan, data);
-    if ("error" in quote) return { success: false, error: quote.error };
-    const { founder, priceCents } = quote;
-    const subscriptionId = await grantSubscription({
-      vendorId,
-      plan,
-      interval: data.interval,
-      priceCents,
-      periodStart: utcDay(data.periodStart),
-      renewalAnchor: utcDay(data.renewalAnchor),
-      founder,
-      clearFounder: !founder,
-    });
-    await recordAudit(user.id, "grant_subscription", subscriptionId, {
-      email: data.email,
-      plan: plan.slug,
-      interval: data.interval,
-      price_cents: priceCents,
-      founder,
-      scheduled_change_applied: applied,
-    });
-    let replaced = true;
-    if (data.replaceCurrent || applied) {
-      try {
-        await cancelSuperseded(user.id, vendorId, data.email, subscriptionId);
-      } catch (err) {
-        console.error("cancelSuperseded failed", err);
-        replaced = false;
-      }
-    }
-    await resolveRequest(user.id, vendorId, data.requestId);
-    await afterChange({ id: vendorId, email: data.email });
-    if (!replaced) {
-      return {
-        success: false,
-        error:
-          "Plan saved, but the old plan was not cancelled. Cancel it from the list.",
-      };
-    }
-    return { success: true };
+    plan = await effectivePlan(vendorId, requested, catalog);
+    applied = plan !== requested;
+    const quoted = await quoteGrant(vendorId, plan, data);
+    if ("error" in quoted) return { success: false, error: quoted.error };
+    quote = quoted;
   } catch (err) {
-    if (err instanceof FounderCapError) {
-      return { success: false, error: "All 20 founder slots are taken." };
-    }
-    if (err instanceof FounderClosedError) {
-      return { success: false, error: "The founder offer has closed." };
-    }
-    console.error("grantSubscriptionAction failed", err);
-    return { success: false, error: GENERIC_ERROR };
+    return writeFailure("grantSubscriptionAction", err);
   }
+  const vendor = { id: vendorId, email: data.email };
+  const { founder, priceCents } = quote;
+  // The subscription has no id until it is saved, so the row targets the vendor.
+  return runAdminAction<{ warning?: string }>(
+    "merqo.subscription.grant",
+    {
+      targetId: vendor.id,
+      detail: {
+        email: data.email,
+        plan: plan.slug,
+        interval: data.interval,
+        price_cents: priceCents,
+        starts_on: data.periodStart,
+        founder,
+        scheduled_change_applied: applied,
+      },
+    },
+    async ({ actorId }) => {
+      let subscriptionId: string;
+      try {
+        subscriptionId = await grantSubscription({
+          vendorId: vendor.id,
+          plan,
+          interval: data.interval,
+          priceCents,
+          periodStart: utcDay(data.periodStart),
+          renewalAnchor: utcDay(data.renewalAnchor),
+          founder,
+          clearFounder: !founder,
+        });
+      } catch (err) {
+        return writeFailure("grantSubscriptionAction", err);
+      }
+      let replaced = true;
+      if (data.replaceCurrent || applied) {
+        try {
+          await cancelSuperseded(
+            actorId,
+            vendor.id,
+            data.email,
+            subscriptionId,
+          );
+        } catch (err) {
+          console.error("cancelSuperseded failed", err);
+          replaced = false;
+          // The runner's detail is fixed before the write, so this needs a row
+          // of its own.
+          await recordAudit(actorId, "merqo.subscription.grant", vendor.id, {
+            email: data.email,
+            subscription_id: subscriptionId,
+            old_plan_still_open: true,
+          });
+        }
+      }
+      await resolveRequest(actorId, vendor, data.requestId, subscriptionId);
+      await afterCommit(vendor);
+      return replaced
+        ? { success: true }
+        : { success: true, warning: OLD_PLAN_OPEN };
+    },
+  );
+}
+
+const ALREADY_CLOSED = "That subscription is already closed.";
+
+/** The vendor, once their account is known to hold this open subscription. */
+async function findOpenSubscription(
+  email: string,
+  subscriptionId: string,
+): Promise<{ id: string; email: string } | null> {
+  const vendorId = await findVendorId(email);
+  if (!vendorId) return null;
+  const owns = (await loadVendorSubscriptions(vendorId)).some(
+    (s) => s.id === subscriptionId && s.status === "active",
+  );
+  return owns ? { id: vendorId, email } : null;
 }
 
 export async function cancelSubscriptionAction(
   input: z.input<typeof cancelSchema>,
 ): Promise<ActionResult> {
-  const { user } = await requireMerqoTeam();
+  await requireMerqoTeam();
   const parsed = cancelSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: "Pick a subscription." };
   const data = parsed.data;
+  let vendor: { id: string; email: string } | null;
   try {
-    const vendorId = await findVendorId(data.email);
-    if (
-      !vendorId ||
-      !(await cancelSubscription(vendorId, data.subscriptionId))
-    ) {
-      return { success: false, error: "That subscription is already closed." };
-    }
-    await recordAudit(user.id, "cancel_subscription", data.subscriptionId, {
-      email: data.email,
-    });
-    await resolveRequest(user.id, vendorId, data.requestId);
-    await afterChange({ id: vendorId, email: data.email });
-    return { success: true };
+    vendor = await findOpenSubscription(data.email, data.subscriptionId);
   } catch (err) {
-    console.error("cancelSubscriptionAction failed", err);
-    return { success: false, error: GENERIC_ERROR };
+    return writeFailure("cancelSubscriptionAction", err);
   }
+  if (!vendor) return { success: false, error: ALREADY_CLOSED };
+  const owner = vendor;
+  return runAdminAction(
+    "merqo.subscription.cancel",
+    {
+      targetId: data.subscriptionId,
+      reason: data.reason,
+      detail: { email: data.email },
+    },
+    async ({ actorId }) => {
+      try {
+        if (!(await cancelSubscription(owner.id, data.subscriptionId))) {
+          return { success: false, error: ALREADY_CLOSED };
+        }
+      } catch (err) {
+        return writeFailure("cancelSubscriptionAction", err);
+      }
+      await resolveRequest(actorId, owner, data.requestId, data.subscriptionId);
+      await afterCommit(owner);
+      return { success: true };
+    },
+  );
 }
 
 /** Records a refund the owner paid by hand (Merqo moves no money) and ends
@@ -266,28 +306,37 @@ export async function cancelSubscriptionAction(
 export async function refundEndSubscriptionAction(
   input: z.input<typeof refundSchema>,
 ): Promise<ActionResult> {
-  const { user } = await requireMerqoTeam();
+  await requireMerqoTeam();
   const parsed = refundSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: "Pick a subscription." };
   const data = parsed.data;
+  let vendor: { id: string; email: string } | null;
   try {
-    const vendorId = await findVendorId(data.email);
-    if (
-      !vendorId ||
-      !(await endSubscriptionNow(vendorId, data.subscriptionId))
-    ) {
-      return { success: false, error: "That subscription is already closed." };
-    }
-    await recordAudit(user.id, "refund_end_subscription", data.subscriptionId, {
-      email: data.email,
-      reason: data.reason,
-    });
-    await afterChange({ id: vendorId, email: data.email });
-    return { success: true };
+    vendor = await findOpenSubscription(data.email, data.subscriptionId);
   } catch (err) {
-    console.error("refundEndSubscriptionAction failed", err);
-    return { success: false, error: GENERIC_ERROR };
+    return writeFailure("refundEndSubscriptionAction", err);
   }
+  if (!vendor) return { success: false, error: ALREADY_CLOSED };
+  const owner = vendor;
+  return runAdminAction(
+    "merqo.subscription.refund-end",
+    {
+      targetId: data.subscriptionId,
+      reason: data.reason,
+      detail: { email: data.email },
+    },
+    async () => {
+      try {
+        if (!(await endSubscriptionNow(owner.id, data.subscriptionId))) {
+          return { success: false, error: ALREADY_CLOSED };
+        }
+      } catch (err) {
+        return writeFailure("refundEndSubscriptionAction", err);
+      }
+      await afterCommit(owner);
+      return { success: true };
+    },
+  );
 }
 
 export async function mintEventPassAction(
@@ -413,26 +462,33 @@ export async function settleEventPassAction(
 export async function repushEntitlementsAction(
   input: z.input<typeof repushSchema>,
 ): Promise<ActionResult<{ pushed: number; failed: number }>> {
-  const { user } = await requireMerqoTeam();
+  await requireMerqoTeam();
   const parsed = repushSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: "Enter a valid email." };
+  const { email } = parsed.data;
+  let vendorId: string | null;
   try {
-    const vendorId = await findVendorId(parsed.data.email);
-    if (!vendorId) {
-      return { success: false, error: "That vendor has no Merqo account yet." };
-    }
-    const outcomes = await syncVendorEntitlements({
-      id: vendorId,
-      email: parsed.data.email,
-    });
-    await recordAudit(user.id, "repush_entitlements", vendorId, {
-      email: parsed.data.email,
-    });
-    revalidatePath(`/admin/vendors/${vendorId}`);
-    const pushed = outcomes.filter((o) => o.result.ok).length;
-    return { success: true, pushed, failed: outcomes.length - pushed };
+    vendorId = await findVendorId(email);
   } catch (err) {
-    console.error("repushEntitlementsAction failed", err);
-    return { success: false, error: GENERIC_ERROR };
+    return writeFailure("repushEntitlementsAction", err);
   }
+  if (!vendorId) {
+    return { success: false, error: "That vendor has no Merqo account yet." };
+  }
+  const id = vendorId;
+  return runAdminAction<{ pushed: number; failed: number }>(
+    "merqo.entitlements.repush",
+    { targetId: id, detail: { email } },
+    async () => {
+      let outcomes: Awaited<ReturnType<typeof syncVendorEntitlements>>;
+      try {
+        outcomes = await syncVendorEntitlements({ id, email });
+      } catch (err) {
+        return writeFailure("repushEntitlementsAction", err);
+      }
+      refresh(`/admin/vendors/${id}`);
+      const pushed = outcomes.filter((o) => o.result.ok).length;
+      return { success: true, pushed, failed: outcomes.length - pushed };
+    },
+  );
 }

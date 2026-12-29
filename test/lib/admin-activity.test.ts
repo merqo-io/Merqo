@@ -14,6 +14,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 import { ADMIN_PAGE_SIZE } from "@merqo/ui/admin";
 import { listActivity } from "@/lib/admin-activity";
+import { admin, FILTER_ACTIONS } from "@/lib/admin-manifest";
 
 const ADMIN = "11111111-1111-4111-8111-111111111111";
 const VENDOR = "22222222-2222-4222-8222-222222222222";
@@ -594,5 +595,68 @@ describe("listActivity, payment and subscription capabilities", () => {
     expect(filter).toContain(`target_id.eq.${VENDOR}`);
     expect(filter).toContain('detail->>email.eq."shop@vendor.sg"');
     expect(filter).toContain(`target_id.in.(${SUB})`);
+  });
+
+  it.each([
+    ["grant_subscription", "merqo.subscription.grant", "Grant subscription"],
+    ["cancel_subscription", "merqo.subscription.cancel", "Cancel subscription"],
+    [
+      "refund_end_subscription",
+      "merqo.subscription.refund-end",
+      "Refund and end subscription",
+    ],
+    [
+      "repush_entitlements",
+      "merqo.entitlements.repush",
+      "Re-push entitlements",
+    ],
+  ])("files %s rows with %s", async (old, current, label) => {
+    answer({
+      data: [row({ id: "a", action: current }), row({ id: "b", action: old })],
+      count: 2,
+      error: null,
+    });
+
+    const result = await listActivity({ ...STATE, action: current }, SHOWN);
+
+    expect(named("in")).toEqual([["in", "action", [current, old]]]);
+    expect(result?.rows.map((r) => r.action)).toEqual([current, current]);
+    expect(admin.capabilities).toHaveProperty([current, "label"], label);
+    expect(FILTER_ACTIONS.map((a) => a.name)).not.toContain(old);
+  });
+
+  it.each(["merqo.subscription.grant", "merqo.entitlements.repush"])(
+    "links a %s row to the vendor it targets",
+    async (action) => {
+      answer({
+        data: [row({ action, target_id: VENDOR })],
+        count: 1,
+        error: null,
+      });
+
+      const result = await listActivity(STATE, SHOWN);
+
+      expect(result?.rows[0]).toMatchObject({
+        target: "shop@vendor.sg",
+        targetHref: `/admin/vendors/${VENDOR}`,
+      });
+    },
+  );
+
+  it("says when a grant left the old plan open", async () => {
+    answer({
+      data: [
+        row({
+          action: "merqo.subscription.grant",
+          detail: { old_plan_still_open: true },
+        }),
+      ],
+      count: 1,
+      error: null,
+    });
+
+    const result = await listActivity(STATE, SHOWN);
+
+    expect(result?.rows[0].detail).toBe("Old plan still open: yes");
   });
 });

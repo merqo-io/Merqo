@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
@@ -12,9 +12,15 @@ const actions = vi.hoisted(() => ({
   cancelEventPassAction: vi.fn(),
   repushEntitlementsAction: vi.fn(),
 }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock("sonner", () => ({
+  toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
+}));
 vi.mock("./subscription-actions", () => actions);
 
+import {
+  finishClosing,
+  holdDialogsWhileClosing,
+} from "../../../../../test/closing-dialog";
 import {
   CancelEventPassButton,
   CancelSubscriptionButton,
@@ -29,6 +35,11 @@ const plans = [
   { slug: "qkit", monthlyCents: 1600 },
   { slug: "all_access", monthlyCents: 3600 },
 ];
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -56,11 +67,32 @@ function grantForm(
   );
 }
 
+// Opens the dialog behind a trigger by touch.
+async function openDialog(trigger: string) {
+  await userEvent.pointer({
+    keys: "[TouchA]",
+    target: screen.getByRole("button", { name: trigger }),
+  });
+  return screen.findByRole("alertdialog");
+}
+
+const press = (dialog: HTMLElement, name: string) =>
+  userEvent.click(within(dialog).getByRole("button", { name }));
+
+async function saveGrant() {
+  await press(await openDialog("Save subscription"), "Grant subscription");
+}
+
+const gone = () =>
+  waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+
+const noLongerAvailable = () =>
+  screen.queryByText("This action is no longer available.");
+
 it("submits today's dates and the first plan by default, with no price and founder off", async () => {
-  const user = userEvent.setup();
   render(grantForm());
   expect(screen.queryByLabelText("Price charged (S$)")).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Save subscription" }));
+  await saveGrant();
   await waitFor(() => expect(toast.success).toHaveBeenCalled());
   expect(actions.grantSubscriptionAction).toHaveBeenCalledWith({
     email: "v@x.com",
@@ -82,7 +114,7 @@ it("offers to replace the current plan and sends the choice", async () => {
   });
   expect(toggle).toBeChecked();
   await user.click(toggle);
-  await user.click(screen.getByRole("button", { name: "Save subscription" }));
+  await saveGrant();
   await waitFor(() =>
     expect(actions.grantSubscriptionAction).toHaveBeenCalledWith(
       expect.objectContaining({ replaceCurrent: false }),
@@ -96,9 +128,8 @@ it("hides the replace switch when the vendor has no active plan", () => {
 });
 
 it("prefills the plan from a request and sends its id", async () => {
-  const user = userEvent.setup();
   render(grantForm({ request: { id: "req-1", planSlug: "all_access" } }));
-  await user.click(screen.getByRole("button", { name: "Save subscription" }));
+  await saveGrant();
   await waitFor(() =>
     expect(actions.grantSubscriptionAction).toHaveBeenCalled(),
   );
@@ -112,14 +143,14 @@ it("defaults the founder switch on when it applies and sends the choice", async 
   render(grantForm({ founderPlans: ["qkit"] }));
   const toggle = screen.getByRole("switch", { name: "Grant as founder" });
   expect(toggle).toBeChecked();
-  await user.click(screen.getByRole("button", { name: "Save subscription" }));
+  await saveGrant();
   await waitFor(() =>
     expect(actions.grantSubscriptionAction).toHaveBeenLastCalledWith(
       expect.objectContaining({ founder: true }),
     ),
   );
   await user.click(toggle);
-  await user.click(screen.getByRole("button", { name: "Save subscription" }));
+  await saveGrant();
   await waitFor(() =>
     expect(actions.grantSubscriptionAction).toHaveBeenLastCalledWith(
       expect.objectContaining({ founder: false }),
@@ -143,7 +174,7 @@ it("keeps a hand-edited renewal anchor and states that the price comes from the 
   const anchor = screen.getByLabelText("Billing anchor date");
   await user.clear(anchor);
   await user.type(anchor, "2027-01-15");
-  await user.click(screen.getByRole("button", { name: "Save subscription" }));
+  await saveGrant();
   await waitFor(() =>
     expect(actions.grantSubscriptionAction).toHaveBeenCalledWith(
       expect.objectContaining({ renewalAnchor: "2027-01-15" }),
@@ -151,17 +182,120 @@ it("keeps a hand-edited renewal anchor and states that the price comes from the 
   );
 });
 
-it("shows the error when granting fails", async () => {
+it("shows the server's refusal in the dialog", async () => {
   actions.grantSubscriptionAction.mockResolvedValue({
     success: false,
     error: "All 20 founder slots are taken.",
   });
-  const user = userEvent.setup();
   render(grantForm());
-  await user.click(screen.getByRole("button", { name: "Save subscription" }));
-  await waitFor(() =>
-    expect(toast.error).toHaveBeenCalledWith("All 20 founder slots are taken."),
-  );
+  await saveGrant();
+  expect(
+    await screen.findByText("All 20 founder slots are taken."),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  expect(toast.success).not.toHaveBeenCalled();
+});
+
+describe("grant confirmation", () => {
+  const open = () => openDialog("Save subscription");
+
+  it("says who gets which plan, how, from when and at what price", async () => {
+    render(grantForm());
+    const dialog = await open();
+    expect(dialog).toHaveTextContent("Grant Pro to v@x.com?");
+    expect(dialog).toHaveTextContent(
+      "v@x.com gets Pro, billed monthly from 2 Nov 2026. Not a founder grant. Price: S$16.00 a month.",
+    );
+    expect(dialog).not.toHaveTextContent(/replaces|scheduled/);
+    expect(within(dialog).queryByLabelText("Reason")).toBeNull();
+    expect(actions.grantSubscriptionAction).not.toHaveBeenCalled();
+  });
+
+  it("states no figure for a founder or yearly price", async () => {
+    const user = userEvent.setup();
+    render(grantForm({ founderPlans: ["qkit"] }));
+    const founder = await open();
+    expect(founder).toHaveTextContent(
+      "Granted as a founder, at the founder price worked out when you confirm.",
+    );
+    expect(founder).not.toHaveTextContent("S$16.00");
+    await press(founder, "Cancel");
+    await gone();
+
+    await user.click(screen.getByRole("switch", { name: "Grant as founder" }));
+    await user.click(
+      screen.getByRole("combobox", { name: "Billing interval" }),
+    );
+    await user.click(screen.getByRole("option", { name: /Yearly/ }));
+    expect(await open()).toHaveTextContent(
+      "billed yearly from 2 Nov 2026. Not a founder grant. Price: the yearly list price, worked out when you confirm.",
+    );
+  });
+
+  it("says which plans are replaced or kept", async () => {
+    const user = userEvent.setup();
+    render(grantForm({ current: ["All Access"] }));
+    const replacing = await open();
+    expect(replacing).toHaveTextContent("It replaces All Access.");
+    await press(replacing, "Cancel");
+    await gone();
+
+    await user.click(screen.getByRole("switch", { name: /Replace current/ }));
+    expect(await open()).toHaveTextContent(
+      "All Access stays active alongside it.",
+    );
+  });
+
+  it("warns that a scheduled change may be saved instead of a held plan", async () => {
+    render(grantForm({ current: ["Pro"] }));
+    expect(await open()).toHaveTextContent(
+      "The plan they already hold is updated in place. If a plan change is scheduled for it, the scheduled plan and its price are saved instead",
+    );
+  });
+
+  it("cannot be opened without a start date", async () => {
+    render(grantForm());
+    await userEvent.clear(screen.getByLabelText("Period start"));
+    expect(
+      screen.getByRole("button", { name: "Save subscription" }),
+    ).toBeDisabled();
+  });
+
+  it("closes cleanly, keeps its wording and cannot grant twice", async () => {
+    holdDialogsWhileClosing();
+    const { rerender } = render(grantForm());
+    const dialog = await open();
+    await press(dialog, "Grant subscription");
+    await waitFor(() => expect(dialog).toHaveAttribute("data-state", "closed"));
+
+    rerender(grantForm({ current: ["Pro"] }));
+    expect(dialog).not.toHaveTextContent("updated in place");
+    expect(noLongerAvailable()).not.toBeInTheDocument();
+    await press(dialog, "Grant subscription");
+    expect(actions.grantSubscriptionAction).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledWith("Saved Pro for v@x.com");
+
+    finishClosing();
+    await gone();
+    await press(await open(), "Grant subscription");
+    await waitFor(() =>
+      expect(actions.grantSubscriptionAction).toHaveBeenCalledTimes(2),
+    );
+  });
+
+  it("closes with a warning when the old plan stayed open", async () => {
+    actions.grantSubscriptionAction.mockResolvedValue({
+      success: true,
+      warning: "Plan saved, but the old plan was not cancelled.",
+    });
+    render(grantForm());
+    await saveGrant();
+    await gone();
+    expect(toast.warning).toHaveBeenCalledWith(
+      "Plan saved, but the old plan was not cancelled.",
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+  });
 });
 
 it("mints a pass from the chosen start date", async () => {
@@ -201,80 +335,103 @@ it("shows the error when minting fails", async () => {
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No."));
 });
 
-it("confirms before cancelling a subscription and passes the request id", async () => {
-  const user = userEvent.setup();
-  render(
-    <CancelSubscriptionButton
-      email="v@x.com"
-      subscriptionId="sub-1"
-      label="Pro"
-      requestId="req-1"
-    />,
-  );
-  await user.click(
-    screen.getByRole("button", {
-      name: "Cancel Pro for v@x.com at period end",
-    }),
-  );
-  expect(actions.cancelSubscriptionAction).not.toHaveBeenCalled();
-  await user.click(
-    screen.getByRole("button", { name: "Cancel at period end" }),
-  );
-  await waitFor(() =>
-    expect(actions.cancelSubscriptionAction).toHaveBeenCalledWith({
-      email: "v@x.com",
-      subscriptionId: "sub-1",
-      requestId: "req-1",
-    }),
-  );
-});
+describe.each([
+  {
+    name: "cancel at period end",
+    action: actions.cancelSubscriptionAction,
+    button: (
+      <CancelSubscriptionButton
+        email="v@x.com"
+        subscriptionId="sub-1"
+        label="Pro"
+        requestId="req-1"
+      />
+    ),
+    trigger: "Cancel Pro at period end",
+    confirm: "Cancel at period end",
+    text: [
+      "Cancel Pro for v@x.com?",
+      "They keep the plan until the end of the period they paid for",
+      "Your reason is saved with this action in the activity log.",
+    ],
+    sent: { requestId: "req-1" },
+    success: "Pro for v@x.com ends at the end of the period",
+  },
+  {
+    name: "refund and end now",
+    action: actions.refundEndSubscriptionAction,
+    button: (
+      <RefundEndSubscriptionButton
+        email="v@x.com"
+        subscriptionId="sub-1"
+        label="Pro"
+      />
+    ),
+    trigger: "Refund and end Pro now",
+    confirm: "Refund and end now",
+    text: [
+      "Refund and end Pro for v@x.com now?",
+      "Merqo does not move money: send the refund yourself, this only records it.",
+      "Their kits drop to Free right away unless another plan or pass covers them.",
+      "Your reason is saved with this action in the activity log.",
+    ],
+    sent: {},
+    success: "Ended Pro for v@x.com and recorded the refund",
+  },
+])("$name", ({ action, button, trigger, confirm, text, sent, success }) => {
+  async function openWithReason() {
+    const dialog = await openDialog(trigger);
+    await userEvent.type(within(dialog).getByLabelText("Reason"), "by phone");
+    return dialog;
+  }
 
-it("confirms before refunding and ending a subscription now", async () => {
-  const user = userEvent.setup();
-  render(
-    <RefundEndSubscriptionButton
-      email="v@x.com"
-      subscriptionId="sub-1"
-      label="Pro"
-    />,
-  );
-  await user.click(
-    screen.getByRole("button", { name: "Refund and end Pro now for v@x.com" }),
-  );
-  expect(actions.refundEndSubscriptionAction).not.toHaveBeenCalled();
-  await user.type(screen.getByLabelText("Reason (optional)"), "double charge");
-  await user.click(
-    screen.getByRole("button", { name: "Refund and end now", hidden: false }),
-  );
-  await waitFor(() =>
-    expect(actions.refundEndSubscriptionAction).toHaveBeenCalledWith({
-      email: "v@x.com",
-      subscriptionId: "sub-1",
-      reason: "double charge",
-    }),
-  );
-});
-
-it("clears the refund reason when the dialog is dismissed", async () => {
-  const user = userEvent.setup();
-  render(
-    <RefundEndSubscriptionButton
-      email="v@x.com"
-      subscriptionId="sub-1"
-      label="Pro"
-    />,
-  );
-  const open = () =>
-    user.click(
-      screen.getByRole("button", {
-        name: "Refund and end Pro now for v@x.com",
-      }),
+  it("has a touch-sized trigger and explains what happens", async () => {
+    render(button);
+    expect(screen.getByRole("button", { name: trigger })).toHaveClass(
+      "min-h-11",
     );
-  await open();
-  await user.type(screen.getByLabelText("Reason (optional)"), "oops");
-  await user.click(screen.getByRole("button", { name: "Cancel" }));
-  await open();
-  expect(screen.getByLabelText("Reason (optional)")).toHaveValue("");
+    const dialog = await openDialog(trigger);
+    for (const line of text) expect(dialog).toHaveTextContent(line);
+    expect(
+      within(dialog).getByRole("button", { name: confirm }),
+    ).toBeDisabled();
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it("sends the reason, then survives the button leaving the page", async () => {
+    holdDialogsWhileClosing();
+    const { rerender } = render(button);
+    const dialog = await openWithReason();
+    await press(dialog, confirm);
+    await waitFor(() => expect(dialog).toHaveAttribute("data-state", "closed"));
+    expect(action).toHaveBeenCalledWith({
+      email: "v@x.com",
+      subscriptionId: "sub-1",
+      reason: "by phone",
+      ...sent,
+    });
+    expect(toast.success).toHaveBeenCalledWith(success);
+    await press(dialog, confirm);
+    expect(action).toHaveBeenCalledTimes(1);
+
+    rerender(<></>);
+    expect(noLongerAvailable()).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("keeps the dialog open on a refusal and clears the reason on reopening", async () => {
+    action.mockResolvedValueOnce({ success: false, error: "Already closed." });
+    render(button);
+    const dialog = await openWithReason();
+    await press(dialog, confirm);
+    expect(await screen.findByText("Already closed.")).toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
+    await press(dialog, "Cancel");
+    await gone();
+    expect(
+      within(await openDialog(trigger)).getByLabelText("Reason"),
+    ).toHaveValue("");
+  });
 });
 
 it("paints a non-destructive confirm button neutral", async () => {
@@ -313,59 +470,66 @@ it("confirms before cancelling an event pass", async () => {
   );
 });
 
-it("reports a clean re-push, a partial one and an error", async () => {
-  const user = userEvent.setup();
-  render(<RepushButton email="v@x.com" />);
-  const button = screen.getByRole("button", { name: "Re-push to kits" });
+describe("re-push", () => {
+  const rePush = async () => {
+    await press(await openDialog("Re-push to kits"), "Re-push");
+    await gone();
+  };
 
-  actions.repushEntitlementsAction.mockResolvedValueOnce({
-    success: true,
-    pushed: 3,
-    failed: 0,
-  });
-  await user.click(button);
-  await waitFor(() =>
-    expect(toast.success).toHaveBeenCalledWith("Updated 3 kits"),
-  );
+  it("confirms first, then reports a clean or partial push", async () => {
+    render(<RepushButton email="v@x.com" />);
+    expect(screen.getByRole("button", { name: "Re-push to kits" })).toHaveClass(
+      "min-h-11",
+    );
 
-  actions.repushEntitlementsAction.mockResolvedValueOnce({
-    success: true,
-    pushed: 1,
-    failed: 2,
+    for (const [pushed, failed] of [
+      [3, 0],
+      [1, 0],
+      [1, 2],
+      [1, 1],
+    ]) {
+      actions.repushEntitlementsAction.mockResolvedValueOnce({
+        success: true,
+        pushed,
+        failed,
+      });
+      await rePush();
+    }
+    expect(vi.mocked(toast.success).mock.calls).toEqual([
+      ["Updated 3 kits"],
+      ["Updated 1 kit"],
+    ]);
+    expect(vi.mocked(toast.error).mock.calls).toEqual([
+      ["2 kits could not be updated. Try again."],
+      ["1 kit could not be updated. Try again."],
+    ]);
   });
-  await user.click(button);
-  await waitFor(() =>
-    expect(toast.error).toHaveBeenCalledWith(
-      "2 kits could not be updated. Try again.",
-    ),
-  );
 
-  actions.repushEntitlementsAction.mockResolvedValueOnce({
-    success: true,
-    pushed: 1,
-    failed: 1,
+  it("shows a refusal in the dialog", async () => {
+    actions.repushEntitlementsAction.mockResolvedValueOnce({
+      success: false,
+      error: "Nope",
+    });
+    render(<RepushButton email="v@x.com" />);
+    await press(await openDialog("Re-push to kits"), "Re-push");
+    expect(await screen.findByText("Nope")).toBeInTheDocument();
   });
-  await user.click(button);
-  await waitFor(() =>
-    expect(toast.error).toHaveBeenCalledWith(
-      "1 kit could not be updated. Try again.",
-    ),
-  );
 
-  actions.repushEntitlementsAction.mockResolvedValueOnce({
-    success: true,
-    pushed: 1,
-    failed: 0,
+  it("cannot push twice while the dialog closes", async () => {
+    holdDialogsWhileClosing();
+    actions.repushEntitlementsAction.mockResolvedValue({
+      success: true,
+      pushed: 1,
+      failed: 0,
+    });
+    render(<RepushButton email="v@x.com" />);
+    const dialog = await openDialog("Re-push to kits");
+    await press(dialog, "Re-push");
+    await waitFor(() => expect(dialog).toHaveAttribute("data-state", "closed"));
+    await press(dialog, "Re-push");
+    expect(actions.repushEntitlementsAction).toHaveBeenCalledTimes(1);
+    expect(noLongerAvailable()).not.toBeInTheDocument();
+    finishClosing();
+    await gone();
   });
-  await user.click(button);
-  await waitFor(() =>
-    expect(toast.success).toHaveBeenCalledWith("Updated 1 kit"),
-  );
-
-  actions.repushEntitlementsAction.mockResolvedValueOnce({
-    success: false,
-    error: "Nope",
-  });
-  await user.click(button);
-  await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Nope"));
 });

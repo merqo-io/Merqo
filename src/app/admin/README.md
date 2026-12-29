@@ -93,8 +93,9 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
   records a `view_vendor` audit row targeting the account, with an email hash. The vendors page
   header shows "Founder slots left: N of 20". `[id]/` also holds the
   subscription card, event pass minting and per-kit push state, all audited
-  (`grant_subscription`, `cancel_subscription`, `mint_event_pass`,
-  `cancel_event_pass`, `repush_entitlements`, `resolve_subscription_request`).
+  (`merqo.subscription.grant`, `.cancel`, `.refund-end`,
+  `merqo.entitlements.repush`, `mint_event_pass`, `cancel_event_pass`,
+  `resolve_subscription_request`).
   See `[id]/README.md`.
 - `requests/` — sub-route: the queue of plan changes vendors asked for from
   their dashboard; resolve on the vendor page or decline. See

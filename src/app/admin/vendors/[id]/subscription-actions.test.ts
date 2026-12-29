@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   requireMerqoTeam: vi.fn(),
   recordAudit: vi.fn(),
+  insertAudit: vi.fn(),
   revalidatePath: vi.fn(),
   loadPlanCatalog: vi.fn(),
   findVendorId: vi.fn(),
@@ -22,6 +23,10 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/team", () => ({ requireMerqoTeam: mocks.requireMerqoTeam }));
 vi.mock("@/lib/admin", () => ({ recordAudit: mocks.recordAudit }));
+vi.mock("@/lib/supabase/server", () => ({
+  createServiceClient: () =>
+    Promise.resolve({ from: () => ({ insert: mocks.insertAudit }) }),
+}));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("@/lib/pricing/catalog", () => ({
   loadPlanCatalog: mocks.loadPlanCatalog,
@@ -84,6 +89,23 @@ const plan = (
   includedKits: ["qkit", "printkit", "paykit"],
   eventPass,
 });
+// The runner's own rows. `recordAudit` holds the ones written beside them.
+const auditRows = () =>
+  mocks.insertAudit.mock.calls.map(
+    ([row]) =>
+      row as {
+        action: string;
+        target_id: string | null;
+        detail: Record<string, unknown>;
+      },
+  );
+const outcomes = () => auditRows().map((r) => r.detail.outcome);
+const auditDown = () =>
+  mocks.insertAudit.mockResolvedValue({ error: { message: "down" } });
+const quiet = () => vi.spyOn(console, "error").mockImplementation(() => {});
+const NOT_RECORDED =
+  "Could not record this action, so it was not run. Try again.";
+const openSub = { id: UUID, status: "active" };
 const grant = {
   email: "Vendor@Business.sg",
   planSlug: "qkit",
@@ -95,6 +117,8 @@ const grant = {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.requireMerqoTeam.mockResolvedValue({ user: { id: "admin-1" } });
+  mocks.insertAudit.mockResolvedValue({ error: null });
+  mocks.revalidatePath.mockReset();
   mocks.loadPlanCatalog.mockResolvedValue([
     plan("qkit", "kit"),
     plan("loopkit", "kit"),
@@ -128,12 +152,20 @@ describe("grantSubscriptionAction", () => {
         periodStart: new Date("2026-11-02T00:00:00.000Z"),
       }),
     );
-    expect(mocks.recordAudit).toHaveBeenCalledWith(
-      "admin-1",
-      "grant_subscription",
-      "sub-1",
-      expect.objectContaining({ email: "vendor@business.sg", plan: "qkit" }),
-    );
+    expect(outcomes()).toEqual(["started", "completed"]);
+    expect(auditRows()[0]).toMatchObject({
+      action: "merqo.subscription.grant",
+      target_id: "vendor-1",
+      detail: {
+        email: "vendor@business.sg",
+        plan: "qkit",
+        interval: "month",
+        price_cents: 1990,
+        starts_on: "2026-11-02",
+        founder: false,
+        scheduled_change_applied: false,
+      },
+    });
     expect(mocks.syncVendorEntitlements).toHaveBeenCalledWith({
       id: "vendor-1",
       email: "vendor@business.sg",
@@ -154,24 +186,75 @@ describe("grantSubscriptionAction", () => {
     expect(mocks.cancelSubscription).not.toHaveBeenCalled();
     expect(mocks.recordAudit).toHaveBeenCalledWith(
       "admin-1",
-      "cancel_subscription",
+      "merqo.subscription.cancel",
       "old-1",
       { email: "vendor@business.sg", replaced_by: "sub-1" },
     );
     expect(mocks.syncVendorEntitlements).toHaveBeenCalledTimes(1);
   });
 
-  it("still pushes and tells the admin when cancelling the old plan fails", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+  it("reports a saved grant with a warning when the old plan stays open", async () => {
+    quiet();
     mocks.loadVendorSubscriptions.mockRejectedValue(new Error("db down"));
-    const res = await grantSubscriptionAction(grant);
-    expect(res).toEqual({
-      success: false,
-      error:
+    expect(await grantSubscriptionAction(grant)).toEqual({
+      success: true,
+      warning:
         "Plan saved, but the old plan was not cancelled. Cancel it from the list.",
     });
+    expect(outcomes()).toEqual(["started", "completed"]);
+    expect(mocks.recordAudit).toHaveBeenCalledWith(
+      "admin-1",
+      "merqo.subscription.grant",
+      "vendor-1",
+      {
+        email: "vendor@business.sg",
+        subscription_id: "sub-1",
+        old_plan_still_open: true,
+      },
+    );
     expect(mocks.syncVendorEntitlements).toHaveBeenCalledTimes(1);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/admin/requests");
+  });
+
+  it.each([
+    ["the request lookup", () => mocks.getPendingRequest],
+    ["the request close", () => mocks.closeRequest],
+    ["the entitlement push", () => mocks.syncVendorEntitlements],
+  ])("stays a success when %s fails after the save", async (_, failing) => {
+    const log = quiet();
+    failing().mockRejectedValue(new Error("down"));
+    expect(await grantSubscriptionAction({ ...grant, requestId: REQ })).toEqual(
+      { success: true },
+    );
+    expect(outcomes()).toEqual(["started", "completed"]);
+    expect(log).toHaveBeenCalled();
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/admin/requests");
+  });
+
+  it("stays a success when the page refresh fails after the save", async () => {
+    quiet();
+    mocks.revalidatePath.mockImplementation(() => {
+      throw new Error("no cache");
+    });
+    expect(await grantSubscriptionAction(grant)).toEqual({ success: true });
+    expect(outcomes()).toEqual(["started", "completed"]);
+  });
+
+  it("refuses without the team check, before any lookup", async () => {
+    mocks.requireMerqoTeam.mockRejectedValue(new Error("not team"));
+    await expect(grantSubscriptionAction(grant)).rejects.toThrow("not team");
+    expect(mocks.findVendorId).not.toHaveBeenCalled();
+    expect(mocks.insertAudit).not.toHaveBeenCalled();
+  });
+
+  it("changes nothing when the audit row cannot be saved first", async () => {
+    quiet();
+    auditDown();
+    expect(await grantSubscriptionAction(grant)).toEqual({
+      success: false,
+      error: NOT_RECORDED,
+    });
+    expect(mocks.grantSubscription).not.toHaveBeenCalled();
   });
 
   it("keeps the other active plans when replace is switched off", async () => {
@@ -188,7 +271,7 @@ describe("grantSubscriptionAction", () => {
     ]);
     mocks.endSubscriptionNow.mockResolvedValue(false);
     await grantSubscriptionAction(grant);
-    expect(mocks.recordAudit).toHaveBeenCalledTimes(1);
+    expect(mocks.recordAudit).not.toHaveBeenCalled();
   });
 
   it("applies a scheduled downgrade at the catalog price and replaces the old row", async () => {
@@ -209,15 +292,10 @@ describe("grantSubscriptionAction", () => {
     );
     expect(mocks.endSubscriptionNow).toHaveBeenCalledWith("vendor-1", "old-1");
     expect(mocks.cancelSubscription).not.toHaveBeenCalled();
-    expect(mocks.recordAudit).toHaveBeenCalledWith(
-      "admin-1",
-      "grant_subscription",
-      "sub-1",
-      expect.objectContaining({
-        plan: "loopkit",
-        scheduled_change_applied: true,
-      }),
-    );
+    expect(auditRows()[0].detail).toMatchObject({
+      plan: "loopkit",
+      scheduled_change_applied: true,
+    });
   });
 
   it("ignores a scheduled plan that has since gone off sale", async () => {
@@ -245,7 +323,7 @@ describe("grantSubscriptionAction", () => {
       "admin-1",
       "resolve_subscription_request",
       REQ,
-      {},
+      { email: "vendor@business.sg", subscription_id: "sub-1" },
     );
   });
 
@@ -258,7 +336,7 @@ describe("grantSubscriptionAction", () => {
   it("does not audit a resolve when someone else closed the request first", async () => {
     mocks.closeRequest.mockResolvedValue(false);
     await grantSubscriptionAction({ ...grant, requestId: REQ });
-    expect(mocks.recordAudit).toHaveBeenCalledTimes(1);
+    expect(mocks.recordAudit).not.toHaveBeenCalled();
   });
 
   it("rejects bad input before any lookup", async () => {
@@ -268,6 +346,7 @@ describe("grantSubscriptionAction", () => {
     });
     expect(res.success).toBe(false);
     expect(mocks.loadPlanCatalog).not.toHaveBeenCalled();
+    expect(mocks.insertAudit).not.toHaveBeenCalled();
   });
 
   it("refuses plans that are inactive, unknown, free or not a subscription", async () => {
@@ -285,6 +364,7 @@ describe("grantSubscriptionAction", () => {
     const res = await grantSubscriptionAction(grant);
     expect(res).toMatchObject({ success: false });
     expect(mocks.grantSubscription).not.toHaveBeenCalled();
+    expect(mocks.insertAudit).not.toHaveBeenCalled();
   });
 
   it("quotes monthly and yearly prices from the catalog", async () => {
@@ -323,12 +403,10 @@ describe("grantSubscriptionAction", () => {
     expect(mocks.grantSubscription).toHaveBeenCalledWith(
       expect.objectContaining({ priceCents: 1990, founder: false }),
     );
-    expect(mocks.recordAudit).toHaveBeenCalledWith(
-      "admin-1",
-      "grant_subscription",
-      "sub-1",
-      expect.objectContaining({ price_cents: 1990, founder: false }),
-    );
+    expect(auditRows()[0].detail).toMatchObject({
+      price_cents: 1990,
+      founder: false,
+    });
   });
 
   it("rejects forcing founder on when founder pricing does not apply", async () => {
@@ -380,7 +458,7 @@ describe("grantSubscriptionAction", () => {
       success: false,
       error: "All 20 founder slots are taken.",
     });
-    expect(mocks.recordAudit).not.toHaveBeenCalled();
+    expect(outcomes()).toEqual(["started", "failed"]);
   });
 
   it("explains a closed founder offer", async () => {
@@ -398,91 +476,168 @@ describe("grantSubscriptionAction", () => {
       success: false,
     });
     expect(log).toHaveBeenCalled();
+    expect(outcomes()).toEqual(["started", "failed"]);
   });
 });
 
-describe("cancelSubscriptionAction", () => {
-  it("cancels, audits and pushes", async () => {
-    expect(
-      await cancelSubscriptionAction({
-        email: "vendor@business.sg",
-        subscriptionId: UUID,
-        requestId: REQ,
-      }),
-    ).toEqual({ success: true });
-    expect(mocks.recordAudit).toHaveBeenCalledWith(
-      "admin-1",
-      "cancel_subscription",
-      UUID,
-      { email: "vendor@business.sg" },
-    );
-    expect(mocks.closeRequest).toHaveBeenCalled();
+const reason = "asked by phone";
+const target = { email: "vendor@business.sg", subscriptionId: UUID };
+
+describe.each([
+  {
+    name: "cancelSubscriptionAction",
+    action: cancelSubscriptionAction,
+    capability: "merqo.subscription.cancel",
+    write: mocks.cancelSubscription,
+    other: mocks.endSubscriptionNow,
+  },
+  {
+    name: "refundEndSubscriptionAction",
+    action: refundEndSubscriptionAction,
+    capability: "merqo.subscription.refund-end",
+    write: mocks.endSubscriptionNow,
+    other: mocks.cancelSubscription,
+  },
+])("$name", ({ action, capability, write, other }) => {
+  beforeEach(() => {
+    mocks.loadVendorSubscriptions.mockResolvedValue([openSub]);
+  });
+
+  const expectUntouched = () => {
+    expect(write).not.toHaveBeenCalled();
+    expect(mocks.insertAudit).not.toHaveBeenCalled();
+  };
+
+  it("writes the reason down first, then ends the plan and pushes", async () => {
+    mocks.insertAudit.mockImplementationOnce(() => {
+      expect(write).not.toHaveBeenCalled();
+      return Promise.resolve({ error: null });
+    });
+    expect(await action({ ...target, reason })).toEqual({ success: true });
+    expect(write).toHaveBeenCalledWith("vendor-1", UUID);
+    expect(other).not.toHaveBeenCalled();
+    expect(outcomes()).toEqual(["started", "completed"]);
+    expect(auditRows()[0]).toMatchObject({
+      action: capability,
+      target_id: UUID,
+      detail: { email: "vendor@business.sg", reason },
+    });
     expect(mocks.syncVendorEntitlements).toHaveBeenCalled();
   });
 
-  it("reports an already closed subscription and bad input", async () => {
-    mocks.cancelSubscription.mockResolvedValue(false);
+  it("refuses without the team check, before any lookup", async () => {
+    mocks.requireMerqoTeam.mockRejectedValue(new Error("not team"));
+    await expect(action({ ...target, reason })).rejects.toThrow("not team");
+    expect(mocks.findVendorId).not.toHaveBeenCalled();
+    expectUntouched();
+  });
+
+  it("rejects bad input", async () => {
     expect(
-      await cancelSubscriptionAction({
-        email: "v@x.com",
-        subscriptionId: UUID,
-      }),
+      await action({ ...target, subscriptionId: "x", reason }),
     ).toMatchObject({ success: false });
-    expect(
-      await cancelSubscriptionAction({ email: "v@x.com", subscriptionId: "x" }),
-    ).toMatchObject({ success: false });
+    expect(mocks.findVendorId).not.toHaveBeenCalled();
+    expectUntouched();
+  });
+
+  it.each([
+    ["another vendor's", [{ id: REQ, status: "active" }]],
+    ["a closed", [{ id: UUID, status: "canceled" }]],
+  ])("refuses %s subscription without logging", async (_, subs) => {
+    mocks.loadVendorSubscriptions.mockResolvedValue(subs);
+    expect(await action({ ...target, reason })).toMatchObject({
+      success: false,
+      error: "That subscription is already closed.",
+    });
+    expectUntouched();
+  });
+
+  it("refuses an unknown vendor", async () => {
     mocks.findVendorId.mockResolvedValue(null);
-    expect(
-      await cancelSubscriptionAction({
-        email: "v@x.com",
-        subscriptionId: UUID,
-      }),
-    ).toMatchObject({ success: false });
-    expect(mocks.recordAudit).not.toHaveBeenCalled();
+    expect(await action({ ...target, reason })).toMatchObject({
+      success: false,
+    });
+    expectUntouched();
   });
 
-  it("returns a generic error on failure", async () => {
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    mocks.cancelSubscription.mockRejectedValue(new Error("db down"));
-    expect(
-      await cancelSubscriptionAction({
-        email: "v@x.com",
-        subscriptionId: UUID,
-      }),
-    ).toMatchObject({ success: false });
-    expect(log).toHaveBeenCalled();
+  it("returns a generic error when the lookup fails", async () => {
+    quiet();
+    mocks.loadVendorSubscriptions.mockRejectedValue(new Error("db down"));
+    expect(await action({ ...target, reason })).toMatchObject({
+      success: false,
+    });
+    expectUntouched();
+  });
+
+  it("needs a reason", async () => {
+    expect(await action({ ...target, reason: "  " })).toEqual({
+      success: false,
+      error: "Enter a reason for this action.",
+    });
+    expectUntouched();
+  });
+
+  it("changes nothing when the audit row cannot be saved first", async () => {
+    quiet();
+    auditDown();
+    expect(await action({ ...target, reason })).toEqual({
+      success: false,
+      error: NOT_RECORDED,
+    });
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("logs a failed write as failed", async () => {
+    quiet();
+    write.mockRejectedValue(new Error("db down"));
+    expect(await action({ ...target, reason })).toMatchObject({
+      success: false,
+    });
+    expect(outcomes()).toEqual(["started", "failed"]);
+  });
+
+  it("reports a subscription closed in the meantime", async () => {
+    write.mockResolvedValue(false);
+    expect(await action({ ...target, reason })).toMatchObject({
+      success: false,
+    });
+    expect(outcomes()).toEqual(["started", "failed"]);
+    expect(mocks.syncVendorEntitlements).not.toHaveBeenCalled();
+  });
+
+  it("stays a success when the push and refresh fail after the write", async () => {
+    quiet();
+    mocks.syncVendorEntitlements.mockRejectedValue(new Error("down"));
+    mocks.revalidatePath.mockImplementation(() => {
+      throw new Error("no cache");
+    });
+    expect(await action({ ...target, reason })).toEqual({ success: true });
+    expect(outcomes()).toEqual(["started", "completed"]);
   });
 });
 
-describe("refundEndSubscriptionAction", () => {
-  it("ends the plan now, records the refund and pushes", async () => {
-    expect(
-      await refundEndSubscriptionAction({
-        email: "vendor@business.sg",
-        subscriptionId: UUID,
-        reason: "double charge",
-      }),
-    ).toEqual({ success: true });
-    expect(mocks.endSubscriptionNow).toHaveBeenCalledWith("vendor-1", UUID);
-    expect(mocks.cancelSubscription).not.toHaveBeenCalled();
-    expect(mocks.recordAudit).toHaveBeenCalledWith(
-      "admin-1",
-      "refund_end_subscription",
-      UUID,
-      { email: "vendor@business.sg", reason: "double charge" },
-    );
-    expect(mocks.syncVendorEntitlements).toHaveBeenCalled();
+describe("cancelSubscriptionAction and the open request", () => {
+  beforeEach(() => {
+    mocks.loadVendorSubscriptions.mockResolvedValue([openSub]);
   });
 
-  it("reports a closed subscription without auditing", async () => {
-    mocks.endSubscriptionNow.mockResolvedValue(false);
+  it("resolves it and records that beside the cancel", async () => {
+    await cancelSubscriptionAction({ ...target, reason, requestId: REQ });
+    expect(mocks.recordAudit).toHaveBeenCalledWith(
+      "admin-1",
+      "resolve_subscription_request",
+      REQ,
+      { email: "vendor@business.sg", subscription_id: UUID },
+    );
+  });
+
+  it("stays a success when resolving it fails", async () => {
+    quiet();
+    mocks.closeRequest.mockRejectedValue(new Error("down"));
     expect(
-      await refundEndSubscriptionAction({
-        email: "v@x.com",
-        subscriptionId: UUID,
-      }),
-    ).toMatchObject({ success: false });
-    expect(mocks.recordAudit).not.toHaveBeenCalled();
+      await cancelSubscriptionAction({ ...target, reason, requestId: REQ }),
+    ).toEqual({ success: true });
+    expect(outcomes()).toEqual(["started", "completed"]);
   });
 });
 
@@ -687,37 +842,67 @@ describe("settleEventPassAction", () => {
 });
 
 describe("repushEntitlementsAction", () => {
-  it("counts accepted and failed pushes and audits", async () => {
+  const input = { email: "v@x.com" };
+
+  it("counts accepted and failed pushes and logs the run", async () => {
     mocks.syncVendorEntitlements.mockResolvedValue([
       { kit: "qkit", result: { ok: true, status: 200 } },
       { kit: "loopkit", result: { ok: false, status: 404, kind: "http" } },
     ]);
-    expect(await repushEntitlementsAction({ email: "v@x.com" })).toEqual({
+    expect(await repushEntitlementsAction(input)).toEqual({
       success: true,
       pushed: 1,
       failed: 1,
     });
-    expect(mocks.recordAudit).toHaveBeenCalledWith(
-      "admin-1",
-      "repush_entitlements",
-      "vendor-1",
-      { email: "v@x.com" },
-    );
+    expect(auditRows()).toEqual([
+      expect.objectContaining({
+        action: "merqo.entitlements.repush",
+        target_id: "vendor-1",
+        detail: { email: "v@x.com" },
+      }),
+    ]);
   });
 
-  it("rejects bad input, unknown vendors and failures", async () => {
+  it("refuses without the team check, before any lookup", async () => {
+    mocks.requireMerqoTeam.mockRejectedValue(new Error("not team"));
+    await expect(repushEntitlementsAction(input)).rejects.toThrow("not team");
+    expect(mocks.findVendorId).not.toHaveBeenCalled();
+  });
+
+  it("rejects bad input and unknown vendors without logging", async () => {
     expect(await repushEntitlementsAction({ email: "nope" })).toMatchObject({
       success: false,
     });
     mocks.findVendorId.mockResolvedValue(null);
-    expect(await repushEntitlementsAction({ email: "v@x.com" })).toMatchObject({
+    expect(await repushEntitlementsAction(input)).toMatchObject({
       success: false,
     });
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    mocks.findVendorId.mockRejectedValue(new Error("db down"));
-    expect(await repushEntitlementsAction({ email: "v@x.com" })).toMatchObject({
+    expect(mocks.syncVendorEntitlements).not.toHaveBeenCalled();
+    expect(mocks.insertAudit).not.toHaveBeenCalled();
+  });
+
+  it("returns a generic error when the lookup or the push fails", async () => {
+    const log = quiet();
+    mocks.findVendorId.mockRejectedValueOnce(new Error("db down"));
+    expect(await repushEntitlementsAction(input)).toMatchObject({
+      success: false,
+    });
+    mocks.syncVendorEntitlements.mockRejectedValue(new Error("down"));
+    expect(await repushEntitlementsAction(input)).toMatchObject({
       success: false,
     });
     expect(log).toHaveBeenCalled();
+    expect(mocks.insertAudit).not.toHaveBeenCalled();
+  });
+
+  it("stays a success when the audit or refresh fails after the push", async () => {
+    quiet();
+    auditDown();
+    mocks.revalidatePath.mockImplementation(() => {
+      throw new Error("no cache");
+    });
+    expect(await repushEntitlementsAction(input)).toMatchObject({
+      success: true,
+    });
   });
 });
