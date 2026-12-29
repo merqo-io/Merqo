@@ -19,12 +19,15 @@ own admin console separately.
   `vendor-summary.ts`), Actions (grant a kit), Needs attention, the panels (Kits
   with revoke, Subscriptions, Event passes, Kit entitlements, Free trial,
   Payments, Kit activity) and the ten latest rows from `listActivity` for this
-  vendor. When that log cannot be read, `vendor-without-activity.tsx` renders
-  the same facts, actions, attention and panels with "Could not load recent
-  activity." where the log goes, because the template has no failed state for
-  that section and would say nothing was recorded. A vendor's pending plan
+  vendor. From `xl` the panels sit in two columns (`panelsLayout="wide"`): Kits
+  and the subscription panels on the left, Free trial, Payments and Kit activity
+  on the right. `firstColumnPanels` counts the left group, so a change in the
+  number of subscription panels keeps the split. When that log cannot be read,
+  the page passes `activity: null`, so the section shows an alert with "Try
+  again" (which keeps only a valid `?request=`) and the "All activity" link,
+  and everything else still works. A vendor's pending plan
   request is listed under Needs attention whatever the URL says. `loading.tsx`
-  is `AdminVendorPageSkeleton`, at the same width as the shared page; the unknown-account and failed-activity views use `ADMIN_MAIN` to match. Candidates are the live kits (`listLiveProducts`) the vendor is
+  is `AdminVendorPageSkeleton`, with the same two-column layout; the unknown-account view uses `ADMIN_MAIN` for the same width. Candidates are the live kits (`listLiveProducts`) the vendor is
   `active` on, plus the push-only kits (`listPushOnlyProducts`, i.e. PrintKit)
   the vendor has an entitlement sync row for. PrintKit has no grant row because
   its entitlement derives from the qkit Full tier, so the sync row is the only

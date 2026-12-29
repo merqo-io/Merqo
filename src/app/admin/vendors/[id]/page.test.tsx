@@ -745,6 +745,27 @@ describe("VendorDetailPage", () => {
     ]);
   });
 
+  it("splits the panels into two wide columns after the subscription panels", async () => {
+    getVendorActivityMock.mockResolvedValue({ ok: false, slug: "qkit" });
+
+    render(await open(VENDOR_ID));
+
+    const columns = new Map<HTMLElement, (string | null)[]>();
+    for (const heading of screen.getAllByRole("heading", { level: 2 })) {
+      const column = heading.closest("section")!.parentElement!;
+      columns.set(column, [
+        ...(columns.get(column) ?? []),
+        heading.textContent,
+      ]);
+    }
+    expect([...columns.values()]).toEqual(
+      expect.arrayContaining([
+        ["Kits", "Subscriptions", "Event passes", "Kit entitlements"],
+        ["Free trial", "Payments", "Kit activity"],
+      ]),
+    );
+  });
+
   it("keeps every control when the activity log cannot be read", async () => {
     getVendorActivityMock.mockResolvedValue({ ok: false, slug: "qkit" });
     listActivityMock.mockResolvedValue(null);
@@ -754,6 +775,10 @@ describe("VendorDetailPage", () => {
     expect(document.querySelector("main")).toHaveClass("max-w-screen-2xl");
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Could not load recent activity.",
+    );
+    expect(screen.getByRole("link", { name: "All activity" })).toHaveAttribute(
+      "href",
+      `/admin/activity?vendor=${VENDOR_ID}`,
     );
     expect(
       screen.queryByText("No activity recorded yet."),
@@ -778,6 +803,26 @@ describe("VendorDetailPage", () => {
     expect(
       screen.getByRole("button", { name: "Re-push to kits" }),
     ).toBeInTheDocument();
+  });
+
+  it.each<[string, Record<string, string>, string]>([
+    ["no query", {}, "?"],
+    ["a request", { request: REQUEST_ID }, `?request=${REQUEST_ID}`],
+    ["a malformed request", { request: "a&b=c" }, "?"],
+    [
+      "other query values",
+      { request: REQUEST_ID, "no-account": "1" },
+      `?request=${REQUEST_ID}`,
+    ],
+  ])("retries the activity log with %s", async (_, search, href) => {
+    listActivityMock.mockResolvedValue(null);
+
+    render(await open(VENDOR_ID, search));
+
+    expect(screen.getByRole("link", { name: "Try again" })).toHaveAttribute(
+      "href",
+      href,
+    );
   });
 
   it("keeps the vendor's email out of the page title", () => {

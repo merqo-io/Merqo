@@ -52,7 +52,6 @@ import { PaymentList } from "../../billing/payment-list";
 import { listActivity } from "@/lib/admin-activity";
 import { admin, FILTER_ACTIONS } from "@/lib/admin-manifest";
 import { headerStatus, vendorAttention, vendorFacts } from "./vendor-summary";
-import { VendorWithoutActivity } from "./vendor-without-activity";
 
 export const revalidate = 0;
 
@@ -61,6 +60,9 @@ export const metadata = { title: "Vendor" };
 
 const ALL_ACTIVITY = { action: null, from: null, to: null, page: 1 };
 const RECENT = 10;
+
+const isRequestId = (value: unknown): value is string =>
+  z.string().uuid().safeParse(value).success;
 
 function decodeRef(raw: string): string {
   try {
@@ -147,9 +149,7 @@ async function loadBilling(vendorId: string, requestId: string | undefined) {
     countFounders(),
     loadFounderNumber(vendorId),
     loadPlanCatalog(),
-    z.string().uuid().safeParse(requestId).success
-      ? getPendingRequest(requestId as string, vendorId)
-      : null,
+    isRequestId(requestId) ? getPendingRequest(requestId, vendorId) : null,
     loadFounderOffer(Date.now()),
   ]);
   const pass = catalog.find((p) => p.kind === "event_pass" && p.active);
@@ -285,7 +285,7 @@ export default async function VendorDetailPage({
       </ul>
     );
 
-  const panels = [
+  const accessPanels = [
     { title: "Kits", content: kitsPanel },
     ...subscriptionPanels({
       email: grant.email,
@@ -294,6 +294,9 @@ export default async function VendorDetailPage({
       today: sgDayKey(now),
       nowMs: now,
     }),
+  ];
+  const panels = [
+    ...accessPanels,
     {
       title: "Free trial",
       content: <TrialSection email={grant.email} trial={trial} nowMs={now} />,
@@ -359,24 +362,24 @@ export default async function VendorDetailPage({
     vendor: vendorId,
   });
 
-  if (!recent) {
-    return (
-      <VendorWithoutActivity
-        vendor={vendor}
-        actions={actions}
-        panels={panels}
-        activityHref={activityHref}
-      />
-    );
-  }
   return (
     <AdminVendorPage
       manifest={admin}
       legacyActions={FILTER_ACTIONS}
-      vendor={{ ...vendor, activity: recent.rows.slice(0, RECENT) }}
+      vendor={{ ...vendor, activity: recent?.rows.slice(0, RECENT) ?? null }}
       actions={actions}
       panels={panels}
+      panelsLayout="wide"
+      // What the vendor has access to on the left, money and usage on the right.
+      // Counting the left group keeps the split when its panels change.
+      firstColumnPanels={accessPanels.length}
       activityHref={activityHref}
+      // Only the request is kept, because the grant form is prefilled from it.
+      retryHref={
+        isRequestId(requestId)
+          ? `?request=${encodeURIComponent(requestId)}`
+          : "?"
+      }
       LinkComponent={Link}
     />
   );

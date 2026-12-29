@@ -10,4 +10,9 @@ describe("VendorLoading", () => {
       container.querySelector("main.max-w-screen-2xl"),
     ).toBeInTheDocument();
   });
+
+  it("lays the skeleton out in the page's two wide columns", () => {
+    const { container } = render(<VendorLoading />);
+    expect(container.querySelector(".xl\\:grid-cols-2")).toBeInTheDocument();
+  });
 });
