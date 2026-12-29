@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   loadVendorEventPasses: vi.fn(),
   settleEventPass: vi.fn(),
   getEventPassUsage: vi.fn(),
+  eventPassExists: vi.fn(),
   syncVendorEntitlements: vi.fn(),
   closeRequest: vi.fn(),
   getPendingRequest: vi.fn(),
@@ -48,6 +49,9 @@ vi.mock("@/lib/entitlements/store", () => {
     settleEventPass: mocks.settleEventPass,
   };
 });
+vi.mock("@/lib/plan-orders/store", () => ({
+  eventPassExists: mocks.eventPassExists,
+}));
 vi.mock("@/lib/entitlements/founder-pricing", () => ({
   loadFounderPricing: mocks.loadFounderPricing,
 }));
@@ -137,6 +141,7 @@ beforeEach(() => {
   mocks.loadVendorSubscriptions.mockResolvedValue([]);
   mocks.mintEventPass.mockResolvedValue("pass-1");
   mocks.cancelEventPass.mockResolvedValue(true);
+  mocks.eventPassExists.mockResolvedValue(false);
   mocks.syncVendorEntitlements.mockResolvedValue([]);
   mocks.getPendingRequest.mockResolvedValue({ id: REQ });
   mocks.closeRequest.mockResolvedValue(true);
@@ -788,6 +793,49 @@ describe("mintEventPassAction", () => {
   });
 });
 
+describe("mintEventPassAction when the insert throws", () => {
+  beforeEach(() => {
+    quiet();
+    mocks.mintEventPass.mockRejectedValue(new Error("reply lost"));
+  });
+
+  it("succeeds and pushes when the pass was saved", async () => {
+    mocks.eventPassExists.mockResolvedValue(true);
+    expect(await mintEventPassAction(passDay)).toEqual({ success: true });
+    expect(mocks.mintEventPass).toHaveBeenCalledTimes(1);
+    expect(mocks.eventPassExists).toHaveBeenCalledWith(
+      mocks.mintEventPass.mock.calls[0][0].id,
+    );
+    expect(mocks.syncVendorEntitlements).toHaveBeenCalledTimes(1);
+    expect(outcomes()).toEqual(["started", "completed"]);
+  });
+
+  it("says to try again when the pass was not saved", async () => {
+    expect(await mintEventPassAction(passDay)).toEqual({
+      success: false,
+      error: "Could not save that. Try again.",
+    });
+    expect(mocks.mintEventPass).toHaveBeenCalledTimes(1);
+    expect(mocks.syncVendorEntitlements).not.toHaveBeenCalled();
+    expect(outcomes()).toEqual(["started", "failed"]);
+  });
+
+  it("warns against a second mint when the check fails too", async () => {
+    mocks.eventPassExists.mockRejectedValue(new Error("db down"));
+    expect(await mintEventPassAction(passDay)).toEqual({
+      success: false,
+      error:
+        "The pass may have been created. Check the pass list before minting again.",
+    });
+    expect(mocks.mintEventPass).toHaveBeenCalledTimes(1);
+    expect(mocks.syncVendorEntitlements).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).toHaveBeenCalledWith(
+      "/admin/vendors/vendor-1",
+    );
+    expect(console.error).toHaveBeenCalledTimes(2);
+  });
+});
+
 const passInput = { email: "v@x.com", passId: UUID, reason: "Vendor asked" };
 const CLOSED_PASS = {
   success: false,
@@ -907,6 +955,98 @@ describe.each([
     });
     expect(await action(passInput)).toEqual({ success: true });
     expect(outcomes()).toEqual(["started", "completed"]);
+  });
+});
+
+const MAY_HAVE_CHANGED = {
+  success: false,
+  error: "The pass may have changed. Check the pass list before trying again.",
+};
+
+describe.each([
+  [
+    "cancelEventPassAction",
+    cancelEventPassAction,
+    mocks.cancelEventPass,
+    { saved: { status: "cancelled" }, pushes: 1 },
+  ],
+  [
+    "settleEventPassAction",
+    settleEventPassAction,
+    mocks.settleEventPass,
+    { saved: { status: "settled", settledCents: 0 }, pushes: 0 },
+  ],
+])("%s when the write throws", (_name, action, write, { saved, pushes }) => {
+  const readBack = (over: Record<string, unknown>) =>
+    mocks.loadVendorEventPasses
+      .mockResolvedValueOnce([endedPass()])
+      .mockResolvedValueOnce([endedPass(over)]);
+
+  beforeEach(() => {
+    quiet();
+    mocks.loadVendorEventPasses.mockReset();
+    write.mockRejectedValue(new Error("reply lost"));
+  });
+
+  it("succeeds when the pass shows the change was saved", async () => {
+    readBack(saved);
+    expect(await action(passInput)).toEqual({ success: true });
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(mocks.syncVendorEntitlements).toHaveBeenCalledTimes(pushes);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith(
+      "/admin/vendors/vendor-1",
+    );
+    expect(outcomes()).toEqual(["started", "completed"]);
+  });
+
+  it("says to try again when the pass is still active", async () => {
+    readBack({});
+    expect(await action(passInput)).toEqual({
+      success: false,
+      error: "Could not save that. Try again.",
+    });
+    expect(mocks.syncVendorEntitlements).not.toHaveBeenCalled();
+    expect(outcomes()).toEqual(["started", "failed"]);
+  });
+
+  it.each([
+    [
+      "the re-read fails",
+      () =>
+        mocks.loadVendorEventPasses
+          .mockResolvedValueOnce([endedPass()])
+          .mockRejectedValueOnce(new Error("db down")),
+    ],
+    ["the pass is in another state", () => readBack({ status: "expired" })],
+    [
+      "the pass is gone",
+      () =>
+        mocks.loadVendorEventPasses
+          .mockResolvedValueOnce([endedPass()])
+          .mockResolvedValueOnce([]),
+    ],
+  ])("says to check the list when %s", async (_case, arrange) => {
+    arrange();
+    expect(await action(passInput)).toEqual(MAY_HAVE_CHANGED);
+    expect(mocks.syncVendorEntitlements).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).toHaveBeenCalledWith(
+      "/admin/vendors/vendor-1",
+    );
+    expect(console.error).toHaveBeenCalled();
+  });
+});
+
+describe("settleEventPassAction read back with another figure", () => {
+  it("does not claim a settlement it did not make", async () => {
+    quiet();
+    mocks.loadVendorEventPasses
+      .mockReset()
+      .mockResolvedValueOnce([endedPass()])
+      .mockResolvedValueOnce([
+        endedPass({ status: "settled", settledCents: 500 }),
+      ]);
+    mocks.settleEventPass.mockRejectedValue(new Error("reply lost"));
+    expect(await settleEventPassAction(passInput)).toEqual(MAY_HAVE_CHANGED);
   });
 });
 

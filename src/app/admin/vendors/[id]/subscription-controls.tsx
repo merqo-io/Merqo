@@ -1,10 +1,5 @@
 "use client";
-import {
-  AdminActionDialog,
-  formatMoney,
-  InfoTooltip,
-  startOfSgDay,
-} from "@merqo/ui";
+import { AdminActionDialog, formatMoney, InfoTooltip } from "@merqo/ui";
 import { useState } from "react";
 import { toast } from "sonner";
 import { planLabel } from "@/lib/pricing/format";
@@ -20,7 +15,7 @@ import {
 } from "@merqo/ui/primitives";
 import { admin } from "@/lib/admin-manifest";
 import { useAfterClose } from "../../use-after-close";
-import { passDates } from "./format-day";
+import { formatDay, passDates } from "./format-day";
 import { grantSummary } from "./grant-summary";
 import {
   cancelEventPassAction,
@@ -320,8 +315,6 @@ export function RefundEndSubscriptionButton({
   );
 }
 
-const DAY_MS = 86_400_000;
-
 export function MintEventPassForm({
   email,
   today,
@@ -335,12 +328,7 @@ export function MintEventPassForm({
 }) {
   const [startsAt, setStartsAt] = useState(today);
   const closing = useAfterClose(() => {});
-  const dates = startsAt
-    ? passDates(
-        startsAt,
-        startOfSgDay(startsAt).getTime() + durationDays * DAY_MS,
-      )
-    : "";
+  const startDay = startsAt ? formatDay(startsAt) : "";
 
   return (
     <form
@@ -366,7 +354,7 @@ export function MintEventPassForm({
         disabled={startsAt === ""}
         title={`Mint an event pass for ${email}?`}
         description={closing.wrap(
-          `The pass runs ${dates} and ${formatMoney(priceCents)} is recorded as prepaid. Merqo does not collect money, so mint it only once the vendor has paid. This is recorded in the activity log.`,
+          `The pass starts on ${startDay} and runs ${durationDays} days, and ${formatMoney(priceCents)} is recorded as prepaid. Minting collects no money, so mint only once the vendor has paid. This is recorded in the activity log.`,
         )}
         confirmLabel="Mint pass"
         pendingLabel="Minting…"
@@ -422,6 +410,8 @@ export function CancelEventPassButton({
         if (res.success) {
           closing.succeed();
           toast.success(`Cancelled the event pass for ${email}`);
+        } else {
+          toast.error(res.error);
         }
         return res;
       }}
@@ -463,6 +453,8 @@ export function SettleEventPassButton({
           if (res.success) {
             closing.succeed();
             toast.success(`Settled the event pass for ${email}`);
+          } else {
+            toast.error(res.error);
           }
           return res;
         }}
@@ -471,7 +463,7 @@ export function SettleEventPassButton({
         <InfoTooltip
           trigger="tap"
           ariaLabel="Why settle is disabled"
-          content="Usage could not be loaded, so the top-up cannot be worked out."
+          content="Usage could not be loaded, so settling is paused. Reload the page to try again."
         />
       )}
     </span>

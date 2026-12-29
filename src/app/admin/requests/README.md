@@ -38,7 +38,8 @@ The request status badge is the shared `Badge` from `@merqo/ui/primitives`.
 
 The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`.
 
-The decline button is a red outline button, 44px high.
+The decline button is a red outline button, 44px high. A refusal shows in the
+dialog and as a toast, since the row can leave the page with its dialog.
 
 - `page.tsx` pages the pending requests through `PagedList`.
 

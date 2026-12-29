@@ -37,6 +37,8 @@ export function DeclineButton({
         if (res.success) {
           closing.succeed();
           toast.success(`Declined the request from ${email}`);
+        } else {
+          toast.error(res.error);
         }
         return res;
       }}

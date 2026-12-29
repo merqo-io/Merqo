@@ -25,6 +25,9 @@ import { syncVendorEntitlements } from "@/lib/entitlements/push";
 import {
   afterCommit,
   cancelSuperseded,
+  OLD_PLAN_PROBLEMS,
+  failedMint,
+  failedPassWrite,
   refresh,
   resolveRequest,
   writeFailure,
@@ -121,20 +124,6 @@ async function quoteGrant(
   if (priceCents === null) return { error: "That plan is not on sale." };
   return { founder, priceCents };
 }
-
-// What staff are told, and the audit detail, when the old plan may still be open.
-const OLD_PLAN_PROBLEMS = {
-  left_open: {
-    warning:
-      "Plan saved, but the old plan was not cancelled. Cancel it from the list.",
-    detail: { old_plan_still_open: true },
-  },
-  unconfirmed: {
-    warning:
-      "Plan saved, but we could not confirm whether an old plan is still open. Check the list and cancel it if so.",
-    detail: { old_plan_unconfirmed: true },
-  },
-};
 
 /** `warning` marks a grant that was saved but may have left the old plan open.
  *  It is a success, so nobody grants a second time. */
@@ -379,7 +368,8 @@ export async function mintEventPassAction(
           createdBy: actorId,
         });
       } catch (err) {
-        return writeFailure("mintEventPassAction", err);
+        const failure = await failedMint(err, vendor.id, passId);
+        if (failure) return failure;
       }
       await afterCommit(vendor);
       return { success: true };
@@ -423,7 +413,13 @@ export async function cancelEventPassAction(
           return { success: false, error: PASS_CLOSED };
         }
       } catch (err) {
-        return writeFailure("cancelEventPassAction", err);
+        const failure = await failedPassWrite(
+          "cancelEventPassAction",
+          err,
+          { vendorId: vendor.id, passId: data.passId },
+          (p) => p.status === "cancelled",
+        );
+        if (failure) return failure;
       }
       await afterCommit(vendor);
       return { success: true };
@@ -486,7 +482,13 @@ export async function settleEventPassAction(
         });
         if (!settled) return { success: false, error: PASS_CLOSED };
       } catch (err) {
-        return writeFailure("settleEventPassAction", err);
+        const failure = await failedPassWrite(
+          "settleEventPassAction",
+          err,
+          { vendorId, passId: data.passId },
+          (p) => p.status === "settled" && p.settledCents === cents,
+        );
+        if (failure) return failure;
       }
       refresh(`/admin/vendors/${vendorId}`);
       return { success: true };

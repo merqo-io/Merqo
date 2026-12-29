@@ -4,8 +4,10 @@ import {
   FounderCapError,
   FounderClosedError,
   endSubscriptionNow,
+  loadVendorEventPasses,
   loadVendorSubscriptions,
 } from "@/lib/entitlements/store";
+import { eventPassExists } from "@/lib/plan-orders/store";
 import { syncVendorEntitlements } from "@/lib/entitlements/push";
 import { closeRequest, getPendingRequest } from "@/lib/subscription-requests";
 
@@ -24,6 +26,58 @@ export function writeFailure(
   }
   console.error(`${action} failed`, err);
   return { success: false, error: GENERIC_ERROR };
+}
+
+const MINT_UNKNOWN =
+  "The pass may have been created. Check the pass list before minting again.";
+const PASS_UNKNOWN =
+  "The pass may have changed. Check the pass list before trying again.";
+
+/** An insert that threw may still have committed, and a second mint is a second
+ *  pass. Null means the pass is saved. */
+export async function failedMint(
+  err: unknown,
+  vendorId: string,
+  passId: string,
+): Promise<{ success: false; error: string } | null> {
+  try {
+    if (!(await eventPassExists(passId))) {
+      return writeFailure("mintEventPassAction", err);
+    }
+  } catch (readErr) {
+    console.error("mintEventPassAction failed", err);
+    console.error("mintEventPassAction: could not read the pass", readErr);
+    refresh(`/admin/vendors/${vendorId}`);
+    return { success: false, error: MINT_UNKNOWN };
+  }
+  console.error("mintEventPassAction: saved despite an error", err);
+  return null;
+}
+
+/** A write that threw may still have committed, so the pass is read back before
+ *  staff are told anything. Null means the change is saved. */
+export async function failedPassWrite(
+  action: string,
+  err: unknown,
+  { vendorId, passId }: { vendorId: string; passId: string },
+  saved: (pass: { status: string; settledCents: number | null }) => boolean,
+): Promise<{ success: false; error: string } | null> {
+  try {
+    const pass = (await loadVendorEventPasses(vendorId)).find(
+      (p) => p.id === passId,
+    );
+    if (pass && saved(pass)) {
+      console.error(`${action}: saved despite an error`, err);
+      return null;
+    }
+    if (pass?.status === "active") return writeFailure(action, err);
+    console.error(`${action} failed, pass state unexpected`, err);
+  } catch (readErr) {
+    console.error(`${action} failed`, err);
+    console.error(`${action}: could not read the pass back`, readErr);
+  }
+  refresh(`/admin/vendors/${vendorId}`);
+  return { success: false, error: PASS_UNKNOWN };
 }
 
 /** Mark the request this change answers as resolved, if it is still open. The
@@ -88,6 +142,20 @@ export async function cancelSuperseded(
   }
   return "closed";
 }
+
+// What staff are told, and the audit detail, when the old plan may still be open.
+export const OLD_PLAN_PROBLEMS = {
+  left_open: {
+    warning:
+      "Plan saved, but the old plan was not cancelled. Cancel it from the list.",
+    detail: { old_plan_still_open: true },
+  },
+  unconfirmed: {
+    warning:
+      "Plan saved, but we could not confirm whether an old plan is still open. Check the list and cancel it if so.",
+    detail: { old_plan_unconfirmed: true },
+  },
+};
 
 export function refresh(...paths: string[]): void {
   try {

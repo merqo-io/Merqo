@@ -317,12 +317,14 @@ describe("mint an event pass", () => {
     const dialog = await openDialog("Mint event pass");
     for (const line of [
       "Mint an event pass for v@x.com?",
-      "1 Dec 2026 to 4 Dec 2026",
+      "The pass starts on 1 Dec 2026 and runs 3 days",
       "S$14.00 is recorded as prepaid",
-      "Merqo does not collect money",
+      "Minting collects no money, so mint only once the vendor has paid.",
     ]) {
       expect(dialog).toHaveTextContent(line);
     }
+    // The end is exclusive, so naming it would name a day not covered.
+    expect(dialog).not.toHaveTextContent("4 Dec 2026");
     expect(actions.mintEventPassAction).not.toHaveBeenCalled();
     await press(dialog, "Cancel");
     await gone();
@@ -522,6 +524,57 @@ describe.each([
       within(await openDialog(trigger)).getByLabelText("Reason"),
     ).toHaveValue("");
   });
+});
+
+it.each([
+  ["cancel", "Cancel pass", "Cancel this pass", actions.cancelEventPassAction],
+  ["settle", "Mark settled", "Record and close", actions.settleEventPassAction],
+])(
+  "keeps a %s refusal on screen after the row leaves the page",
+  async (_name, trigger, confirm, action) => {
+    action.mockResolvedValueOnce({ success: false, error: "Already closed." });
+    const { rerender } = render(
+      trigger === "Cancel pass" ? (
+        <CancelEventPassButton {...passProps} prepaidCents={1400} />
+      ) : (
+        <SettleEventPassButton
+          {...passProps}
+          prepaidCents={1400}
+          disabled={false}
+          topUpCents={0}
+        />
+      ),
+    );
+    const dialog = await openDialog(trigger);
+    await userEvent.type(within(dialog).getByLabelText("Reason"), "by phone");
+    await press(dialog, confirm);
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Already closed."),
+    );
+    rerender(<></>);
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.success).not.toHaveBeenCalled();
+  },
+);
+
+it("explains by touch why settling is paused", async () => {
+  render(
+    <SettleEventPassButton
+      {...passProps}
+      prepaidCents={1400}
+      disabled
+      topUpCents={null}
+    />,
+  );
+  await userEvent.pointer({
+    keys: "[TouchA]",
+    target: screen.getByRole("button", { name: "Why settle is disabled" }),
+  });
+  expect(
+    await screen.findAllByText(
+      "Usage could not be loaded, so settling is paused. Reload the page to try again.",
+    ),
+  ).not.toHaveLength(0);
 });
 
 it("says nothing is due when the prepaid amount covers the pass", async () => {

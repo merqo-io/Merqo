@@ -62,6 +62,22 @@ describe("DeclineButton", () => {
     });
   });
 
+  it("keeps a refusal on screen after the row leaves the page", async () => {
+    actions.declineRequestAction.mockResolvedValue({
+      success: false,
+      error: "That request is already closed.",
+    });
+    const { rerender } = render(button);
+    await press(await openByTouch(), "Decline");
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "That request is already closed.",
+      ),
+    );
+    rerender(<></>);
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
   it("shows a refusal in the dialog", async () => {
     actions.declineRequestAction.mockResolvedValue({
       success: false,
