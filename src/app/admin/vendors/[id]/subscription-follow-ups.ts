@@ -31,23 +31,38 @@ export async function resolveRequest(
 
 /** Close the vendor's other active subscriptions so a plan change replaces
  *  the old plan instead of stacking on it. Part of the grant rather than a
- *  staff click of its own, so these rows are written without a reason. */
+ *  staff click of its own, so these rows are written without a reason.
+ *  "unconfirmed" means the list could not be read, so there may be no old plan
+ *  at all. The ids are logged in case the audit row cannot be saved. */
 export async function cancelSuperseded(
   adminId: string,
   vendorId: string,
   email: string,
   keepId: string,
-): Promise<void> {
-  const subs = await loadVendorSubscriptions(vendorId);
-  for (const sub of subs) {
-    if (sub.id === keepId || sub.status !== "active") continue;
-    if (await endSubscriptionNow(vendorId, sub.id)) {
-      await recordAudit(adminId, "merqo.subscription.cancel", sub.id, {
-        email,
-        replaced_by: keepId,
-      });
-    }
+): Promise<"closed" | "left_open" | "unconfirmed"> {
+  const ids = { vendorId, subscriptionId: keepId };
+  let subs: Awaited<ReturnType<typeof loadVendorSubscriptions>>;
+  try {
+    subs = await loadVendorSubscriptions(vendorId);
+  } catch (err) {
+    console.error("cancelSuperseded: could not read old plans", ids, err);
+    return "unconfirmed";
   }
+  try {
+    for (const sub of subs) {
+      if (sub.id === keepId || sub.status !== "active") continue;
+      if (await endSubscriptionNow(vendorId, sub.id)) {
+        await recordAudit(adminId, "merqo.subscription.cancel", sub.id, {
+          email,
+          replaced_by: keepId,
+        });
+      }
+    }
+  } catch (err) {
+    console.error("cancelSuperseded: old plan not closed", ids, err);
+    return "left_open";
+  }
+  return "closed";
 }
 
 export function refresh(...paths: string[]): void {

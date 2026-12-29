@@ -193,9 +193,12 @@ describe("grantSubscriptionAction", () => {
     expect(mocks.syncVendorEntitlements).toHaveBeenCalledTimes(1);
   });
 
-  it("reports a saved grant with a warning when the old plan stays open", async () => {
-    quiet();
-    mocks.loadVendorSubscriptions.mockRejectedValue(new Error("db down"));
+  it("warns that the old plan is still open when closing it fails", async () => {
+    const log = quiet();
+    mocks.loadVendorSubscriptions.mockResolvedValue([
+      { id: "old-1", status: "active" },
+    ]);
+    mocks.endSubscriptionNow.mockRejectedValue(new Error("db down"));
     expect(await grantSubscriptionAction(grant)).toEqual({
       success: true,
       warning:
@@ -212,8 +215,49 @@ describe("grantSubscriptionAction", () => {
         old_plan_still_open: true,
       },
     );
+    expect(log).toHaveBeenCalledWith(
+      expect.any(String),
+      { vendorId: "vendor-1", subscriptionId: "sub-1" },
+      expect.any(Error),
+    );
     expect(mocks.syncVendorEntitlements).toHaveBeenCalledTimes(1);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/admin/requests");
+  });
+
+  it("says the old plan could not be confirmed when the list cannot be read", async () => {
+    const log = quiet();
+    mocks.loadVendorSubscriptions.mockRejectedValue(new Error("db down"));
+    expect(await grantSubscriptionAction(grant)).toEqual({
+      success: true,
+      warning:
+        "Plan saved, but we could not confirm whether an old plan is still open. Check the list and cancel it if so.",
+    });
+    expect(outcomes()).toEqual(["started", "completed"]);
+    expect(mocks.recordAudit).toHaveBeenCalledWith(
+      "admin-1",
+      "merqo.subscription.grant",
+      "vendor-1",
+      {
+        email: "vendor@business.sg",
+        subscription_id: "sub-1",
+        old_plan_unconfirmed: true,
+      },
+    );
+    expect(log).toHaveBeenCalledWith(
+      expect.any(String),
+      { vendorId: "vendor-1", subscriptionId: "sub-1" },
+      expect.any(Error),
+    );
+    expect(mocks.syncVendorEntitlements).toHaveBeenCalledTimes(1);
+  });
+
+  it("warns about nothing when there is no old plan", async () => {
+    mocks.loadVendorSubscriptions.mockResolvedValue([
+      { id: "sub-1", status: "active" },
+    ]);
+    expect(await grantSubscriptionAction(grant)).toEqual({ success: true });
+    expect(mocks.endSubscriptionNow).not.toHaveBeenCalled();
+    expect(mocks.recordAudit).not.toHaveBeenCalled();
   });
 
   it.each([

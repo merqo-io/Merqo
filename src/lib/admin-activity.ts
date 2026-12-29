@@ -105,6 +105,7 @@ const SUMMARY: [string, string, (value: Json) => string | null][] = [
   ["founder", "Founder price", yesNo],
   ["scheduled_change_applied", "Scheduled change applied", yesNo],
   ["old_plan_still_open", "Old plan still open", yesNo],
+  ["old_plan_unconfirmed", "Old plan status unconfirmed", yesNo],
 ];
 
 function summarise(detail: Detail): string {

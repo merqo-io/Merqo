@@ -659,4 +659,21 @@ describe("listActivity, payment and subscription capabilities", () => {
 
     expect(result?.rows[0].detail).toBe("Old plan still open: yes");
   });
+
+  it("says when a grant could not confirm the old plan", async () => {
+    answer({
+      data: [
+        row({
+          action: "merqo.subscription.grant",
+          detail: { old_plan_unconfirmed: true },
+        }),
+      ],
+      count: 1,
+      error: null,
+    });
+
+    const result = await listActivity(STATE, SHOWN);
+
+    expect(result?.rows[0].detail).toBe("Old plan status unconfirmed: yes");
+  });
 });

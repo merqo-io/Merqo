@@ -146,11 +146,22 @@ function writeFailure(
   return { success: false, error: GENERIC_ERROR };
 }
 
-const OLD_PLAN_OPEN =
-  "Plan saved, but the old plan was not cancelled. Cancel it from the list.";
+// What staff are told, and the audit detail, when the old plan may still be open.
+const OLD_PLAN_PROBLEMS = {
+  left_open: {
+    warning:
+      "Plan saved, but the old plan was not cancelled. Cancel it from the list.",
+    detail: { old_plan_still_open: true },
+  },
+  unconfirmed: {
+    warning:
+      "Plan saved, but we could not confirm whether an old plan is still open. Check the list and cancel it if so.",
+    detail: { old_plan_unconfirmed: true },
+  },
+};
 
-/** `warning` marks a grant that was saved but left the old plan open. It is a
- *  success, so nobody grants a second time. */
+/** `warning` marks a grant that was saved but may have left the old plan open.
+ *  It is a success, so nobody grants a second time. */
 export async function grantSubscriptionAction(
   input: z.input<typeof grantSchema>,
 ): Promise<ActionResult<{ warning?: string }>> {
@@ -219,32 +230,31 @@ export async function grantSubscriptionAction(
       } catch (err) {
         return writeFailure("grantSubscriptionAction", err);
       }
-      let replaced = true;
+      let problem:
+        (typeof OLD_PLAN_PROBLEMS)["left_open" | "unconfirmed"] | null = null;
       if (data.replaceCurrent || applied) {
-        try {
-          await cancelSuperseded(
-            actorId,
-            vendor.id,
-            data.email,
-            subscriptionId,
-          );
-        } catch (err) {
-          console.error("cancelSuperseded failed", err);
-          replaced = false;
+        const outcome = await cancelSuperseded(
+          actorId,
+          vendor.id,
+          data.email,
+          subscriptionId,
+        );
+        if (outcome !== "closed") {
+          problem = OLD_PLAN_PROBLEMS[outcome];
           // The runner's detail is fixed before the write, so this needs a row
           // of its own.
           await recordAudit(actorId, "merqo.subscription.grant", vendor.id, {
             email: data.email,
             subscription_id: subscriptionId,
-            old_plan_still_open: true,
+            ...problem.detail,
           });
         }
       }
       await resolveRequest(actorId, vendor, data.requestId, subscriptionId);
       await afterCommit(vendor);
-      return replaced
-        ? { success: true }
-        : { success: true, warning: OLD_PLAN_OPEN };
+      return problem
+        ? { success: true, warning: problem.warning }
+        : { success: true };
     },
   );
 }
