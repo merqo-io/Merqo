@@ -12,7 +12,7 @@ import {
 } from "@/lib/support";
 import { fetchProductMetrics, type MetricsResult } from "@/lib/metrics-client";
 import { summarizeOverview, type OverviewTotals } from "@/lib/overview";
-import { classifyHealth, countHealth } from "@/lib/health";
+import { classifyHealth, countHealth, type HealthStatus } from "@/lib/health";
 import { onboardingFunnel } from "@/lib/funnel";
 import { computeTrend, type Trend } from "@/lib/format";
 import { getTenantHealth, type TenantHealthRow } from "@/lib/tenant-health";
@@ -116,7 +116,7 @@ function ProductPanel({
   products: RegistryRow[] | null;
   results: MetricsResult[];
   pushOnly: RegistryRow[];
-  pushOnlyResults: MetricsResult[];
+  pushOnlyResults: (MetricsResult | null)[];
 }) {
   if (!products) {
     return <EmptyState role="alert" title="Could not load the products." />;
@@ -131,21 +131,37 @@ function ProductPanel({
   }
   // eslint-disable-next-line react-hooks/purity -- the wall clock is read once per request on purpose
   const now = Date.now();
-  const counts = countHealth(results.map((r) => classifyHealth(r, now)));
+  const statuses = results.map((r) => classifyHealth(r, now));
+  const counts = countHealth(statuses);
+  const extra = pushOnly.map((product, i) => {
+    const result = pushOnlyResults[i];
+    return {
+      product,
+      result,
+      status: result && classifyHealth(result, now),
+    };
+  });
+  const extraNames = (status: HealthStatus | null) =>
+    extra.filter((k) => k.status === status).map((k) => k.product.name);
   return (
     <div className="space-y-4">
       <StatusBanner
         reporting={counts.reporting}
         lagging={counts.lagging}
         down={counts.down}
+        unavailable={[
+          ...products
+            .filter((_, i) => statuses[i] === "down")
+            .map((product) => product.name),
+          ...extraNames("down"),
+        ]}
+        pushOnlyLagging={extraNames("lagging")}
+        notConnected={extraNames(null)}
       />
       <ProductGrid
         tiles={[
           ...products.map((product, i) => ({ product, result: results[i] })),
-          ...pushOnly.map((product, i) => ({
-            product,
-            result: pushOnlyResults[i],
-          })),
+          ...extra,
         ]}
         now={now}
       />
@@ -192,7 +208,7 @@ export default async function AdminOverviewPage() {
     orNull("vendor grants", listVendorGrants()),
     orNull("support messages", listOpenSupportMessages()),
   ]);
-  // Push-only kits (PrintKit) get a card but stay out of the banner and totals so the counts match /admin/products.
+  // Push-only kits (PrintKit) get a card but stay out of the counts and totals so they match /admin/products.
   const pushOnlyRead = await orNull(
     "push-only registry",
     listPushOnlyProducts(),
@@ -201,7 +217,10 @@ export default async function AdminOverviewPage() {
   // Metrics run before tenant health: their fan-out of per-vendor kit calls would otherwise inflate durationMs past LAGGING_MS and flag healthy kits as lagging.
   const [results, pushOnlyResults] = await Promise.all([
     Promise.all((products ?? []).map((p) => fetchProductMetrics(p))),
-    Promise.all(pushOnly.map((p) => fetchProductMetrics(p))),
+    // Without a metrics URL a push-only kit was never connected, which is not an outage. A live kit without one is misconfigured and stays down.
+    Promise.all(
+      pushOnly.map((p) => (p.metrics_url ? fetchProductMetrics(p) : null)),
+    ),
   ]);
   const tenantHealth = await readTenantHealth(products, grants);
   const totals = summarizeOverview(results);
