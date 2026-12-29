@@ -48,7 +48,12 @@ const VENDOR_TARGET = new Set([
   "view_vendor",
 ]);
 // Their target and `detail.email` name a colleague, not a vendor.
-const TEAM_ACTIONS = new Set(["add_team_member", "remove_team_member"]);
+const TEAM_ACTIONS = new Set([
+  "add_team_member",
+  "remove_team_member",
+  "merqo.team.add",
+  "merqo.team.remove",
+]);
 
 // `guid`: any id Postgres would hold, and nothing that could extend a filter.
 const isUuid = (value: unknown): value is string =>

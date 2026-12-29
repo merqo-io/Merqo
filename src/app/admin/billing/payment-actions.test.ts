@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   requireMerqoTeam: vi.fn(),
-  recordAudit: vi.fn(),
   findVendorId: vi.fn(),
   setRevenueConfig: vi.fn(),
   insertPayment: vi.fn(),
@@ -12,7 +11,6 @@ const mocks = vi.hoisted(() => ({
   insertAudit: vi.fn(),
 }));
 vi.mock("@/lib/team", () => ({ requireMerqoTeam: mocks.requireMerqoTeam }));
-vi.mock("@/lib/admin", () => ({ recordAudit: mocks.recordAudit }));
 vi.mock("@/lib/entitlements/store", () => ({
   findVendorId: mocks.findVendorId,
 }));
@@ -62,6 +60,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   mocks.requireMerqoTeam.mockResolvedValue({ user: { id: "admin-1" } });
   mocks.insertAudit.mockResolvedValue({ error: null });
+  mocks.setRevenueConfig.mockResolvedValue(undefined);
   mocks.insertPayment.mockResolvedValue(undefined);
   mocks.deletePayment.mockResolvedValue(undefined);
   mocks.revalidatePath.mockReset();
@@ -91,49 +90,99 @@ describe("auth", () => {
 });
 
 describe("setRevenueCapAction", () => {
-  it("stores the cap in cents and audits without the amount", async () => {
-    expect(
-      await setRevenueCapAction({ cap: "1234.56", windowStart: "2026-02-01" }),
-    ).toEqual({ success: true });
+  const save = (
+    over: { cap?: string; windowStart?: string; reason?: string } = {},
+  ) =>
+    setRevenueCapAction({
+      cap: "1234.56",
+      windowStart: "2026-02-01",
+      reason: "Threshold",
+      ...over,
+    });
+  const outcomes = () => auditRows().map((r) => r.detail.outcome);
+  const FAILED = { success: false, error: "Could not save that. Try again." };
+
+  it("stores the cap in cents between two rows without the amount", async () => {
+    mocks.setRevenueConfig.mockImplementation(() => {
+      expect(outcomes()).toEqual(["started"]);
+      return Promise.resolve();
+    });
+
+    expect(await save()).toEqual({ success: true });
+
     expect(mocks.setRevenueConfig).toHaveBeenCalledWith({
       capCents: 123456,
       windowStart: "2026-02-01",
     });
-    expect(mocks.recordAudit).toHaveBeenCalledWith(
-      "admin-1",
-      "set_revenue_cap",
-      null,
-      { cap_set: true, window_start: "2026-02-01" },
-    );
+    expect(outcomes()).toEqual(["started", "completed"]);
+    expect(auditRows()[0]).toMatchObject({
+      action: "merqo.billing.set-revenue-cap",
+      target_id: null,
+      detail: {
+        cap_set: true,
+        window_start: "2026-02-01",
+        reason: "Threshold",
+      },
+    });
+    expect(JSON.stringify(auditRows())).not.toContain("1234");
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/admin/billing");
   });
 
   it("clears the cap and window with empty values", async () => {
-    await setRevenueCapAction({ cap: "", windowStart: "" });
+    await save({ cap: "", windowStart: "" });
     expect(mocks.setRevenueConfig).toHaveBeenCalledWith({
       capCents: null,
       windowStart: null,
+    });
+    expect(auditRows()[0].detail).toMatchObject({
+      cap_set: false,
+      window_start: null,
     });
   });
 
   it("rejects a zero, malformed or oversized cap and a bad date", async () => {
     for (const input of [
-      { cap: "0", windowStart: "" },
-      { cap: "1.234", windowStart: "" },
-      { cap: "99999999999", windowStart: "" },
-      { cap: "5", windowStart: "2026-02-31" },
+      { cap: "0" },
+      { cap: "1.234" },
+      { cap: "99999999999" },
+      { windowStart: "2026-02-31" },
     ]) {
-      expect((await setRevenueCapAction(input)).success).toBe(false);
+      expect((await save(input)).success).toBe(false);
     }
+    expect(mocks.setRevenueConfig).not.toHaveBeenCalled();
+    expect(auditRows()).toEqual([]);
+  });
+
+  it("needs a reason", async () => {
+    expect(await save({ reason: " " })).toEqual({
+      success: false,
+      error: "Enter a reason for this action.",
+    });
+    expect(mocks.setRevenueConfig).not.toHaveBeenCalled();
+    expect(auditRows()).toEqual([]);
+  });
+
+  it("does not call the store when the started row cannot be saved", async () => {
+    mocks.insertAudit.mockResolvedValue({ error: { message: "down" } });
+
+    expect((await save()).success).toBe(false);
     expect(mocks.setRevenueConfig).not.toHaveBeenCalled();
   });
 
   it("reports a write failure", async () => {
     mocks.setRevenueConfig.mockRejectedValue(new Error("db"));
-    expect(await setRevenueCapAction({ cap: "5", windowStart: "" })).toEqual({
-      success: false,
-      error: "Could not save that. Try again.",
+
+    expect(await save()).toEqual(FAILED);
+    expect(outcomes()).toEqual(["started", "failed"]);
+  });
+
+  it("stays a success when the refresh after the write throws", async () => {
+    mocks.revalidatePath.mockImplementation(() => {
+      throw new Error("cache");
     });
+
+    expect(await save()).toEqual({ success: true });
+    expect(outcomes()).toEqual(["started", "completed"]);
   });
 });
 
@@ -159,7 +208,6 @@ describe("recordPaymentAction", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith(
       "/admin/vendors/vendor-1",
     );
-    expect(mocks.recordAudit).not.toHaveBeenCalled();
   });
 
   it("logs a started and a completed row around the write", async () => {
@@ -267,7 +315,6 @@ describe("deletePaymentAction", () => {
       ...started.detail,
       outcome: "completed",
     });
-    expect(mocks.recordAudit).not.toHaveBeenCalled();
     expect(mocks.revalidatePath).toHaveBeenCalledWith(
       "/admin/vendors/vendor-1",
     );

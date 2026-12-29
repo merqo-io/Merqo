@@ -85,8 +85,9 @@ describe("Save and re-check", () => {
       renderControls(typed);
       expect(button("Save and re-check")).toBeDisabled();
       expect(button("Override and start trial")).toBeDisabled();
+      expect(button("Check first order")).toBeDisabled();
       expect(screen.getByLabelText("PayNow / UEN")).toHaveAccessibleDescription(
-        "Enter 8 to 12 letters or digits to save, or clear the field to override without one.",
+        "Enter 8 to 12 letters or digits to save, or clear the field to check or override without one.",
       );
     },
   );

@@ -23,6 +23,16 @@ export const admin = defineAdmin({
       strictAudit: true,
     },
     "merqo.payment.delete": { label: "Delete payment", risk: "severe" },
+    "merqo.billing.set-opens-at": {
+      label: "Set billing opening date",
+      risk: "medium",
+    },
+    "merqo.billing.set-revenue-cap": {
+      label: "Set revenue cap",
+      risk: "high",
+    },
+    "merqo.team.add": { label: "Add team member", risk: "high" },
+    "merqo.team.remove": { label: "Remove team member", risk: "high" },
     "merqo.subscription.grant": {
       label: "Grant subscription",
       risk: "medium",
@@ -155,6 +165,10 @@ export const ACTION_ALIASES: Partial<Record<string, string>> = {
   resolve_support_message: "merqo.support.resolve",
   record_payment: "merqo.payment.record",
   delete_payment: "merqo.payment.delete",
+  set_billing_opens_at: "merqo.billing.set-opens-at",
+  set_revenue_cap: "merqo.billing.set-revenue-cap",
+  add_team_member: "merqo.team.add",
+  remove_team_member: "merqo.team.remove",
   grant_subscription: "merqo.subscription.grant",
   cancel_subscription: "merqo.subscription.cancel",
   refund_end_subscription: "merqo.subscription.refund-end",

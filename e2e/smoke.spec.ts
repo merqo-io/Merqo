@@ -206,12 +206,15 @@ test.describe("authed areas", () => {
 
     await page.getByPlaceholder("person@merqo.io").fill(ADDABLE_EMAIL);
     await page.getByRole("button", { name: "Add member" }).click();
+    await page.getByRole("alertdialog").getByLabel("Reason").fill("e2e add");
+    await confirmDialog(page, "Add member");
     await expect(memberRow).toBeVisible();
 
-    const removeButton = page.getByRole("button", {
-      name: `Remove ${ADDABLE_EMAIL} from the team`,
-    });
-    await removeButton.click();
+    await page
+      .getByRole("group", { name: `Remove ${ADDABLE_EMAIL} from the team` })
+      .getByRole("button", { name: "Remove" })
+      .click();
+    await page.getByRole("alertdialog").getByLabel("Reason").fill("e2e remove");
     await confirmDialog(page, "Remove");
     await expect(memberRow).toHaveCount(0);
   });
