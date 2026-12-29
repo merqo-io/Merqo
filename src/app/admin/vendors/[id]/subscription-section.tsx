@@ -1,7 +1,7 @@
 import { ElevatedCard, EmptyState, Section, formatMoney } from "@merqo/ui";
 import { subscriptionPhase } from "@/lib/entitlements/lifecycle";
 import { KITS } from "@/lib/kits";
-import { formatDay } from "./format-day";
+import { formatDay, passDates } from "./format-day";
 import { planLabel } from "@/lib/pricing/format";
 import {
   statusLabel,
@@ -106,6 +106,9 @@ function PassUsageLine({
           <SettleEventPassButton
             email={email}
             passId={pass.id}
+            startsAt={pass.startsAt}
+            endsAt={pass.endsAt}
+            prepaidCents={pass.prepaidCents}
             disabled
             topUpCents={null}
           />
@@ -132,6 +135,9 @@ function PassUsageLine({
       <SettleEventPassButton
         email={email}
         passId={pass.id}
+        startsAt={pass.startsAt}
+        endsAt={pass.endsAt}
+        prepaidCents={pass.prepaidCents}
         disabled={false}
         topUpCents={topUp}
       />
@@ -256,14 +262,20 @@ export function subscriptionPanels({
       className="flex flex-wrap items-center justify-between gap-2 p-3.5"
     >
       <p className="flex flex-wrap items-center gap-2 text-sm">
-        {day(p.startsAt)} to {day(p.endsAt)}
+        {passDates(p.startsAt, p.endsAt)}
         <StateBadge tone={statusTone(p.status)} label={statusLabel(p.status)} />
         <span className="text-xs text-muted-foreground">
           {formatMoney(p.prepaidCents)} prepaid
         </span>
       </p>
       {p.status === "active" && (
-        <CancelEventPassButton email={email} passId={p.id} />
+        <CancelEventPassButton
+          email={email}
+          passId={p.id}
+          startsAt={p.startsAt}
+          endsAt={p.endsAt}
+          prepaidCents={p.prepaidCents}
+        />
       )}
       <PassUsageLine
         pass={p}

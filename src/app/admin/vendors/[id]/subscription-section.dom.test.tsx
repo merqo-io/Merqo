@@ -75,9 +75,7 @@ describe("event pass settle view", () => {
         "150 cups, total S$14.00, S$14.00 prepaid, top-up due S$0.00",
       ),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /event pass for v@x.com settled/ }),
-    ).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Mark settled" })).toBeEnabled();
   });
 
   it("keeps the flat price however many cups were sold", () => {
@@ -90,9 +88,7 @@ describe("event pass settle view", () => {
   it("disables settle and says so when usage is unavailable", () => {
     renderWith([pass()], { "pass-1": { ok: false } });
     expect(screen.getByText(/Usage unavailable/)).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /event pass for v@x.com settled/ }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Mark settled" })).toBeDisabled();
   });
 
   it("shows only running cups while the pass is in progress", () => {
@@ -103,7 +99,7 @@ describe("event pass settle view", () => {
     );
     expect(screen.getByText("42 cups so far")).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /settled/ }),
+      screen.queryByRole("button", { name: "Mark settled" }),
     ).not.toBeInTheDocument();
   });
 
@@ -125,7 +121,7 @@ describe("event pass settle view", () => {
       screen.getByText(/top-up S\$4.00 \(S\$14.00 prepaid\)/),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /settled/ }),
+      screen.queryByRole("button", { name: "Mark settled" }),
     ).not.toBeInTheDocument();
   });
 

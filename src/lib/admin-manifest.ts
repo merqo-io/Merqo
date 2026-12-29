@@ -53,6 +53,21 @@ export const admin = defineAdmin({
       label: "Clear scheduled plan change",
       risk: "medium",
     },
+    "merqo.event-pass.mint": {
+      label: "Mint event pass",
+      risk: "medium",
+      strictAudit: true,
+    },
+    "merqo.event-pass.cancel": { label: "Cancel event pass", risk: "high" },
+    "merqo.event-pass.settle": { label: "Settle event pass", risk: "high" },
+    "merqo.subscription-request.decline": {
+      label: "Decline plan request",
+      risk: "medium",
+    },
+    "merqo.subscription-request.resolve": {
+      label: "Resolve plan request",
+      risk: "medium",
+    },
     "merqo.plan-order.check": { label: "Check plan order", risk: "low" },
     "merqo.plan-order.confirm": {
       label: "Confirm plan order",
@@ -133,6 +148,11 @@ export const ACTION_ALIASES: Partial<Record<string, string>> = {
   upgrade_subscription: "merqo.subscription.upgrade",
   schedule_plan_change: "merqo.subscription.schedule-change",
   clear_scheduled_plan: "merqo.subscription.clear-schedule",
+  mint_event_pass: "merqo.event-pass.mint",
+  cancel_event_pass: "merqo.event-pass.cancel",
+  settle_event_pass: "merqo.event-pass.settle",
+  decline_subscription_request: "merqo.subscription-request.decline",
+  resolve_subscription_request: "merqo.subscription-request.resolve",
   check_plan_order: "merqo.plan-order.check",
   confirm_plan_order: "merqo.plan-order.confirm",
   retry_plan_order_grant: "merqo.plan-order.retry-grant",
