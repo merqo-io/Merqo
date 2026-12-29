@@ -62,9 +62,33 @@ describe("VendorTelegramConnect", () => {
     expect(
       await screen.findByRole("img", { name: /telegram connect qr code/i }),
     ).toHaveAttribute("src", expect.stringContaining("data:image/svg+xml"));
+    expect(screen.getByRole("link", { name: "Open Telegram" })).toHaveAttribute(
+      "href",
+      "https://t.me/MerqoNotifyBot?start=abc123",
+    );
+  });
+
+  it("link made: checking the connection refreshes, then says not connected", async () => {
+    mintVendorTelegramConnectToken.mockResolvedValue({
+      success: true,
+      deepLink: "https://t.me/MerqoNotifyBot?start=abc123",
+      qrSvgMarkup: "<svg />",
+    });
+    const { rerender } = render(<VendorTelegramConnect connected={false} />);
+    fireEvent.click(screen.getByRole("button", { name: /connect telegram/i }));
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Check connection" }),
+    );
+
+    expect(await screen.findByText(/not connected yet/i)).toBeInTheDocument();
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    rerender(<VendorTelegramConnect connected={true} />);
+
     expect(
-      screen.getByRole("link", { name: /t\.me\/MerqoNotifyBot/ }),
-    ).toHaveAttribute("href", "https://t.me/MerqoNotifyBot?start=abc123");
+      screen.getByRole("heading", { name: "Telegram alerts" }),
+    ).toHaveFocus();
   });
 
   it("disconnected: a mint failure toasts a plain error, renders no link", async () => {
