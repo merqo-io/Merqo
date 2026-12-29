@@ -15,6 +15,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The Telegram alerts card on the profile page is one compact card: after opening the link, "Check connection" confirms it without a page reload. Bumped `@merqo/ui` from 0.88.0 to 0.89.0.
 - Each Remove button on the team page is now named for its member to screen readers. A team change that fails refreshes the page, since it may still have been saved. Bumped `@merqo/ui` from 0.87.0 to 0.88.0.
 - Staff confirm saving or clearing the billing open date and the revenue cap, and adding or removing a team member, in a dialog that states what will happen. The cap and team changes need a reason, saved in the Activity log, and log a started row before the change and then completed or failed; if the first cannot be written, nothing changes. Save date and Add member stay off until the field is valid. The team Remove button is large enough to tap. The Activity log records these under new capability names, filed together with the older rows.
 - Fixed: Check first order stays off while the PayNow/UEN field holds an invalid number, and a bad number is no longer reported as a bad email. The message for a newly blocked trial now says the match may be the email, PayNow/UEN or PayNow mobile.

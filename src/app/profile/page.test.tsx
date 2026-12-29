@@ -208,6 +208,8 @@ describe("ProfilePage", () => {
 
     render(await ProfilePage());
 
-    expect(screen.getByText(/telegram connected/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Disconnect" }),
+    ).toBeInTheDocument();
   });
 });

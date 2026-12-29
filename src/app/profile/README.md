@@ -27,7 +27,8 @@ An uncertain network outcome is not proof that a metadata write did not commit.
 `vendor-telegram-actions.ts` mints a vendor link token or disconnects the
 session user's own connection through the service client.
 `vendor-telegram-connect.tsx` adapts action results to the shared Telegram
-section's failure contract and refreshes after disconnect. The page reads the
+section's failure contract, and refreshes after disconnect and when the vendor
+presses "Check connection" once a link is made. The page reads the
 current connection with its own-row session/RLS client and passes it to `ProfileForm`.
 
 The page sets its tab title to "Profile". The page header's way back to `/dashboard` is `@merqo/ui`'s `BackButton`, given `next/link`.
