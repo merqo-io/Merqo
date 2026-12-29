@@ -53,6 +53,22 @@ export const admin = defineAdmin({
       label: "Clear scheduled plan change",
       risk: "medium",
     },
+    "merqo.plan-order.check": { label: "Check plan order", risk: "low" },
+    "merqo.plan-order.confirm": {
+      label: "Confirm plan order",
+      risk: "medium",
+      strictAudit: true,
+    },
+    "merqo.plan-order.retry-grant": {
+      label: "Retry plan order grant",
+      risk: "medium",
+      strictAudit: true,
+    },
+    "merqo.plan-order.cancel": { label: "Cancel plan order", risk: "high" },
+    "merqo.plan-order.close-refunded": {
+      label: "Close plan order as refunded",
+      risk: "high",
+    },
   },
 });
 
@@ -117,6 +133,11 @@ export const ACTION_ALIASES: Partial<Record<string, string>> = {
   upgrade_subscription: "merqo.subscription.upgrade",
   schedule_plan_change: "merqo.subscription.schedule-change",
   clear_scheduled_plan: "merqo.subscription.clear-schedule",
+  check_plan_order: "merqo.plan-order.check",
+  confirm_plan_order: "merqo.plan-order.confirm",
+  retry_plan_order_grant: "merqo.plan-order.retry-grant",
+  cancel_plan_order: "merqo.plan-order.cancel",
+  close_plan_order_as_refunded: "merqo.plan-order.close-refunded",
 };
 
 /** The retired names the Activity filter still offers on their own. */
