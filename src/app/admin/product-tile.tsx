@@ -1,6 +1,6 @@
 import { EmptyState, formatMoney } from "@merqo/ui";
 import { ProductHealthBadge } from "./product-health-badge";
-import { DollarSign, Users } from "lucide-react";
+import { DollarSign, Unplug, Users } from "lucide-react";
 import type { MetricsResult } from "@/lib/metrics-client";
 import { classifyHealth } from "@/lib/health";
 import { computeTrend } from "@/lib/format";
@@ -16,21 +16,49 @@ const UNREACHABLE_LABEL: Record<
   unreachable: "Unavailable",
 };
 
+function TileName({ name }: { name: string }) {
+  return (
+    <h3 className="min-w-0 font-display text-lg font-bold wrap-anywhere">
+      {name}
+    </h3>
+  );
+}
+
 export function ProductTile({
   name,
   result,
   now,
 }: {
   name: string;
-  result: MetricsResult;
+  /** `null` when the kit is deliberately not connected, so nothing was asked. */
+  result: MetricsResult | null;
   now: number;
 }) {
+  if (result === null) {
+    return (
+      <div className="rounded-xl border border-dashed p-5">
+        <div className="flex items-center justify-between gap-3">
+          <TileName name={name} />
+          <Badge variant="outline" className="shrink-0 gap-1.5">
+            <Unplug aria-hidden className="size-3.5" />
+            Not connected
+          </Badge>
+        </div>
+        <EmptyState
+          size="compact"
+          title="No metrics to show"
+          description="This kit does not send metrics to the hub."
+        />
+      </div>
+    );
+  }
+
   if (!result.ok) {
     const label = UNREACHABLE_LABEL[result.reason];
     return (
       <div className="rounded-xl border border-dashed p-5">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="font-display text-lg font-bold">{name}</h3>
+          <TileName name={name} />
           <Badge variant="soft-destructive">{label}</Badge>
         </div>
         <EmptyState
@@ -55,7 +83,7 @@ export function ProductTile({
     // secondary treatment — a listing tile, not the vendor's own active kit
     <div className="rounded-xl border bg-secondary/30 p-5">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="font-display text-lg font-bold">{name}</h3>
+        <TileName name={name} />
         <ProductHealthBadge status={status} />
       </div>
 

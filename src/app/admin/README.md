@@ -54,9 +54,15 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
   the overview grid: health badge (reporting/lagging/down), revenue/active-
   vendor figures, and GMV/signups/pro-vendor/orders chips with a 7d trend
   arrow labelled "vs prior 7d"; renders an "Unavailable"/"Auth error"/"Bad response" placeholder when
-  `result.ok` is false.
-- `status-banner.tsx` — `StatusBanner({ reporting, lagging, down })`. Single-
-  line, color-coded, icon-led summary of ecosystem-wide product health. The
+  `result.ok` is false, and a neutral "Not connected" card when `result` is
+  `null` (a kit that does not send metrics to the hub).
+- `status-banner.tsx` — `StatusBanner({ reporting, lagging, down,
+unavailable, pushOnlyLagging, notConnected })`. Single-line, color-coded,
+  icon-led summary of ecosystem-wide product health. The counts cover live
+  kits; the name lists cover everything with a card. Any name in `unavailable`
+  turns it red, any lagging kit turns it gold, and `notConnected` kits are
+  named in the healthy line ("All 5 connected products reporting. PrintKit does
+  not send metrics."). The
   lagging state uses `text-gold-text`, not `gold-foreground` (navy, for solid
   gold only), so it stays readable on the gold tint in dark mode.
 - `support-message-row.tsx` — `SupportMessageRow({ message })`. One row in the

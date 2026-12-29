@@ -17,7 +17,10 @@ The `/admin` page. The route group keeps its skeleton, which is titled
   counts are shortcuts. A failed read shows as an error or "Unavailable", never
   as zero. It fetches kit metrics before tenant health so the per-vendor kit
   calls cannot inflate metric latency and mark healthy kits lagging; push-only
-  kits get a card but stay out of the banner and totals.
+  kits get a card but stay out of the counts and totals. One without a
+  `metrics_url` is not asked for metrics and shows as not connected; one with a
+  URL whose fetch fails shows as down. The banner names both, and a lagging
+  one.
 - `loading.tsx` — `AdminOverviewSkeleton`.
 - `page.test.tsx`, `loading.test.tsx` — attention reasons and links, metric
   values and periods, shortcuts, empty and failed states, fetch order.

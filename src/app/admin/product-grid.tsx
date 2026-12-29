@@ -15,7 +15,7 @@ export function ProductGrid({
   tiles,
   now,
 }: {
-  tiles: { product: RegistryRow; result: MetricsResult }[];
+  tiles: { product: RegistryRow; result: MetricsResult | null }[];
   now: number;
 }) {
   return (

@@ -46,6 +46,11 @@ import AdminOverviewPage, { metadata } from "./page";
 
 const PRODUCT = { slug: "qkit", name: "Queue Kit" };
 const PRINTKIT = { slug: "printkit", name: "PrintKit" };
+const CONNECTED_PRINTKIT = {
+  ...PRINTKIT,
+  metrics_url: "https://print.example/api/merqo/metrics",
+};
+const LOOP = { slug: "loopkit", name: "Loop Kit" };
 const DOWN = {
   ok: false,
   product: "qkit",
@@ -606,18 +611,6 @@ describe("products", () => {
     expect(order).toEqual(["metrics", "tenant"]);
   });
 
-  it("renders a card for push-only kits without counting them in the banner", async () => {
-    listPushOnlyProductsMock.mockResolvedValue([PRINTKIT]);
-
-    await show();
-
-    expect(
-      screen.getByRole("heading", { name: "PrintKit" }),
-    ).toBeInTheDocument();
-    expect(fetchProductMetricsMock).toHaveBeenCalledWith(PRINTKIT);
-    expect(screen.getByText("All 1 products reporting")).toBeInTheDocument();
-  });
-
   it.each([
     [3, "xl:basis-[calc(33.333%-0.667rem)]"],
     [4, "xl:basis-[calc(50%-0.5rem)]"],
@@ -642,5 +635,109 @@ describe("products", () => {
     requireMerqoTeamMock.mockRejectedValue(new Error("nope"));
     await expect(AdminOverviewPage()).rejects.toThrow("nope");
     expect(listLiveProductsMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("status banner", () => {
+  const slow = () => ({ ...reporting(), durationMs: 5000 });
+  const tile = (name: string) =>
+    within(screen.getByRole("heading", { name }).closest("li")!);
+  const metricsBySlug = (bySlug: Record<string, unknown>) =>
+    fetchProductMetricsMock.mockImplementation(
+      async (p: { slug: string }) => bySlug[p.slug] ?? reporting(),
+    );
+
+  it("says all products are reporting when every one is", async () => {
+    listLiveProductsMock.mockResolvedValue([PRODUCT, LOOP]);
+    await show();
+    expect(screen.getByText("All 2 products reporting")).toBeInTheDocument();
+  });
+
+  it("does not say all for a single product", async () => {
+    await show();
+    expect(screen.getByText("1 product reporting")).toBeInTheDocument();
+  });
+
+  it("marks a push-only kit without a metrics URL as not connected, not down", async () => {
+    listLiveProductsMock.mockResolvedValue([PRODUCT, LOOP]);
+    listPushOnlyProductsMock.mockResolvedValue([PRINTKIT]);
+
+    await show();
+
+    expect(
+      screen.getByText(
+        "All 2 connected products reporting. PrintKit does not send metrics.",
+      ),
+    ).toBeInTheDocument();
+    expect(tile("PrintKit").getByText("Not connected")).toBeInTheDocument();
+    expect(
+      tile("PrintKit").getByText("This kit does not send metrics to the hub."),
+    ).toBeInTheDocument();
+    expect(tile("PrintKit").queryByText("Unavailable")).not.toBeInTheDocument();
+    expect(fetchProductMetricsMock).not.toHaveBeenCalledWith(PRINTKIT);
+  });
+
+  it("names several kits that do not send metrics, beside one connected product", async () => {
+    listPushOnlyProductsMock.mockResolvedValue([
+      PRINTKIT,
+      { slug: "labelkit", name: "Label Kit" },
+    ]);
+
+    await show();
+
+    expect(
+      screen.getByText(
+        "1 connected product reporting. PrintKit and Label Kit do not send metrics.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it.each(["unreachable", "auth", "bad_shape"])(
+    "names a connected push-only kit whose fetch failed with %s",
+    async (reason) => {
+      listPushOnlyProductsMock.mockResolvedValue([CONNECTED_PRINTKIT]);
+      metricsBySlug({ printkit: { ...DOWN, reason } });
+
+      await show();
+
+      expect(
+        screen.getByText("1 reporting. Unavailable: PrintKit."),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/product(s)? reporting/)).toBeNull();
+    },
+  );
+
+  it("names a live kit that is down beside the counts", async () => {
+    listLiveProductsMock.mockResolvedValue([PRODUCT, LOOP]);
+    listPushOnlyProductsMock.mockResolvedValue([PRINTKIT]);
+    metricsBySlug({ loopkit: DOWN });
+
+    await show();
+
+    expect(
+      screen.getByText("1 reporting · 1 down. Unavailable: Loop Kit."),
+    ).toBeInTheDocument();
+    expect(tile("Loop Kit").getByText("Unavailable")).toBeInTheDocument();
+  });
+
+  it("does not claim all while a push-only kit is lagging", async () => {
+    listPushOnlyProductsMock.mockResolvedValue([CONNECTED_PRINTKIT]);
+    metricsBySlug({ printkit: slow() });
+
+    await show();
+
+    expect(
+      screen.getByText("1 reporting. Lagging: PrintKit."),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps a reporting push-only kit out of the count", async () => {
+    listLiveProductsMock.mockResolvedValue([PRODUCT, LOOP]);
+    listPushOnlyProductsMock.mockResolvedValue([CONNECTED_PRINTKIT]);
+
+    await show();
+
+    expect(fetchProductMetricsMock).toHaveBeenCalledWith(CONNECTED_PRINTKIT);
+    expect(screen.getByText("All 2 products reporting")).toBeInTheDocument();
   });
 });
