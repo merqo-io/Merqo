@@ -1,6 +1,6 @@
 # Vendors
 
-Team-gated kit access management. Grant and revoke actions validate input and authorize each request on the server. RevokeButton supplies email and kit slug to ConfirmAdminAction, which handles confirmation, pending dismissal protection and error recovery. The grant form stays domain-specific.
+Team-gated kit access management. Grant and revoke actions validate input and authorize each request on the server. Both run on `runAdminAction`: `merqo.kit-access.grant` is confirmed and logs a started row first, `merqo.kit-access.revoke` also needs a reason (`GrantForm` and `RevokeButton` use `AdminActionDialog`). Their rows have no target, because the email may have no account; the Activity log finds them by `detail.email`. A revoked entry comes back if a live kit still reports the email as an active vendor at the next dashboard check.
 
 The list page header shows the founder slots left out of 20 (`countFounders` in `@/lib/entitlements/store`). Subscriptions, event passes and kit entitlements are managed per vendor in `[id]/`.
 
