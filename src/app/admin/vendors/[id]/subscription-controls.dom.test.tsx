@@ -10,6 +10,7 @@ const actions = vi.hoisted(() => ({
   refundEndSubscriptionAction: vi.fn(),
   mintEventPassAction: vi.fn(),
   cancelEventPassAction: vi.fn(),
+  settleEventPassAction: vi.fn(),
   repushEntitlementsAction: vi.fn(),
 }));
 vi.mock("sonner", () => ({
@@ -48,6 +49,7 @@ beforeEach(() => {
   actions.refundEndSubscriptionAction.mockResolvedValue({ success: true });
   actions.mintEventPassAction.mockResolvedValue({ success: true });
   actions.cancelEventPassAction.mockResolvedValue({ success: true });
+  actions.settleEventPassAction.mockResolvedValue({ success: true });
 });
 
 function grantForm(
@@ -298,46 +300,90 @@ describe("grant confirmation", () => {
   });
 });
 
-it("mints a pass from the chosen start date", async () => {
-  const user = userEvent.setup();
-  render(
-    <MintEventPassForm
-      email="v@x.com"
-      today="2026-11-02"
-      priceCents={1400}
-      durationDays={3}
-    />,
-  );
-  expect(screen.getByText(/Runs 3 days/)).toHaveTextContent("S$14.00");
-  await user.click(screen.getByRole("button", { name: "Mint event pass" }));
-  await waitFor(() => expect(toast.success).toHaveBeenCalled());
-  expect(actions.mintEventPassAction).toHaveBeenCalledWith({
-    email: "v@x.com",
-    startsAt: "2026-11-02",
+const mintForm = (
+  <MintEventPassForm
+    email="v@x.com"
+    today="2026-12-01"
+    priceCents={1400}
+    durationDays={3}
+  />
+);
+
+describe("mint an event pass", () => {
+  it("names the vendor, dates and prepaid amount before anything runs", async () => {
+    render(mintForm);
+    const trigger = screen.getByRole("button", { name: "Mint event pass" });
+    expect(trigger).toHaveClass("min-h-11");
+    const dialog = await openDialog("Mint event pass");
+    for (const line of [
+      "Mint an event pass for v@x.com?",
+      "1 Dec 2026 to 4 Dec 2026",
+      "S$14.00 is recorded as prepaid",
+      "Merqo does not collect money",
+    ]) {
+      expect(dialog).toHaveTextContent(line);
+    }
+    expect(actions.mintEventPassAction).not.toHaveBeenCalled();
+    await press(dialog, "Cancel");
+    await gone();
+    expect(actions.mintEventPassAction).not.toHaveBeenCalled();
+  });
+
+  it("cannot mint twice while the dialog closes, then can mint again", async () => {
+    holdDialogsWhileClosing();
+    render(mintForm);
+    const dialog = await openDialog("Mint event pass");
+    await press(dialog, "Mint pass");
+    await waitFor(() => expect(dialog).toHaveAttribute("data-state", "closed"));
+    expect(actions.mintEventPassAction).toHaveBeenCalledWith({
+      email: "v@x.com",
+      startsAt: "2026-12-01",
+    });
+    expect(toast.success).toHaveBeenCalledWith(
+      "Minted an event pass for v@x.com",
+    );
+    await press(dialog, "Mint pass");
+    expect(actions.mintEventPassAction).toHaveBeenCalledTimes(1);
+    finishClosing();
+    await gone();
+    await press(await openDialog("Mint event pass"), "Mint pass");
+    await waitFor(() =>
+      expect(actions.mintEventPassAction).toHaveBeenCalledTimes(2),
+    );
+  });
+
+  it("shows a refusal in the dialog", async () => {
+    actions.mintEventPassAction.mockResolvedValue({
+      success: false,
+      error: "No.",
+    });
+    render(mintForm);
+    await press(await openDialog("Mint event pass"), "Mint pass");
+    expect(await screen.findByText("No.")).toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("cannot be opened without a start date", async () => {
+    render(mintForm);
+    await userEvent.clear(screen.getByLabelText("Pass starts"));
+    expect(
+      screen.getByRole("button", { name: "Mint event pass" }),
+    ).toBeDisabled();
   });
 });
 
-it("shows the error when minting fails", async () => {
-  actions.mintEventPassAction.mockResolvedValue({
-    success: false,
-    error: "No.",
-  });
-  const user = userEvent.setup();
-  render(
-    <MintEventPassForm
-      email="v@x.com"
-      today="2026-11-02"
-      priceCents={1400}
-      durationDays={3}
-    />,
-  );
-  await user.click(screen.getByRole("button", { name: "Mint event pass" }));
-  await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No."));
-});
+const passProps = {
+  email: "v@x.com",
+  passId: "pass-1",
+  startsAt: "2026-11-30T16:00:00.000Z",
+  endsAt: "2026-12-03T16:00:00.000Z",
+};
+const DATES = "1 Dec 2026 to 4 Dec 2026";
 
 describe.each([
   {
     name: "cancel at period end",
+    dismiss: "Cancel",
     action: actions.cancelSubscriptionAction,
     button: (
       <CancelSubscriptionButton
@@ -351,14 +397,20 @@ describe.each([
     confirm: "Cancel at period end",
     text: [
       "Cancel Pro for v@x.com?",
+      "To end it now after a refund, use Refund and end Pro now.",
       "They keep the plan until the end of the period they paid for",
       "Your reason is saved with this action in the activity log.",
     ],
-    sent: { requestId: "req-1" },
+    sent: {
+      email: "v@x.com",
+      subscriptionId: "sub-1",
+      requestId: "req-1",
+    },
     success: "Pro for v@x.com ends at the end of the period",
   },
   {
     name: "refund and end now",
+    dismiss: "Cancel",
     action: actions.refundEndSubscriptionAction,
     button: (
       <RefundEndSubscriptionButton
@@ -375,10 +427,52 @@ describe.each([
       "Their kits drop to Free right away unless another plan or pass covers them.",
       "Your reason is saved with this action in the activity log.",
     ],
-    sent: {},
+    sent: { email: "v@x.com", subscriptionId: "sub-1" },
     success: "Ended Pro for v@x.com and recorded the refund",
   },
-])("$name", ({ action, button, trigger, confirm, text, sent, success }) => {
+  {
+    name: "cancel event pass",
+    dismiss: "Keep pass",
+    action: actions.cancelEventPassAction,
+    button: <CancelEventPassButton {...passProps} prepaidCents={1400} />,
+    trigger: "Cancel pass",
+    confirm: "Cancel this pass",
+    text: [
+      `Cancel the ${DATES} event pass for v@x.com?`,
+      "can no longer be settled",
+      "Their plan is not changed.",
+      "the S$14.00 prepaid is not refunded",
+      "Your reason is saved with this action in the activity log.",
+    ],
+    sent: { email: "v@x.com", passId: "pass-1" },
+    success: "Cancelled the event pass for v@x.com",
+  },
+  {
+    name: "settle event pass",
+    dismiss: "Cancel",
+    action: actions.settleEventPassAction,
+    button: (
+      <SettleEventPassButton
+        {...passProps}
+        prepaidCents={1000}
+        disabled={false}
+        topUpCents={400}
+      />
+    ),
+    trigger: "Mark settled",
+    confirm: "Record and close",
+    text: [
+      `Settle the ${DATES} event pass for v@x.com?`,
+      "Records a top-up of S$4.00 as paid offline",
+      "Merqo does not move money: collect it yourself first.",
+      "Your reason is saved with this action in the activity log.",
+    ],
+    sent: { email: "v@x.com", passId: "pass-1" },
+    success: "Settled the event pass for v@x.com",
+  },
+])("$name", (row) => {
+  const { action, button, trigger, confirm, dismiss, text, sent, success } =
+    row;
   async function openWithReason() {
     const dialog = await openDialog(trigger);
     await userEvent.type(within(dialog).getByLabelText("Reason"), "by phone");
@@ -404,12 +498,7 @@ describe.each([
     const dialog = await openWithReason();
     await press(dialog, confirm);
     await waitFor(() => expect(dialog).toHaveAttribute("data-state", "closed"));
-    expect(action).toHaveBeenCalledWith({
-      email: "v@x.com",
-      subscriptionId: "sub-1",
-      reason: "by phone",
-      ...sent,
-    });
+    expect(action).toHaveBeenCalledWith({ reason: "by phone", ...sent });
     expect(toast.success).toHaveBeenCalledWith(success);
     await press(dialog, confirm);
     expect(action).toHaveBeenCalledTimes(1);
@@ -426,48 +515,30 @@ describe.each([
     await press(dialog, confirm);
     expect(await screen.findByText("Already closed.")).toBeInTheDocument();
     expect(toast.success).not.toHaveBeenCalled();
-    await press(dialog, "Cancel");
+    await press(dialog, dismiss);
     await gone();
+    expect(action).toHaveBeenCalledTimes(1);
     expect(
       within(await openDialog(trigger)).getByLabelText("Reason"),
     ).toHaveValue("");
   });
 });
 
-it("paints a non-destructive confirm button neutral", async () => {
-  const user = userEvent.setup();
+it("says nothing is due when the prepaid amount covers the pass", async () => {
   render(
-    <>
-      <SettleEventPassButton
-        email="v@x.com"
-        passId="pass-1"
-        disabled={false}
-        topUpCents={null}
-      />
-    </>,
+    <SettleEventPassButton
+      {...passProps}
+      prepaidCents={1400}
+      disabled={false}
+      topUpCents={0}
+    />,
   );
-  await user.click(
-    screen.getByRole("button", {
-      name: "Mark the event pass for v@x.com settled",
-    }),
-  );
-  const confirm = screen.getByRole("button", { name: "Mark settled" });
-  expect(confirm.className).not.toContain("bg-destructive");
-});
-
-it("confirms before cancelling an event pass", async () => {
-  const user = userEvent.setup();
-  render(<CancelEventPassButton email="v@x.com" passId="pass-1" />);
-  await user.click(
-    screen.getByRole("button", { name: "Cancel the event pass for v@x.com" }),
-  );
-  await user.click(screen.getByRole("button", { name: "Cancel pass" }));
-  await waitFor(() =>
-    expect(actions.cancelEventPassAction).toHaveBeenCalledWith({
-      email: "v@x.com",
-      passId: "pass-1",
-    }),
-  );
+  const dialog = await openDialog("Mark settled");
+  expect(dialog).toHaveTextContent("No top-up is due");
+  expect(dialog).not.toHaveTextContent("as paid offline");
+  await press(dialog, "Cancel");
+  await gone();
+  expect(actions.settleEventPassAction).not.toHaveBeenCalled();
 });
 
 describe("re-push", () => {

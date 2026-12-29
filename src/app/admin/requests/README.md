@@ -15,10 +15,12 @@ resolves a request by making the change on the vendor page, or declines it.
   control.
 - `page.test.tsx`: empty state, a request row with its links, an unresolved
   vendor email.
-- `actions.ts`: `declineRequestAction`, zod-validated, team-gated, audited as
-  `decline_subscription_request`.
-- `actions.test.ts`: decline, bad id, already closed, write failure.
-- `decline-button.tsx`: `DeclineButton`, a `ConfirmAdminAction` wrapper.
+- `actions.ts`: `declineRequestAction`, zod-validated, team-gated, run through
+  `runAdminAction` as `merqo.subscription-request.decline`.
+- `actions.test.ts`: access refused, decline, bad id, already closed, write
+  and record failures.
+- `decline-button.tsx`: `DeclineButton`, a confirm in the shared
+  `AdminActionDialog`, with `decline-button.dom.test.tsx`.
 
 ## Parent
 
@@ -36,7 +38,7 @@ The request status badge is the shared `Badge` from `@merqo/ui/primitives`.
 
 The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`.
 
-The decline button is a red outline `xs` button.
+The decline button is a red outline button, 44px high.
 
 - `page.tsx` pages the pending requests through `PagedList`.
 

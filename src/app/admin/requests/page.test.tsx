@@ -64,7 +64,7 @@ describe("RequestsPage", () => {
     );
     expect(
       screen.getByRole("button", {
-        name: "Decline the request from vendor@business.sg",
+        name: "Decline request",
       }),
     ).toBeInTheDocument();
   });

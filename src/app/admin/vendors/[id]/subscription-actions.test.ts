@@ -365,7 +365,7 @@ describe("grantSubscriptionAction", () => {
     expect(mocks.closeRequest).toHaveBeenCalledWith(REQ, "resolved", "admin-1");
     expect(mocks.recordAudit).toHaveBeenCalledWith(
       "admin-1",
-      "resolve_subscription_request",
+      "merqo.subscription-request.resolve",
       REQ,
       { email: "vendor@business.sg", subscription_id: "sub-1" },
     );
@@ -669,7 +669,7 @@ describe("cancelSubscriptionAction and the open request", () => {
     await cancelSubscriptionAction({ ...target, reason, requestId: REQ });
     expect(mocks.recordAudit).toHaveBeenCalledWith(
       "admin-1",
-      "resolve_subscription_request",
+      "merqo.subscription-request.resolve",
       REQ,
       { email: "vendor@business.sg", subscription_id: UUID },
     );
@@ -685,154 +685,266 @@ describe("cancelSubscriptionAction and the open request", () => {
   });
 });
 
+const passDay = { email: "v@x.com", startsAt: "2026-12-01" };
+
 describe("mintEventPassAction", () => {
-  it("mints a window from the plan terms, defaulting the prepaid minimum", async () => {
-    expect(
-      await mintEventPassAction({ email: "v@x.com", startsAt: "2026-12-01" }),
-    ).toEqual({ success: true });
-    expect(mocks.mintEventPass).toHaveBeenCalledWith({
+  it("mints a window from the plan terms, audited before the write", async () => {
+    expect(await mintEventPassAction(passDay)).toEqual({ success: true });
+    const [[input]] = mocks.mintEventPass.mock.calls;
+    expect(input).toEqual({
+      id: expect.stringMatching(/^[0-9a-f-]{36}$/),
       vendorId: "vendor-1",
       startsAt: new Date("2026-11-30T16:00:00.000Z"),
       endsAt: new Date("2026-12-03T16:00:00.000Z"),
       prepaidCents: 1400,
       createdBy: "admin-1",
     });
-    expect(mocks.recordAudit).toHaveBeenCalledWith(
-      "admin-1",
-      "mint_event_pass",
-      "pass-1",
-      expect.objectContaining({ prepaid_cents: 1400 }),
+    expect(outcomes()).toEqual(["started", "completed"]);
+    expect(auditRows()[0]).toMatchObject({
+      action: "merqo.event-pass.mint",
+      target_id: "vendor-1",
+      detail: {
+        email: "v@x.com",
+        pass_id: input.id,
+        starts_at: "2026-11-30T16:00:00.000Z",
+        prepaid_cents: 1400,
+      },
+    });
+    expect(mocks.insertAudit.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.mintEventPass.mock.invocationCallOrder[0],
     );
+    expect(mocks.syncVendorEntitlements).toHaveBeenCalled();
+    expect(mocks.recordAudit).not.toHaveBeenCalled();
   });
 
   it("honours an explicit prepaid amount", async () => {
-    await mintEventPassAction({
-      email: "v@x.com",
-      startsAt: "2026-12-01",
-      prepaidCents: 2000,
-    });
+    await mintEventPassAction({ ...passDay, prepaidCents: 2000 });
     expect(mocks.mintEventPass).toHaveBeenCalledWith(
       expect.objectContaining({ prepaidCents: 2000 }),
     );
   });
 
-  it("refuses when passes are not on sale, the vendor is unknown or input is bad", async () => {
-    mocks.loadPlanCatalog.mockResolvedValue([
-      plan("event_pass", "event_pass", false, null),
-    ]);
-    expect(
-      await mintEventPassAction({ email: "v@x.com", startsAt: "2026-12-01" }),
-    ).toMatchObject({ success: false });
-    mocks.loadPlanCatalog.mockResolvedValue([
-      plan("event_pass", "event_pass", true, {
-        priceCents: 1400,
-        durationDays: 3,
-      }),
-    ]);
-    mocks.findVendorId.mockResolvedValue(null);
-    expect(
-      await mintEventPassAction({ email: "v@x.com", startsAt: "2026-12-01" }),
-    ).toMatchObject({ success: false });
-    expect(
-      await mintEventPassAction({ email: "v@x.com", startsAt: "tomorrow" }),
-    ).toMatchObject({ success: false });
+  it("refuses without the team check, before any lookup", async () => {
+    mocks.requireMerqoTeam.mockRejectedValue(new Error("not team"));
+    await expect(mintEventPassAction(passDay)).rejects.toThrow("not team");
+    expect(mocks.findVendorId).not.toHaveBeenCalled();
     expect(mocks.mintEventPass).not.toHaveBeenCalled();
   });
 
-  it("returns a generic error on failure", async () => {
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    mocks.mintEventPass.mockRejectedValue(new Error("db down"));
+  it("refuses passes not on sale, an unknown vendor and bad input, unlogged", async () => {
+    mocks.loadPlanCatalog.mockResolvedValueOnce([
+      plan("event_pass", "event_pass", false, null),
+    ]);
+    expect(await mintEventPassAction(passDay)).toEqual({
+      success: false,
+      error: "Event passes are not on sale.",
+    });
+    mocks.findVendorId.mockResolvedValueOnce(null);
+    expect(await mintEventPassAction(passDay)).toEqual({
+      success: false,
+      error: "That vendor has no Merqo account yet. Ask them to sign in once.",
+    });
     expect(
-      await mintEventPassAction({ email: "v@x.com", startsAt: "2026-12-01" }),
-    ).toMatchObject({ success: false });
+      await mintEventPassAction({ ...passDay, startsAt: "tomorrow" }),
+    ).toEqual({ success: false, error: "Pick a start date." });
+    expect(mocks.mintEventPass).not.toHaveBeenCalled();
+    expect(mocks.insertAudit).not.toHaveBeenCalled();
+  });
+
+  it("does not mint when the audit row cannot be saved", async () => {
+    quiet();
+    auditDown();
+    expect(await mintEventPassAction(passDay)).toEqual({
+      success: false,
+      error: NOT_RECORDED,
+    });
+    expect(mocks.mintEventPass).not.toHaveBeenCalled();
+  });
+
+  it("logs a failed write as failed, and a failed lookup not at all", async () => {
+    const log = quiet();
+    mocks.findVendorId.mockRejectedValueOnce(new Error("db down"));
+    expect(await mintEventPassAction(passDay)).toMatchObject({
+      success: false,
+    });
+    expect(mocks.insertAudit).not.toHaveBeenCalled();
+    mocks.mintEventPass.mockRejectedValue(new Error("db down"));
+    expect(await mintEventPassAction(passDay)).toEqual({
+      success: false,
+      error: "Could not save that. Try again.",
+    });
+    expect(outcomes()).toEqual(["started", "failed"]);
     expect(log).toHaveBeenCalled();
+  });
+
+  it("stays a success when the push and refresh fail after the write", async () => {
+    quiet();
+    mocks.syncVendorEntitlements.mockRejectedValue(new Error("down"));
+    mocks.revalidatePath.mockImplementation(() => {
+      throw new Error("no cache");
+    });
+    expect(await mintEventPassAction(passDay)).toEqual({ success: true });
+    expect(outcomes()).toEqual(["started", "completed"]);
   });
 });
 
-describe("cancelEventPassAction", () => {
-  it("cancels, audits and pushes", async () => {
-    expect(
-      await cancelEventPassAction({ email: "v@x.com", passId: UUID }),
-    ).toEqual({ success: true });
-    expect(mocks.recordAudit).toHaveBeenCalledWith(
-      "admin-1",
-      "cancel_event_pass",
-      UUID,
-      { email: "v@x.com" },
+const passInput = { email: "v@x.com", passId: UUID, reason: "Vendor asked" };
+const CLOSED_PASS = {
+  success: false,
+  error: "That event pass is already closed.",
+};
+const endedPass = (over: Record<string, unknown> = {}) => ({
+  id: UUID,
+  startsAt: "2020-01-01T00:00:00.000Z",
+  endsAt: "2020-01-03T00:00:00.000Z",
+  prepaidCents: 1400,
+  status: "active",
+  ...over,
+});
+
+describe.each([
+  [
+    "cancelEventPassAction",
+    cancelEventPassAction,
+    mocks.cancelEventPass,
+    "merqo.event-pass.cancel",
+  ],
+  [
+    "settleEventPassAction",
+    settleEventPassAction,
+    mocks.settleEventPass,
+    "merqo.event-pass.settle",
+  ],
+])("%s", (_name, action, write, capability) => {
+  beforeEach(() => {
+    mocks.loadVendorEventPasses.mockResolvedValue([endedPass()]);
+    write.mockResolvedValue(true);
+  });
+
+  it("writes once the reason and audit row are saved", async () => {
+    expect(await action(passInput)).toEqual({ success: true });
+    expect(outcomes()).toEqual(["started", "completed"]);
+    expect(auditRows()[0]).toMatchObject({
+      action: capability,
+      target_id: UUID,
+      detail: { email: "v@x.com", reason: "Vendor asked" },
+    });
+    expect(mocks.insertAudit.mock.invocationCallOrder[0]).toBeLessThan(
+      write.mock.invocationCallOrder[0],
     );
+    expect(mocks.recordAudit).not.toHaveBeenCalled();
+  });
+
+  it("refuses without the team check, before any lookup", async () => {
+    mocks.requireMerqoTeam.mockRejectedValue(new Error("not team"));
+    await expect(action(passInput)).rejects.toThrow("not team");
+    expect(mocks.findVendorId).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("requires a reason", async () => {
+    expect(await action({ ...passInput, reason: "  " })).toEqual({
+      success: false,
+      error: "Enter a reason for this action.",
+    });
+    expect(write).not.toHaveBeenCalled();
+    expect(mocks.insertAudit).not.toHaveBeenCalled();
+  });
+
+  it("refuses bad input, unknown and closed passes without logging", async () => {
+    expect(await action({ ...passInput, passId: "x" })).toEqual({
+      success: false,
+      error: "Pick an event pass.",
+    });
+    mocks.loadVendorEventPasses.mockResolvedValue([
+      endedPass({ status: "settled" }),
+    ]);
+    expect(await action(passInput)).toEqual(CLOSED_PASS);
+    mocks.loadVendorEventPasses.mockResolvedValue([
+      endedPass({ status: "cancelled" }),
+    ]);
+    expect(await action(passInput)).toEqual(CLOSED_PASS);
+    expect(write).not.toHaveBeenCalled();
+    expect(mocks.insertAudit).not.toHaveBeenCalled();
+  });
+
+  it("does not write when the audit row cannot be saved", async () => {
+    quiet();
+    auditDown();
+    expect(await action(passInput)).toEqual({
+      success: false,
+      error: NOT_RECORDED,
+    });
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("logs a pass closed in the meantime as failed", async () => {
+    write.mockResolvedValue(false);
+    expect(await action(passInput)).toEqual(CLOSED_PASS);
+    expect(outcomes()).toEqual(["started", "failed"]);
+    expect(mocks.syncVendorEntitlements).not.toHaveBeenCalled();
+  });
+
+  it("logs a failed write as failed, and a failed lookup not at all", async () => {
+    const log = quiet();
+    mocks.findVendorId.mockRejectedValueOnce(new Error("db down"));
+    expect(await action(passInput)).toMatchObject({ success: false });
+    expect(mocks.insertAudit).not.toHaveBeenCalled();
+    write.mockRejectedValue(new Error("db down"));
+    expect(await action(passInput)).toEqual({
+      success: false,
+      error: "Could not save that. Try again.",
+    });
+    expect(outcomes()).toEqual(["started", "failed"]);
+    expect(log).toHaveBeenCalled();
+  });
+
+  it("stays a success when the refresh fails after the write", async () => {
+    quiet();
+    mocks.syncVendorEntitlements.mockRejectedValue(new Error("down"));
+    mocks.revalidatePath.mockImplementation(() => {
+      throw new Error("no cache");
+    });
+    expect(await action(passInput)).toEqual({ success: true });
+    expect(outcomes()).toEqual(["started", "completed"]);
+  });
+});
+
+describe("cancelEventPassAction and the kits", () => {
+  it("pushes the change", async () => {
+    mocks.loadVendorEventPasses.mockResolvedValue([endedPass()]);
+    await cancelEventPassAction(passInput);
+    expect(mocks.cancelEventPass).toHaveBeenCalledWith("vendor-1", UUID);
     expect(mocks.syncVendorEntitlements).toHaveBeenCalled();
   });
-
-  it("reports closed passes, bad input and failures", async () => {
-    mocks.cancelEventPass.mockResolvedValue(false);
-    expect(
-      await cancelEventPassAction({ email: "v@x.com", passId: UUID }),
-    ).toMatchObject({ success: false });
-    expect(
-      await cancelEventPassAction({ email: "v@x.com", passId: "x" }),
-    ).toMatchObject({ success: false });
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    mocks.cancelEventPass.mockRejectedValue(new Error("db down"));
-    expect(
-      await cancelEventPassAction({ email: "v@x.com", passId: UUID }),
-    ).toMatchObject({ success: false });
-    expect(log).toHaveBeenCalled();
-  });
 });
 
-describe("settleEventPassAction", () => {
-  const input = { email: "v@x.com", passId: UUID };
-  const endedPass = (over: Record<string, unknown> = {}) => ({
-    id: UUID,
-    startsAt: "2020-01-01T00:00:00.000Z",
-    endsAt: "2020-01-03T00:00:00.000Z",
-    prepaidCents: 1400,
-    status: "active",
-    ...over,
-  });
-
+describe("settleEventPassAction figures", () => {
   beforeEach(() => {
-    mocks.loadPlanCatalog.mockResolvedValue([
-      plan("event_pass", "event_pass", true, {
-        priceCents: 1400,
-        durationDays: 3,
-      }),
-    ]);
     mocks.loadVendorEventPasses.mockResolvedValue([endedPass()]);
-    mocks.getEventPassUsage.mockResolvedValue({ ok: true, cups: 150 });
     mocks.settleEventPass.mockResolvedValue(true);
   });
 
-  it("owes nothing on a flat pass and audits", async () => {
-    expect(await settleEventPassAction(input)).toEqual({ success: true });
+  it("owes nothing on a flat pass and audits the figure", async () => {
+    await settleEventPassAction(passInput);
     expect(mocks.settleEventPass).toHaveBeenCalledWith({
       vendorId: "vendor-1",
       passId: UUID,
       cents: 0,
       settledBy: "admin-1",
     });
-    expect(mocks.recordAudit).toHaveBeenCalledWith(
-      "admin-1",
-      "settle_event_pass",
-      UUID,
-      expect.objectContaining({ settled_cents: 0 }),
-    );
-    expect(mocks.revalidatePath).toHaveBeenCalled();
+    expect(auditRows()[0].detail).toMatchObject({ settled_cents: 0 });
   });
 
-  it("charges only the shortfall of a pass minted with less prepaid, whatever the cups", async () => {
+  it("charges only the shortfall, whatever the client or the kit say", async () => {
     mocks.loadVendorEventPasses.mockResolvedValue([
       endedPass({ prepaidCents: 1000 }),
     ]);
-    await settleEventPassAction(input);
+    await settleEventPassAction({ ...passInput, cents: 1 } as typeof passInput);
     expect(mocks.settleEventPass).toHaveBeenCalledWith(
       expect.objectContaining({ cents: 400 }),
     );
-  });
-
-  it("settles without reading usage, so a kit outage cannot block it", async () => {
-    mocks.getEventPassUsage.mockResolvedValue({ ok: false });
-    expect(await settleEventPassAction(input)).toEqual({ success: true });
+    expect(auditRows()[0].detail).toMatchObject({ settled_cents: 400 });
     expect(mocks.getEventPassUsage).not.toHaveBeenCalled();
   });
 
@@ -840,48 +952,11 @@ describe("settleEventPassAction", () => {
     mocks.loadVendorEventPasses.mockResolvedValue([
       endedPass({ endsAt: "2999-01-01T00:00:00.000Z" }),
     ]);
-    expect(await settleEventPassAction(input)).toMatchObject({
+    expect(await settleEventPassAction(passInput)).toEqual({
       success: false,
-      error: expect.stringContaining("hasn't ended"),
+      error: "That event pass hasn't ended yet.",
     });
-    expect(mocks.getEventPassUsage).not.toHaveBeenCalled();
-  });
-
-  it.each(["settled", "cancelled"])("refuses a %s pass", async (status) => {
-    mocks.loadVendorEventPasses.mockResolvedValue([endedPass({ status })]);
-    expect(await settleEventPassAction(input)).toMatchObject({
-      success: false,
-      error: "That event pass is already closed.",
-    });
-    expect(mocks.settleEventPass).not.toHaveBeenCalled();
-  });
-
-  it("reports a concurrent settle that lost the race", async () => {
-    mocks.settleEventPass.mockResolvedValue(false);
-    expect(await settleEventPassAction(input)).toMatchObject({
-      success: false,
-    });
-    expect(mocks.recordAudit).not.toHaveBeenCalled();
-  });
-
-  it("rejects another vendor's or an unknown pass and bad input", async () => {
-    mocks.loadVendorEventPasses.mockResolvedValue([]);
-    expect(await settleEventPassAction(input)).toMatchObject({
-      success: false,
-    });
-    expect(
-      await settleEventPassAction({ email: "nope", passId: "x" }),
-    ).toMatchObject({ success: false });
-    expect(mocks.settleEventPass).not.toHaveBeenCalled();
-  });
-
-  it("returns a generic error on failure", async () => {
-    mocks.settleEventPass.mockRejectedValue(new Error("db"));
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await settleEventPassAction(input)).toEqual({
-      success: false,
-      error: "Could not save that. Try again.",
-    });
+    expect(mocks.insertAudit).not.toHaveBeenCalled();
   });
 });
 

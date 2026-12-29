@@ -1,11 +1,30 @@
 import { revalidatePath } from "next/cache";
 import { recordAudit } from "@/lib/admin";
 import {
+  FounderCapError,
+  FounderClosedError,
   endSubscriptionNow,
   loadVendorSubscriptions,
 } from "@/lib/entitlements/store";
 import { syncVendorEntitlements } from "@/lib/entitlements/push";
 import { closeRequest, getPendingRequest } from "@/lib/subscription-requests";
+
+const GENERIC_ERROR = "Could not save that. Try again.";
+
+/** What staff are told when a write or the lookup before it fails. */
+export function writeFailure(
+  action: string,
+  err: unknown,
+): { success: false; error: string } {
+  if (err instanceof FounderCapError) {
+    return { success: false, error: "All 20 founder slots are taken." };
+  }
+  if (err instanceof FounderClosedError) {
+    return { success: false, error: "The founder offer has closed." };
+  }
+  console.error(`${action} failed`, err);
+  return { success: false, error: GENERIC_ERROR };
+}
 
 /** Mark the request this change answers as resolved, if it is still open. The
  *  change has committed by now, so a failure is only logged. */
@@ -19,10 +38,15 @@ export async function resolveRequest(
   try {
     if (!(await getPendingRequest(requestId, vendor.id))) return;
     if (await closeRequest(requestId, "resolved", adminId)) {
-      await recordAudit(adminId, "resolve_subscription_request", requestId, {
-        email: vendor.email,
-        subscription_id: subscriptionId,
-      });
+      await recordAudit(
+        adminId,
+        "merqo.subscription-request.resolve",
+        requestId,
+        {
+          email: vendor.email,
+          subscription_id: subscriptionId,
+        },
+      );
     }
   } catch (err) {
     console.error("subscription actions: request resolve failed", err);
