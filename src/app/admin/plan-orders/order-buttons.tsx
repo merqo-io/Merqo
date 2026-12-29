@@ -1,6 +1,9 @@
 "use client";
 import { useState, useTransition } from "react";
+import { AdminActionDialog } from "@merqo/ui";
 import { Button } from "@merqo/ui/primitives";
+import type { ActionResult } from "@merqo/ui/kit-api";
+import { admin } from "@/lib/admin-manifest";
 import {
   cancelPlanOrderAction,
   checkPlanOrderAction,
@@ -9,8 +12,11 @@ import {
   retryPlanOrderGrantAction,
 } from "./actions";
 
+const TOUCH = "min-h-11";
+
 export function OrderButtons({
   id,
+  order,
   open,
   cancellable,
   stuck,
@@ -19,6 +25,8 @@ export function OrderButtons({
   closeOnly = false,
 }: {
   id: string;
+  /** Plan, vendor and amount, so a dialog says which order it acts on. */
+  order: string;
   open: boolean;
   cancellable: boolean;
   stuck: boolean;
@@ -29,17 +37,14 @@ export function OrderButtons({
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
-  const [closing, setClosing] = useState(false);
 
-  function run(action: typeof checkPlanOrderAction) {
+  // The message also stays on the card: a refusal can refresh the page into a
+  // state with no button, which takes its open dialog with it.
+  async function run(action: () => Promise<ActionResult>) {
     setError(null);
-    setConfirming(false);
-    setClosing(false);
-    startTransition(async () => {
-      const res = await action({ id });
-      if (!res.success) setError(res.error);
-    });
+    const res = await action();
+    if (!res.success) setError(res.error);
+    return res;
   }
 
   if (!open) return null;
@@ -48,105 +53,82 @@ export function OrderButtons({
       {!closeOnly && (
         <Button
           type="button"
-          size="xs"
           variant="outline"
+          className={TOUCH}
           disabled={pending}
-          onClick={() => run(checkPlanOrderAction)}
+          onClick={() =>
+            startTransition(async () => {
+              await run(() => checkPlanOrderAction({ id }));
+            })
+          }
         >
           {pending ? "Checking…" : "Check payment"}
         </Button>
       )}
-      {confirmable &&
-        (confirming ? (
-          <>
-            <span className="text-xs">
-              Only confirm if the money is in your bank app.
-            </span>
-            <Button
-              type="button"
-              size="xs"
-              disabled={pending}
-              onClick={() => run(confirmPlanOrderAction)}
-            >
-              Yes, I received it
-            </Button>
-            <Button
-              type="button"
-              size="xs"
-              variant="ghost"
-              disabled={pending}
-              onClick={() => setConfirming(false)}
-            >
-              Not yet
-            </Button>
-          </>
-        ) : (
-          <Button
-            type="button"
-            size="xs"
-            disabled={pending}
-            onClick={() => setConfirming(true)}
-          >
-            Confirm payment
-          </Button>
-        ))}
-      {stuck && (
-        <Button
-          type="button"
-          size="xs"
+      {confirmable && (
+        <AdminActionDialog
+          capability={admin.capabilities["merqo.plan-order.confirm"]}
+          triggerLabel="Confirm payment"
+          triggerVariant="default"
+          className={TOUCH}
           disabled={pending}
-          onClick={() => run(retryPlanOrderGrantAction)}
-        >
-          Retry grant
-        </Button>
+          title="Confirm this payment?"
+          description={`${order}. Only confirm if the money is in your bank app. PayKit marks the payment confirmed and the vendor gets the plan.`}
+          confirmLabel="Yes, I received it"
+          cancelLabel="Not yet"
+          pendingLabel="Confirming…"
+          onAction={() => run(() => confirmPlanOrderAction({ id }))}
+        />
+      )}
+      {stuck && (
+        <AdminActionDialog
+          capability={admin.capabilities["merqo.plan-order.retry-grant"]}
+          triggerLabel="Retry grant"
+          triggerVariant="default"
+          className={TOUCH}
+          disabled={pending}
+          title="Retry this grant?"
+          description={`${order}. The payment is already confirmed. This gives the vendor the plan they paid for and moves no money.`}
+          confirmLabel="Retry grant now"
+          cancelLabel="Not yet"
+          pendingLabel="Retrying…"
+          onAction={() => run(() => retryPlanOrderGrantAction({ id }))}
+        />
       )}
       {cancellable && (
-        <Button
-          type="button"
-          size="xs"
-          variant="ghost"
+        <AdminActionDialog
+          capability={admin.capabilities["merqo.plan-order.cancel"]}
+          triggerLabel="Cancel"
+          triggerVariant="ghost"
+          className={TOUCH}
           disabled={pending}
-          onClick={() => run(cancelPlanOrderAction)}
-        >
-          Cancel
-        </Button>
+          title="Cancel this order?"
+          description={`${order}. The vendor can no longer pay this order. An order PayKit shows as paid or claimed is not cancelled. Your reason is saved with this action in the activity log.`}
+          confirmLabel="Cancel order"
+          cancelLabel="Keep order"
+          pendingLabel="Cancelling…"
+          onAction={({ reason }) =>
+            run(() => cancelPlanOrderAction({ id, reason }))
+          }
+        />
       )}
-      {closable &&
-        (closing ? (
-          <>
-            <span className="text-xs">
-              Refund the vendor first. This does not move money.
-            </span>
-            <Button
-              type="button"
-              size="xs"
-              variant="destructive"
-              disabled={pending}
-              onClick={() => run(closeRefundedPlanOrderAction)}
-            >
-              Yes, I refunded it
-            </Button>
-            <Button
-              type="button"
-              size="xs"
-              variant="ghost"
-              disabled={pending}
-              onClick={() => setClosing(false)}
-            >
-              Keep order
-            </Button>
-          </>
-        ) : (
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            disabled={pending}
-            onClick={() => setClosing(true)}
-          >
-            Close as refunded
-          </Button>
-        ))}
+      {closable && (
+        <AdminActionDialog
+          capability={admin.capabilities["merqo.plan-order.close-refunded"]}
+          triggerLabel="Close as refunded"
+          triggerVariant="ghost"
+          className={TOUCH}
+          disabled={pending}
+          title="Close this order as refunded?"
+          description={`${order}. Refund the vendor first. This does not move money. The order is closed and will not be granted. Your reason is saved with this action in the activity log.`}
+          confirmLabel="Yes, I refunded it"
+          cancelLabel="Keep order"
+          pendingLabel="Closing…"
+          onAction={({ reason }) =>
+            run(() => closeRefundedPlanOrderAction({ id, reason }))
+          }
+        />
+      )}
       {error && <span className="text-xs text-destructive">{error}</span>}
     </div>
   );

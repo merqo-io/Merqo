@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, it, vi } from "vitest";
+import type { ComponentProps } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -20,6 +21,9 @@ vi.mock("./actions", () => ({
 
 import { OrderButtons } from "./order-buttons";
 
+const ORDER = "Pro (monthly) for vendor@example.com, S$12.00";
+const WHY = "Vendor asked for it";
+
 beforeEach(() => {
   vi.clearAllMocks();
   m.check.mockResolvedValue({ success: true });
@@ -29,105 +33,158 @@ beforeEach(() => {
   m.close.mockResolvedValue({ success: true });
 });
 
-it("renders nothing for a closed order", () => {
-  const { container } = render(
-    <OrderButtons id="o1" open={false} cancellable={false} stuck={false} />,
+type Props = Partial<ComponentProps<typeof OrderButtons>>;
+
+function setup(props: Props = {}) {
+  const user = userEvent.setup();
+  const view = render(
+    <OrderButtons
+      id="o1"
+      order={ORDER}
+      open
+      cancellable={false}
+      stuck={false}
+      {...props}
+    />,
   );
+  const button = (name: string) => screen.getByRole("button", { name });
+  // A tap with no hover first, as on a phone or tablet.
+  const tap = (name: string) =>
+    user.pointer({ keys: "[TouchA]", target: button(name) });
+  return { ...view, user, button, tap };
+}
+
+it("renders nothing for a closed order", () => {
+  const { container } = setup({ open: false });
   expect(container).toBeEmptyDOMElement();
 });
 
 it("offers only the check button for a plain open order", () => {
-  render(<OrderButtons id="o1" open cancellable={false} stuck={false} />);
+  setup();
+  expect(screen.getAllByRole("button")).toHaveLength(1);
   expect(screen.getByRole("button", { name: "Check payment" })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Retry grant" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
 });
 
-it("runs each action with the order id", async () => {
-  const user = userEvent.setup();
-  render(<OrderButtons id="o1" open cancellable stuck />);
-  await user.click(screen.getByRole("button", { name: "Check payment" }));
+it("checks at once, with no dialog", async () => {
+  const { tap } = setup();
+  await tap("Check payment");
   await waitFor(() => expect(m.check).toHaveBeenCalledWith({ id: "o1" }));
-  await user.click(screen.getByRole("button", { name: "Retry grant" }));
-  await waitFor(() => expect(m.retry).toHaveBeenCalledWith({ id: "o1" }));
-  await user.click(screen.getByRole("button", { name: "Cancel" }));
-  await waitFor(() => expect(m.cancel).toHaveBeenCalledWith({ id: "o1" }));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
-it("shows the error an action returns", async () => {
-  m.cancel.mockResolvedValue({ success: false, error: "Too late." });
-  const user = userEvent.setup();
-  render(<OrderButtons id="o1" open cancellable stuck={false} />);
-  await user.click(screen.getByRole("button", { name: "Cancel" }));
-  expect(await screen.findByText("Too late.")).toBeTruthy();
+it("shows the error a check returns", async () => {
+  m.check.mockResolvedValue({ success: false, error: "Could not check." });
+  const { tap } = setup();
+  await tap("Check payment");
+  expect(await screen.findByText("Could not check.")).toBeTruthy();
 });
 
-it("offers confirm only for a paid-claimed order", () => {
-  const { rerender } = render(
-    <OrderButtons id="o1" open cancellable stuck={false} />,
-  );
-  expect(screen.queryByRole("button", { name: "Confirm payment" })).toBeNull();
-  rerender(<OrderButtons id="o1" open cancellable stuck={false} confirmable />);
-  expect(screen.getByRole("button", { name: "Confirm payment" })).toBeTruthy();
+const DIALOGS = [
+  {
+    trigger: "Confirm payment",
+    props: { confirmable: true },
+    says: /money is in your bank app/,
+    accept: "Yes, I received it",
+    back: "Not yet",
+    action: m.confirm,
+    reason: false,
+  },
+  {
+    trigger: "Retry grant",
+    props: { stuck: true },
+    says: /gives the vendor the plan/,
+    accept: "Retry grant now",
+    back: "Not yet",
+    action: m.retry,
+    reason: false,
+  },
+  {
+    trigger: "Cancel",
+    props: { cancellable: true },
+    says: /can no longer pay this order/,
+    accept: "Cancel order",
+    back: "Keep order",
+    action: m.cancel,
+    reason: true,
+  },
+  {
+    trigger: "Close as refunded",
+    props: { closable: true },
+    says: /Refund the vendor first\. This does not move money/,
+    accept: "Yes, I refunded it",
+    back: "Keep order",
+    action: m.close,
+    reason: true,
+  },
+];
+
+describe.each(DIALOGS)("$trigger", (dialog) => {
+  it("is absent unless the order allows it", () => {
+    setup();
+    expect(screen.queryByRole("button", { name: dialog.trigger })).toBeNull();
+  });
+
+  it("opens by touch, names the order and does nothing yet", async () => {
+    const { tap } = setup(dialog.props);
+    await tap(dialog.trigger);
+    const box = screen.getByRole("alertdialog");
+    expect(box).toHaveTextContent(ORDER);
+    expect(box).toHaveTextContent(dialog.says);
+    expect(dialog.action).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when backed out of", async () => {
+    const { tap } = setup(dialog.props);
+    await tap(dialog.trigger);
+    await tap(dialog.back);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(dialog.action).not.toHaveBeenCalled();
+  });
+
+  it("runs once accepted, by touch", async () => {
+    const { user, tap, button } = setup(dialog.props);
+    await tap(dialog.trigger);
+    if (dialog.reason) {
+      expect(button(dialog.accept)).toBeDisabled();
+      await user.type(screen.getByRole("textbox"), WHY);
+    } else {
+      expect(screen.queryByRole("textbox")).toBeNull();
+    }
+    await tap(dialog.accept);
+    await waitFor(() =>
+      expect(dialog.action).toHaveBeenCalledWith(
+        dialog.reason ? { id: "o1", reason: WHY } : { id: "o1" },
+      ),
+    );
+  });
+
+  it("keeps the trigger large enough to tap", () => {
+    const { button } = setup(dialog.props);
+    expect(button(dialog.trigger)).toHaveClass("min-h-11");
+  });
 });
 
-it("asks first, then confirms with the order id", async () => {
-  const user = userEvent.setup();
-  render(<OrderButtons id="o1" open cancellable stuck={false} confirmable />);
-  await user.click(screen.getByRole("button", { name: "Confirm payment" }));
-  expect(m.confirm).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Yes, I received it" }));
-  await waitFor(() => expect(m.confirm).toHaveBeenCalledWith({ id: "o1" }));
-});
-
-it("backs out of the confirm step", async () => {
-  const user = userEvent.setup();
-  render(<OrderButtons id="o1" open cancellable stuck={false} confirmable />);
-  await user.click(screen.getByRole("button", { name: "Confirm payment" }));
-  await user.click(screen.getByRole("button", { name: "Not yet" }));
-  expect(m.confirm).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "Confirm payment" })).toBeTruthy();
-});
-
-it("offers closing as refunded only when the order allows it", () => {
-  const name = { name: "Close as refunded" };
-  const { rerender } = render(
-    <OrderButtons id="o1" open cancellable={false} stuck={false} />,
-  );
-  expect(screen.queryByRole("button", name)).toBeNull();
+it("keeps a refusal on the card after the button goes away", async () => {
+  m.close.mockResolvedValue({ success: false, error: "Already delivered." });
+  const { user, tap, rerender } = setup({ closable: true });
+  await tap("Close as refunded");
+  await user.type(screen.getByRole("textbox"), WHY);
+  await tap("Yes, I refunded it");
+  await waitFor(() => expect(m.close).toHaveBeenCalled());
   rerender(
-    <OrderButtons id="o1" open cancellable={false} stuck={false} closable />,
-  );
-  expect(screen.getByRole("button", name)).toBeTruthy();
-});
-
-it("says to refund first before closing", async () => {
-  const user = userEvent.setup();
-  render(
-    <OrderButtons id="o1" open cancellable={false} stuck={false} closable />,
-  );
-  await user.click(screen.getByRole("button", { name: "Close as refunded" }));
-  expect(
-    screen.getByText("Refund the vendor first. This does not move money."),
-  ).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "Keep order" }));
-  expect(m.close).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Close as refunded" }));
-  await user.click(screen.getByRole("button", { name: "Yes, I refunded it" }));
-  await waitFor(() => expect(m.close).toHaveBeenCalledWith({ id: "o1" }));
-});
-
-it("offers only closing for an order part way through a close", () => {
-  render(
     <OrderButtons
       id="o1"
+      order={ORDER}
       open
       cancellable={false}
       stuck={false}
-      closeOnly
-      closable
     />,
   );
+  expect(await screen.findByText("Already delivered.")).toBeTruthy();
+});
+
+it("offers only closing for an order part way through a close", () => {
+  setup({ closeOnly: true, closable: true });
   expect(screen.getAllByRole("button")).toHaveLength(1);
   expect(
     screen.getByRole("button", { name: "Close as refunded" }),

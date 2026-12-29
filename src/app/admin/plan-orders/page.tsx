@@ -23,7 +23,13 @@ import {
 } from "@/lib/plan-orders/problems";
 import { PagedList } from "../paged-list";
 import { OrderButtons } from "./order-buttons";
-import { intervalLabel, planLabel, shortRef, statusLabel } from "./order-label";
+import {
+  intervalLabel,
+  orderSummary,
+  planLabel,
+  shortRef,
+  statusLabel,
+} from "./order-label";
 
 export const revalidate = 0;
 
@@ -111,7 +117,7 @@ export default async function PlanOrdersPage() {
       {orders.length === 0 ? (
         <EmptyState size="compact" title="No plan orders yet." />
       ) : (
-        // items-start: a confirm step grows one card without stretching its neighbour.
+        // items-start: an error message grows one card without stretching its neighbour.
         <PagedList className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
           {orders.map((o) => {
             const actions = orderActions(o);
@@ -152,7 +158,16 @@ export default async function PlanOrdersPage() {
                   ) : null}
                   <ProblemLine problem={o.problem} open={actions.open} />
                 </div>
-                <OrderButtons id={o.id} {...actions} />
+                <OrderButtons
+                  id={o.id}
+                  order={orderSummary(
+                    o.planSlug,
+                    o.interval,
+                    emails.get(o.vendorId) ?? o.vendorId,
+                    o.amountCents,
+                  )}
+                  {...actions}
+                />
               </ElevatedCard>
             );
           })}
