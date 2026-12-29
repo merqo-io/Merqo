@@ -83,7 +83,7 @@ const DIALOGS = [
   {
     trigger: "Confirm payment",
     props: { confirmable: true },
-    says: /money is in your bank app.*plan is granted if the checks pass.*check the order card/i,
+    says: /money is in your bank app.*if the checks pass, PayKit marks the payment confirmed and the plan is granted.*check the order card/i,
     accept: "Yes, I received it",
     back: "Not yet",
     action: m.confirm,
@@ -92,7 +92,7 @@ const DIALOGS = [
   {
     trigger: "Retry grant",
     props: { stuck: true },
-    says: /gives the vendor the plan/,
+    says: /plan is granted if the checks pass, and no money moves.*check the order card/i,
     accept: "Retry grant now",
     back: "Not yet",
     action: m.retry,

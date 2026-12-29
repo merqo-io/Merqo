@@ -77,7 +77,7 @@ export function OrderButtons({
           className={TOUCH}
           disabled={pending}
           title="Confirm this payment?"
-          description={`${order}. Only confirm if the money is in your bank app. PayKit marks the payment confirmed, and the plan is granted if the checks pass. Check the order card afterwards.`}
+          description={`${order}. Only confirm if the money is in your bank app. If the checks pass, PayKit marks the payment confirmed and the plan is granted. Check the order card afterwards.`}
           confirmLabel="Yes, I received it"
           cancelLabel="Not yet"
           pendingLabel="Confirming…"
@@ -92,7 +92,7 @@ export function OrderButtons({
           className={TOUCH}
           disabled={pending}
           title="Retry this grant?"
-          description={`${order}. The payment is already confirmed. This gives the vendor the plan they paid for and moves no money.`}
+          description={`${order}. The payment is already confirmed. The plan is granted if the checks pass, and no money moves. Check the order card afterwards.`}
           confirmLabel="Retry grant now"
           cancelLabel="Not yet"
           pendingLabel="Retrying…"
