@@ -34,10 +34,12 @@ const PASS_UNKNOWN =
   "The pass may have changed. Check the pass list before trying again.";
 
 /** An insert that threw may still have committed, and a second mint is a second
- *  pass. Null means the pass is saved. */
+ *  pass. Null means the pass is saved. When that cannot be told, the kits are
+ *  still synced: the sync re-sends what the records say, so it is safe either
+ *  way. */
 export async function failedMint(
   err: unknown,
-  vendorId: string,
+  vendor: { id: string; email: string },
   passId: string,
 ): Promise<{ success: false; error: string } | null> {
   try {
@@ -47,7 +49,7 @@ export async function failedMint(
   } catch (readErr) {
     console.error("mintEventPassAction failed", err);
     console.error("mintEventPassAction: could not read the pass", readErr);
-    refresh(`/admin/vendors/${vendorId}`);
+    await afterCommit(vendor);
     return { success: false, error: MINT_UNKNOWN };
   }
   console.error("mintEventPassAction: saved despite an error", err);
@@ -55,11 +57,20 @@ export async function failedMint(
 }
 
 /** A write that threw may still have committed, so the pass is read back before
- *  staff are told anything. Null means the change is saved. */
+ *  staff are told anything. Null means the change is saved. Pass `resync` when
+ *  the change alters what the kits hold. */
 export async function failedPassWrite(
   action: string,
   err: unknown,
-  { vendorId, passId }: { vendorId: string; passId: string },
+  {
+    vendorId,
+    passId,
+    resync,
+  }: {
+    vendorId: string;
+    passId: string;
+    resync?: { id: string; email: string };
+  },
   saved: (pass: { status: string; settledCents: number | null }) => boolean,
 ): Promise<{ success: false; error: string } | null> {
   try {
@@ -76,7 +87,8 @@ export async function failedPassWrite(
     console.error(`${action} failed`, err);
     console.error(`${action}: could not read the pass back`, readErr);
   }
-  refresh(`/admin/vendors/${vendorId}`);
+  if (resync) await afterCommit(resync);
+  else refresh(`/admin/vendors/${vendorId}`);
   return { success: false, error: PASS_UNKNOWN };
 }
 
