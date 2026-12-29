@@ -41,6 +41,7 @@ const VENDOR_TARGET = new Set([
   "repush_entitlements",
   "merqo.entitlements.repush",
   "merqo.subscription.grant",
+  "merqo.event-pass.mint",
   "view_vendor",
 ]);
 // Their target and `detail.email` name a colleague, not a vendor.

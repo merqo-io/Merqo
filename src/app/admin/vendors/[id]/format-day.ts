@@ -25,3 +25,11 @@ export function formatDay(value: string | number): string {
   const [y, m, d] = key.split("-").map(Number);
   return `${d} ${MONTHS[m - 1]} ${y}`;
 }
+
+/** An event pass's window, worded the same on its row and in its dialogs. */
+export function passDates(
+  startsAt: string | number,
+  endsAt: string | number,
+): string {
+  return `${formatDay(startsAt)} to ${formatDay(endsAt)}`;
+}

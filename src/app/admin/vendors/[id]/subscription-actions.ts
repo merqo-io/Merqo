@@ -1,15 +1,13 @@
 "use server";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { startOfSgDay } from "@merqo/ui";
-import { revalidatePath } from "next/cache";
 import { requireMerqoTeam } from "@/lib/team";
 import { recordAudit } from "@/lib/admin";
 import { runAdminAction } from "@/lib/admin-runner";
 import type { ActionResult } from "@merqo/ui/kit-api";
 import { loadPlanCatalog, type Plan } from "@/lib/pricing/catalog";
 import {
-  FounderCapError,
-  FounderClosedError,
   cancelEventPass,
   cancelSubscription,
   endSubscriptionNow,
@@ -27,13 +25,15 @@ import { syncVendorEntitlements } from "@/lib/entitlements/push";
 import {
   afterCommit,
   cancelSuperseded,
+  OLD_PLAN_PROBLEMS,
+  failedMint,
+  failedPassWrite,
   refresh,
   resolveRequest,
+  writeFailure,
 } from "./subscription-follow-ups";
 
 const DAY_MS = 86_400_000;
-
-const GENERIC_ERROR = "Could not save that. Try again.";
 
 const emailSchema = z.string().trim().toLowerCase().email();
 const dateSchema = z
@@ -72,8 +72,11 @@ const mintSchema = z.object({
   prepaidCents: z.number().int().min(0).optional(),
 });
 
-const cancelPassSchema = z.object({ email: emailSchema, passId: uuidSchema });
-const settlePassSchema = z.object({ email: emailSchema, passId: uuidSchema });
+const passSchema = z.object({
+  email: emailSchema,
+  passId: uuidSchema,
+  reason: z.string().optional(),
+});
 const repushSchema = z.object({ email: emailSchema });
 
 function isSellable(plan: Plan): boolean {
@@ -121,44 +124,6 @@ async function quoteGrant(
   if (priceCents === null) return { error: "That plan is not on sale." };
   return { founder, priceCents };
 }
-
-async function afterChange(vendor: {
-  id: string;
-  email: string;
-}): Promise<void> {
-  await syncVendorEntitlements(vendor);
-  revalidatePath(`/admin/vendors/${vendor.id}`);
-  revalidatePath("/admin/vendors");
-  revalidatePath("/admin/requests");
-}
-
-function writeFailure(
-  action: string,
-  err: unknown,
-): { success: false; error: string } {
-  if (err instanceof FounderCapError) {
-    return { success: false, error: "All 20 founder slots are taken." };
-  }
-  if (err instanceof FounderClosedError) {
-    return { success: false, error: "The founder offer has closed." };
-  }
-  console.error(`${action} failed`, err);
-  return { success: false, error: GENERIC_ERROR };
-}
-
-// What staff are told, and the audit detail, when the old plan may still be open.
-const OLD_PLAN_PROBLEMS = {
-  left_open: {
-    warning:
-      "Plan saved, but the old plan was not cancelled. Cancel it from the list.",
-    detail: { old_plan_still_open: true },
-  },
-  unconfirmed: {
-    warning:
-      "Plan saved, but we could not confirm whether an old plan is still open. Check the list and cancel it if so.",
-    detail: { old_plan_unconfirmed: true },
-  },
-};
 
 /** `warning` marks a grant that was saved but may have left the old plan open.
  *  It is a success, so nobody grants a second time. */
@@ -352,79 +317,128 @@ export async function refundEndSubscriptionAction(
 export async function mintEventPassAction(
   input: z.input<typeof mintSchema>,
 ): Promise<ActionResult> {
-  const { user } = await requireMerqoTeam();
+  await requireMerqoTeam();
   const parsed = mintSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: "Pick a start date." };
   const data = parsed.data;
+  let terms: Plan["eventPass"] | undefined;
+  let vendorId: string | null;
   try {
-    const terms = (await loadPlanCatalog()).find(
+    terms = (await loadPlanCatalog()).find(
       (p) => p.kind === "event_pass" && p.active,
     )?.eventPass;
     if (!terms) {
       return { success: false, error: "Event passes are not on sale." };
     }
-    const vendorId = await findVendorId(data.email);
-    if (!vendorId) {
-      return {
-        success: false,
-        error:
-          "That vendor has no Merqo account yet. Ask them to sign in once.",
-      };
-    }
-    const startsAt = startOfSgDay(data.startsAt);
-    const prepaidCents = data.prepaidCents ?? terms.priceCents;
-    const passId = await mintEventPass({
-      vendorId,
-      startsAt,
-      endsAt: new Date(startsAt.getTime() + terms.durationDays * DAY_MS),
-      prepaidCents,
-      createdBy: user.id,
-    });
-    await recordAudit(user.id, "mint_event_pass", passId, {
-      email: data.email,
-      starts_at: startsAt.toISOString(),
-      prepaid_cents: prepaidCents,
-    });
-    await afterChange({ id: vendorId, email: data.email });
-    return { success: true };
+    vendorId = await findVendorId(data.email);
   } catch (err) {
-    console.error("mintEventPassAction failed", err);
-    return { success: false, error: GENERIC_ERROR };
+    return writeFailure("mintEventPassAction", err);
   }
+  if (!vendorId) {
+    return {
+      success: false,
+      error: "That vendor has no Merqo account yet. Ask them to sign in once.",
+    };
+  }
+  const vendor = { id: vendorId, email: data.email };
+  const startsAt = startOfSgDay(data.startsAt);
+  const endsAt = new Date(startsAt.getTime() + terms.durationDays * DAY_MS);
+  const prepaidCents = data.prepaidCents ?? terms.priceCents;
+  // Chosen here so the audit row, saved before the write, can name the pass.
+  const passId = randomUUID();
+  return runAdminAction(
+    "merqo.event-pass.mint",
+    {
+      targetId: vendor.id,
+      detail: {
+        email: data.email,
+        pass_id: passId,
+        starts_at: startsAt.toISOString(),
+        prepaid_cents: prepaidCents,
+      },
+    },
+    async ({ actorId }) => {
+      try {
+        await mintEventPass({
+          id: passId,
+          vendorId: vendor.id,
+          startsAt,
+          endsAt,
+          prepaidCents,
+          createdBy: actorId,
+        });
+      } catch (err) {
+        const failure = await failedMint(err, vendor.id, passId);
+        if (failure) return failure;
+      }
+      await afterCommit(vendor);
+      return { success: true };
+    },
+  );
 }
+
+const PASS_CLOSED = "That event pass is already closed.";
 
 export async function cancelEventPassAction(
-  input: z.input<typeof cancelPassSchema>,
+  input: z.input<typeof passSchema>,
 ): Promise<ActionResult> {
-  const { user } = await requireMerqoTeam();
-  const parsed = cancelPassSchema.safeParse(input);
+  await requireMerqoTeam();
+  const parsed = passSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: "Pick an event pass." };
   const data = parsed.data;
+  let vendorId: string | null;
   try {
-    const vendorId = await findVendorId(data.email);
-    if (!vendorId || !(await cancelEventPass(vendorId, data.passId))) {
-      return { success: false, error: "That event pass is already closed." };
+    vendorId = await findVendorId(data.email);
+    if (vendorId) {
+      const open = (await loadVendorEventPasses(vendorId)).some(
+        (p) => p.id === data.passId && p.status === "active",
+      );
+      if (!open) vendorId = null;
     }
-    await recordAudit(user.id, "cancel_event_pass", data.passId, {
-      email: data.email,
-    });
-    await afterChange({ id: vendorId, email: data.email });
-    return { success: true };
   } catch (err) {
-    console.error("cancelEventPassAction failed", err);
-    return { success: false, error: GENERIC_ERROR };
+    return writeFailure("cancelEventPassAction", err);
   }
+  if (!vendorId) return { success: false, error: PASS_CLOSED };
+  const vendor = { id: vendorId, email: data.email };
+  return runAdminAction(
+    "merqo.event-pass.cancel",
+    {
+      targetId: data.passId,
+      reason: data.reason,
+      detail: { email: data.email },
+    },
+    async () => {
+      try {
+        if (!(await cancelEventPass(vendor.id, data.passId))) {
+          return { success: false, error: PASS_CLOSED };
+        }
+      } catch (err) {
+        const failure = await failedPassWrite(
+          "cancelEventPassAction",
+          err,
+          { vendorId: vendor.id, passId: data.passId },
+          (p) => p.status === "cancelled",
+        );
+        if (failure) return failure;
+      }
+      await afterCommit(vendor);
+      return { success: true };
+    },
+  );
 }
 
-/** Record the offline top-up for an ended pass. Cups are re-read from the kit
- *  here, never taken from the client, so the stored figures can't be forged. */
+/** Record the offline top-up for an ended pass. The amount is worked out here
+ *  from the stored pass and the plan price, never taken from the client, so the
+ *  stored figure can't be forged. */
 export async function settleEventPassAction(
-  input: z.input<typeof settlePassSchema>,
+  input: z.input<typeof passSchema>,
 ): Promise<ActionResult> {
-  const { user } = await requireMerqoTeam();
-  const parsed = settlePassSchema.safeParse(input);
+  await requireMerqoTeam();
+  const parsed = passSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: "Pick an event pass." };
   const data = parsed.data;
+  let vendorId: string;
+  let cents: number;
   try {
     const terms = (await loadPlanCatalog()).find(
       (p) => p.kind === "event_pass" && p.active,
@@ -432,40 +446,54 @@ export async function settleEventPassAction(
     if (!terms) {
       return { success: false, error: "Event passes are not on sale." };
     }
-    const vendorId = await findVendorId(data.email);
-    if (!vendorId) {
+    const found = await findVendorId(data.email);
+    if (!found) {
       return { success: false, error: "That vendor has no Merqo account yet." };
     }
+    vendorId = found;
     const pass = (await loadVendorEventPasses(vendorId)).find(
       (p) => p.id === data.passId,
     );
     if (!pass) return { success: false, error: "Pick an event pass." };
     if (pass.status !== "active") {
-      return { success: false, error: "That event pass is already closed." };
+      return { success: false, error: PASS_CLOSED };
     }
     if (Date.parse(pass.endsAt) > Date.now()) {
       return { success: false, error: "That event pass hasn't ended yet." };
     }
-    const cents = eventPassTopUpCents(terms, pass.prepaidCents);
-    const settled = await settleEventPass({
-      vendorId,
-      passId: pass.id,
-      cents,
-      settledBy: user.id,
-    });
-    if (!settled) {
-      return { success: false, error: "That event pass is already closed." };
-    }
-    await recordAudit(user.id, "settle_event_pass", pass.id, {
-      email: data.email,
-      settled_cents: cents,
-    });
-    revalidatePath(`/admin/vendors/${vendorId}`);
-    return { success: true };
+    cents = eventPassTopUpCents(terms, pass.prepaidCents);
   } catch (err) {
-    console.error("settleEventPassAction failed", err);
-    return { success: false, error: GENERIC_ERROR };
+    return writeFailure("settleEventPassAction", err);
   }
+  return runAdminAction(
+    "merqo.event-pass.settle",
+    {
+      targetId: data.passId,
+      reason: data.reason,
+      detail: { email: data.email, settled_cents: cents },
+    },
+    async ({ actorId }) => {
+      try {
+        const settled = await settleEventPass({
+          vendorId,
+          passId: data.passId,
+          cents,
+          settledBy: actorId,
+        });
+        if (!settled) return { success: false, error: PASS_CLOSED };
+      } catch (err) {
+        const failure = await failedPassWrite(
+          "settleEventPassAction",
+          err,
+          { vendorId, passId: data.passId },
+          (p) => p.status === "settled" && p.settledCents === cents,
+        );
+        if (failure) return failure;
+      }
+      refresh(`/admin/vendors/${vendorId}`);
+      return { success: true };
+    },
+  );
 }
 
 /** Re-send the vendor's current entitlement to every live kit. */

@@ -71,7 +71,12 @@ export default async function RequestsPage() {
                         Resolve
                       </Link>
                     </Button>
-                    <DeclineButton requestId={r.id} email={email} />
+                    <DeclineButton
+                      requestId={r.id}
+                      email={email}
+                      kind={r.kind}
+                      planSlug={r.planSlug}
+                    />
                   </div>
                 )}
               </ElevatedCard>

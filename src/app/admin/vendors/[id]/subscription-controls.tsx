@@ -2,10 +2,8 @@
 import { AdminActionDialog, formatMoney, InfoTooltip } from "@merqo/ui";
 import { useState } from "react";
 import { toast } from "sonner";
-import { useAsyncAction } from "@/hooks/use-async-action";
 import { planLabel } from "@/lib/pricing/format";
 import {
-  Button,
   Input,
   Label,
   Switch,
@@ -16,8 +14,8 @@ import {
   SelectValue,
 } from "@merqo/ui/primitives";
 import { admin } from "@/lib/admin-manifest";
-import { ConfirmAdminAction } from "../../confirm-admin-action";
 import { useAfterClose } from "../../use-after-close";
+import { formatDay, passDates } from "./format-day";
 import { grantSummary } from "./grant-summary";
 import {
   cancelEventPassAction,
@@ -256,7 +254,7 @@ export function CancelSubscriptionButton({
       className="min-h-11"
       title={`Cancel ${label} for ${email}?`}
       description={closing.wrap(
-        "They keep the plan until the end of the period they paid for, then drop to Free. To end it now after a refund, use Refund and end now. Your reason is saved with this action in the activity log.",
+        `They keep the plan until the end of the period they paid for, then drop to Free. To end it now after a refund, use Refund and end ${label} now. Your reason is saved with this action in the activity log.`,
       )}
       confirmLabel="Cancel at period end"
       pendingLabel="Cancelling…"
@@ -328,24 +326,15 @@ export function MintEventPassForm({
   priceCents: number;
   durationDays: number;
 }) {
-  const { pending, run } = useAsyncAction();
   const [startsAt, setStartsAt] = useState(today);
-
-  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (pending) return;
-    run(async () => {
-      const res = await mintEventPassAction({ email, startsAt });
-      if (res.success) {
-        toast.success(`Minted an event pass for ${email}`);
-      } else {
-        toast.error(res.error);
-      }
-    });
-  }
+  const closing = useAfterClose(() => {});
+  const startDay = startsAt ? formatDay(startsAt) : "";
 
   return (
-    <form onSubmit={onSubmit} className="mt-4 flex flex-wrap items-end gap-3">
+    <form
+      onSubmit={(e) => e.preventDefault()}
+      className="mt-4 flex flex-wrap items-end gap-3"
+    >
       <div className="space-y-1.5">
         <Label htmlFor="pass-start">Pass starts</Label>
         <Input
@@ -354,11 +343,31 @@ export function MintEventPassForm({
           required
           value={startsAt}
           onChange={(e) => setStartsAt(e.target.value)}
+          className="min-h-11"
         />
       </div>
-      <Button type="submit" size="sm" disabled={pending}>
-        {pending ? "Minting…" : "Mint event pass"}
-      </Button>
+      <AdminActionDialog
+        capability={admin.capabilities["merqo.event-pass.mint"]}
+        triggerLabel="Mint event pass"
+        triggerVariant="default"
+        className="min-h-11"
+        disabled={startsAt === ""}
+        title={`Mint an event pass for ${email}?`}
+        description={closing.wrap(
+          `The pass starts on ${startDay} and runs ${durationDays} days, and ${formatMoney(priceCents)} is recorded as prepaid. Minting collects no money, so mint only once the vendor has paid. This is recorded in the activity log.`,
+        )}
+        confirmLabel="Mint pass"
+        pendingLabel="Minting…"
+        onAction={async () => {
+          if (closing.hasSucceeded()) return;
+          const res = await mintEventPassAction({ email, startsAt });
+          if (res.success) {
+            closing.succeed();
+            toast.success(`Minted an event pass for ${email}`);
+          }
+          return res;
+        }}
+      />
       <p className="basis-full text-xs text-muted-foreground">
         Runs {durationDays} days. Mint it after the vendor has prepaid{" "}
         {formatMoney(priceCents)} by PayNow.
@@ -367,31 +376,45 @@ export function MintEventPassForm({
   );
 }
 
+interface PassTarget {
+  email: string;
+  passId: string;
+  startsAt: string;
+  endsAt: string;
+  prepaidCents: number;
+}
+
 export function CancelEventPassButton({
   email,
   passId,
-}: {
-  email: string;
-  passId: string;
-}) {
+  startsAt,
+  endsAt,
+  prepaidCents,
+}: PassTarget) {
+  const closing = useAfterClose(() => {});
   return (
-    <ConfirmAdminAction
-      trigger={
-        <Button
-          type="button"
-          variant="outline"
-          size="xs"
-          aria-label={`Cancel the event pass for ${email}`}
-        >
-          Cancel pass
-        </Button>
-      }
-      title={<>Cancel this event pass for {email}?</>}
-      description={<>The kits stop applying the pass window right away.</>}
-      action={() => cancelEventPassAction({ email, passId })}
-      successMessage={`Cancelled the event pass for ${email}`}
-      confirmLabel="Cancel pass"
+    <AdminActionDialog
+      capability={admin.capabilities["merqo.event-pass.cancel"]}
+      triggerLabel="Cancel pass"
+      className="min-h-11"
+      title={`Cancel the ${passDates(startsAt, endsAt)} event pass for ${email}?`}
+      description={closing.wrap(
+        `The pass is closed and can no longer be settled, and Merqo sends the kits the vendor's access without it. Their plan is not changed. Merqo moves no money: the ${formatMoney(prepaidCents)} prepaid is not refunded by this, so send any refund yourself. Your reason is saved with this action in the activity log.`,
+      )}
+      confirmLabel="Cancel this pass"
+      cancelLabel="Keep pass"
       pendingLabel="Cancelling…"
+      onAction={async ({ reason }) => {
+        if (closing.hasSucceeded()) return;
+        const res = await cancelEventPassAction({ email, passId, reason });
+        if (res.success) {
+          closing.succeed();
+          toast.success(`Cancelled the event pass for ${email}`);
+        } else {
+          toast.error(res.error);
+        }
+        return res;
+      }}
     />
   );
 }
@@ -399,50 +422,48 @@ export function CancelEventPassButton({
 export function SettleEventPassButton({
   email,
   passId,
+  startsAt,
+  endsAt,
+  prepaidCents,
   disabled,
   topUpCents,
-}: {
-  email: string;
-  passId: string;
-  disabled: boolean;
-  topUpCents: number | null;
-}) {
+}: PassTarget & { disabled: boolean; topUpCents: number | null }) {
+  const closing = useAfterClose(() => {});
+  const prepaid = formatMoney(prepaidCents);
+  // Null only while the button is disabled, so no dialog can show it.
+  const due = topUpCents
+    ? `Records a top-up of ${formatMoney(topUpCents)} as paid offline (${prepaid} was prepaid). Merqo does not move money: collect it yourself first.`
+    : `No top-up is due: ${prepaid} was prepaid. Merqo does not move money.`;
   return (
     <span className="inline-flex items-center gap-1.5">
-      <ConfirmAdminAction
-        trigger={
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            disabled={disabled}
-            aria-label={`Mark the event pass for ${email} settled`}
-          >
-            Mark settled
-          </Button>
-        }
-        title={<>Mark this event pass settled?</>}
-        description={
-          <>
-            Record the usage now and close the pass.
-            {topUpCents !== null && (
-              <> Top-up due {formatMoney(topUpCents)}.</>
-            )}{" "}
-            Cups are re-read when you confirm, so the final figure may differ.
-            Merqo does not charge; collect it yourself.
-          </>
-        }
-        action={() => settleEventPassAction({ email, passId })}
-        successMessage={`Settled the event pass for ${email}`}
-        confirmLabel="Mark settled"
-        destructive={false}
+      <AdminActionDialog
+        capability={admin.capabilities["merqo.event-pass.settle"]}
+        triggerLabel="Mark settled"
+        className="min-h-11"
+        disabled={disabled}
+        title={`Settle the ${passDates(startsAt, endsAt)} event pass for ${email}?`}
+        description={closing.wrap(
+          `${due} The pass is closed and can no longer be cancelled. The amount is worked out again from the current pass price when you confirm. Your reason is saved with this action in the activity log.`,
+        )}
+        confirmLabel="Record and close"
         pendingLabel="Settling…"
+        onAction={async ({ reason }) => {
+          if (closing.hasSucceeded()) return;
+          const res = await settleEventPassAction({ email, passId, reason });
+          if (res.success) {
+            closing.succeed();
+            toast.success(`Settled the event pass for ${email}`);
+          } else {
+            toast.error(res.error);
+          }
+          return res;
+        }}
       />
       {disabled && (
         <InfoTooltip
           trigger="tap"
           ariaLabel="Why settle is disabled"
-          content="Usage could not be loaded, so the top-up cannot be worked out."
+          content="Usage could not be loaded, so settling is paused. Reload the page to try again."
         />
       )}
     </span>
