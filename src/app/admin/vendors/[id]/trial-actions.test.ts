@@ -302,6 +302,31 @@ describe("setTrialUenAction", () => {
     expect(mocks.syncVendorEntitlements).toHaveBeenCalledWith(vendor);
   });
 
+  it("says a trial blocked before the save stays blocked", async () => {
+    mocks.loadVendorTrial.mockResolvedValue(trialRow({ status: "blocked" }));
+    mocks.setTrialUen.mockResolvedValue("blocked");
+
+    expect(await run()).toEqual({
+      success: true,
+      message: "PayNow/UEN saved. The trial stays blocked.",
+    });
+    expect(outcomes()).toEqual(["started", "completed"]);
+  });
+
+  it("takes a newly blocked trial as proof when the number was unchanged", async () => {
+    const saved = { paynowUen: "201912345A" };
+    mocks.loadVendorTrial
+      .mockResolvedValueOnce(trialRow({ status: "active", ...saved }))
+      .mockResolvedValueOnce(trialRow({ status: "blocked", ...saved }));
+    mocks.setTrialUen.mockRejectedValue(new Error("lost response"));
+
+    expect(await run()).toEqual({
+      success: true,
+      message: "That PayNow/UEN already had a trial, so this trial is blocked.",
+    });
+    expect(outcomes()).toEqual(["started", "completed"]);
+  });
+
   it("does not take an unchanged number as proof of the write", async () => {
     mocks.loadVendorTrial.mockResolvedValue(
       trialRow({ status: "active", paynowUen: "201912345A" }),
@@ -373,6 +398,25 @@ describe("overrideTrialAction", () => {
     expect(mocks.overrideTrial).not.toHaveBeenCalled();
   });
 
+  it.each(["active", "overridden"])(
+    "refuses a running %s trial without calling the store",
+    async (status) => {
+      mocks.loadVendorTrial.mockResolvedValue(
+        trialRow({ status, endsAt: "2099-01-01T00:00:00Z" }),
+      );
+
+      expect(await run()).toEqual({
+        success: false,
+        error: "A trial is already running, so nothing changed.",
+      });
+      expect(mocks.overrideTrial).not.toHaveBeenCalled();
+      expect(mocks.insertAudit).not.toHaveBeenCalled();
+      expect(mocks.revalidatePath).toHaveBeenCalledWith(
+        "/admin/vendors/vendor-1",
+      );
+    },
+  );
+
   it("refuses when the store left a running trial alone", async () => {
     mocks.overrideTrial.mockResolvedValue("active");
 
@@ -405,7 +449,11 @@ describe("overrideTrialAction", () => {
     mocks.loadVendorTrial
       .mockResolvedValueOnce(trialRow())
       .mockResolvedValueOnce(
-        trialRow({ status: "overridden", startedAt: "2026-12-29T00:00:00Z" }),
+        trialRow({
+          status: "overridden",
+          startedAt: "2026-12-29T00:00:00Z",
+          overrideReason: "verified",
+        }),
       );
     mocks.overrideTrial.mockRejectedValue(new Error("lost response"));
 
@@ -415,6 +463,17 @@ describe("overrideTrialAction", () => {
   });
 
   it.each([
+    [
+      "was restarted with another reason",
+      () =>
+        Promise.resolve(
+          trialRow({
+            status: "overridden",
+            startedAt: "2026-12-29T00:00:00Z",
+            overrideReason: "someone else",
+          }),
+        ),
+    ],
     ["cannot be read back", () => Promise.reject(new Error("down"))],
     [
       "changed in another way",

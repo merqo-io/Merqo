@@ -13,6 +13,10 @@ import {
   setTrialUenAction,
 } from "./trial-actions";
 
+// Must match the pattern trial-actions.ts accepts: a "use server" module cannot
+// export it.
+const UEN_PATTERN = /^[A-Z0-9]{8,12}$/;
+
 export function TrialControls({
   email,
   paynowUen,
@@ -27,6 +31,8 @@ export function TrialControls({
 
   const uenValue = uen.trim() === "" ? undefined : uen;
   const uenShown = normalizePaynowUen(uen);
+  const uenValid = uenShown !== null && UEN_PATTERN.test(uenShown);
+  const uenInvalid = uenShown !== null && !uenValid;
 
   function check() {
     if (pending) return;
@@ -48,12 +54,14 @@ export function TrialControls({
             onChange={(e) => setUen(e.target.value)}
             maxLength={12}
             className="min-h-11 w-48"
+            aria-describedby={uenValid ? undefined : "trial-uen-hint"}
+            aria-invalid={uenInvalid}
           />
           <SaveUenButton
             email={email}
             uen={uen}
             shown={uenShown}
-            disabled={pending || uenValue === undefined}
+            disabled={pending || !uenValid}
           />
           <Button
             type="button"
@@ -65,6 +73,14 @@ export function TrialControls({
             Check first order
           </Button>
         </div>
+        {!uenValid && (
+          <p id="trial-uen-hint" className="text-sm text-muted-foreground">
+            Enter 8 to 12 letters or digits to save
+            {uenInvalid && canOverride
+              ? ", or clear the field to override without one."
+              : "."}
+          </p>
+        )}
       </div>
 
       {canOverride && (
@@ -72,7 +88,7 @@ export function TrialControls({
           email={email}
           uenValue={uenValue}
           shown={uenShown}
-          disabled={pending}
+          disabled={pending || uenInvalid}
         />
       )}
     </div>
@@ -99,7 +115,7 @@ function SaveUenButton({
       disabled={disabled}
       title={`Save PayNow/UEN for ${email}?`}
       description={closing.wrap(
-        `This saves ${shown} on their free trial. If the trial is marked Active and another account's trial already used their email, this PayNow/UEN or the PayNow mobile on their trial, it is blocked and stops giving Pro access. Paid plans are not affected. A blocked, ended or overridden trial keeps its status. With no trial yet, nothing is saved. This is recorded in the activity log.`,
+        `Saves ${shown} on their trial. With no trial, nothing is saved. An Active trial is blocked, ending its Pro access, if another account's trial used their email, this number or their PayNow mobile. Paid plans are not affected. This is recorded in the activity log.`,
       )}
       confirmLabel="Save PayNow/UEN"
       pendingLabel="Saving…"
@@ -130,7 +146,7 @@ function OverrideButton({
   disabled: boolean;
 }) {
   const closing = useAfterClose(() => {});
-  const saved = shown ? `PayNow/UEN ${shown} is saved on the new trial. ` : "";
+  const saved = shown ? `PayNow/UEN ${shown} is saved on it. ` : "";
   return (
     <AdminActionDialog
       capability={admin.capabilities["merqo.trial.override"]}
@@ -140,7 +156,7 @@ function OverrideButton({
       disabled={disabled}
       title={`Start a Pro trial for ${email}?`}
       description={closing.wrap(
-        `This starts a new 30-day Pro trial from now. It skips the first-order check, the block for a trial already used and the rule that a vendor who has had a paid plan gets none. A trial that is already running is left as it is. While a subscription is giving them access, the trial adds nothing and its 30 days still run. ${saved}Your reason, at least 3 characters, is saved with the new trial and in the activity log.`,
+        `Starts a 30-day Pro trial now, skipping the first-order, already-used and paid-before checks. A running trial is left unchanged. While a subscription gives them access, the trial adds nothing and its days still run. ${saved}Your reason, at least 3 characters, is saved with the trial and in the activity log.`,
       )}
       confirmLabel="Start trial"
       pendingLabel="Starting…"

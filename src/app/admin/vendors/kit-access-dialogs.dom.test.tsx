@@ -111,6 +111,19 @@ describe("RevokeButton", () => {
     expect(trigger().className).toContain("min-h-11");
   });
 
+  it("states what goes and what stays", async () => {
+    render(<RevokeButton email="v@b.sg" slug="qkit" />);
+
+    await userEvent.click(trigger());
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveTextContent(
+      "Deletes this email's qkit entry in Merqo (access, waitlist or setup). Subscriptions, passes, trials and qkit data stay. If qkit is live and still reports them active, the entry returns when their dashboard next checks the kits. Your reason is saved in the activity log.",
+    );
+    expect(dialog).toHaveTextContent(
+      "While it is gone, they cannot ask Merqo to upgrade or cancel from their qkit card.",
+    );
+  });
+
   it("needs a reason, then revokes by touch", async () => {
     const user = userEvent.setup();
     render(<RevokeButton email="v@b.sg" slug="qkit" />);

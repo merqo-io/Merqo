@@ -16,9 +16,9 @@ export function RevokeButton({ email, slug }: { email: string; slug: string }) {
       className="min-h-11 min-w-11 text-muted-foreground hover:text-foreground"
       title={`Revoke ${slug} from ${email}?`}
       description={closing.wrap(
-        `This deletes this email's ${slug} entry in Merqo: active access, a waitlist place or a pending setup. It does not cancel a subscription, event pass or trial, or delete anything inside ${slug}. If ${slug} is live and still reports them as an active vendor, the entry comes back when their Merqo dashboard next checks the kits. Your reason is saved with this action in the activity log.`,
+        `Deletes this email's ${slug} entry in Merqo (access, waitlist or setup). Subscriptions, passes, trials and ${slug} data stay. If ${slug} is live and still reports them active, the entry returns when their dashboard next checks the kits. Your reason is saved in the activity log.`,
       )}
-      consequence={`While the entry is gone, they cannot send Merqo an upgrade or downgrade request for ${slug}.`}
+      consequence={`While it is gone, they cannot ask Merqo to upgrade or cancel from their ${slug} card.`}
       confirmLabel="Revoke"
       pendingLabel="Revoking…"
       onAction={async ({ reason }) => {

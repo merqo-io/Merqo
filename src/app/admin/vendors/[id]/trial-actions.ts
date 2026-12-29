@@ -4,7 +4,11 @@ import { requireMerqoTeam } from "@/lib/team";
 import { runAdminAction } from "@/lib/admin-runner";
 import type { ActionResult } from "@merqo/ui/kit-api";
 import { findVendorId } from "@/lib/entitlements/store";
-import { normalizeEmail, normalizePaynowUen } from "@/lib/entitlements/trial";
+import {
+  isTrialLive,
+  normalizeEmail,
+  normalizePaynowUen,
+} from "@/lib/entitlements/trial";
 import {
   loadVendorTrial,
   overrideTrial,
@@ -17,6 +21,7 @@ import { afterCommit, refresh, writeFailure } from "./subscription-follow-ups";
 const NO_ACCOUNT = "That vendor has no merqo account yet.";
 const BAD_UEN = "Enter 8 to 12 letters or digits.";
 const SHORT_REASON = "Give a reason of at least 3 characters.";
+const ALREADY_RUNNING = "A trial is already running, so nothing changed.";
 const MAY_HAVE_STARTED =
   "The trial may have started. Check the trial before overriding again.";
 
@@ -95,16 +100,19 @@ export async function checkFirstOrderAction(
 }
 
 /** The trial's status if a write that threw is known to have saved the number.
- *  A number that was already there proves nothing about the re-check. */
+ *  A number that was already there proves nothing unless the re-check has
+ *  since blocked the trial. */
 async function savedUenStatus(
   vendorId: string,
   uen: string,
   before: TrialRow | null,
 ): Promise<string | null> {
-  if (before?.paynowUen === uen) return null;
   try {
     const after = await loadVendorTrial(vendorId);
-    return after?.paynowUen === uen ? after.status : null;
+    if (after?.paynowUen !== uen) return null;
+    const newlyBlocked =
+      before?.status === "active" && after.status === "blocked";
+    return before?.paynowUen !== uen || newlyBlocked ? after.status : null;
   } catch (err) {
     console.error("setTrialUenAction: could not read the trial back", err);
     return null;
@@ -155,28 +163,35 @@ export async function setTrialUenAction(
       }
       if (status === "blocked") await afterCommit(vendor);
       else refresh(vendorPath(vendor.id));
+      if (status !== "blocked") {
+        return { success: true, message: "PayNow/UEN saved." };
+      }
+      // The store also answers "blocked" for a trial it did not just block.
       return {
         success: true,
         message:
-          status === "blocked"
-            ? "That PayNow/UEN already had a trial, so this trial is blocked."
-            : "PayNow/UEN saved.",
+          before?.status === "blocked"
+            ? "PayNow/UEN saved. The trial stays blocked."
+            : "That PayNow/UEN already had a trial, so this trial is blocked.",
       };
     },
   );
 }
 
-/** An override that threw may still have committed, and another one restarts
- *  the 30 days. Null means the new trial is saved. */
+/** An override that threw may still have committed, so staff are told to try
+ *  again only when a re-read shows nothing changed. Null means the new trial is
+ *  saved. */
 async function failedOverride(
   err: unknown,
   vendor: { id: string; email: string },
   before: TrialRow | null,
+  reason: string,
 ): Promise<{ success: false; error: string } | null> {
   try {
     const after = await loadVendorTrial(vendor.id);
     const restarted = after?.startedAt !== before?.startedAt;
-    if (after?.status === "overridden" && restarted) {
+    const ours = after?.overrideReason === reason;
+    if (after?.status === "overridden" && restarted && ours) {
       console.error("overrideTrialAction: saved despite an error", err);
       return null;
     }
@@ -213,6 +228,11 @@ export async function overrideTrialAction(
   }
   if (!vendorId) return { success: false, error: NO_ACCOUNT };
   const vendor = { id: vendorId, email };
+  // The store answers a running "overridden" trial as it answers a new one.
+  if (before && isTrialLive(before, Date.now())) {
+    refresh(vendorPath(vendor.id));
+    return { success: false, error: ALREADY_RUNNING };
+  }
   return runAdminAction(
     "merqo.trial.override",
     { targetId: vendor.id, reason, detail: { email } },
@@ -229,13 +249,15 @@ export async function overrideTrialAction(
         // The store returns "active" only when it left a running trial alone.
         if (status === "active") {
           refresh(vendorPath(vendor.id));
-          return {
-            success: false,
-            error: "A trial is already running, so nothing changed.",
-          };
+          return { success: false, error: ALREADY_RUNNING };
         }
       } catch (err) {
-        const failure = await failedOverride(err, vendor, before);
+        const failure = await failedOverride(
+          err,
+          vendor,
+          before,
+          context.reason as string,
+        );
         if (failure) return failure;
       }
       await afterCommit(vendor);

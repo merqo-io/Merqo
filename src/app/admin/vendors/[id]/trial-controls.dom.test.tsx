@@ -79,6 +79,40 @@ describe("Save and re-check", () => {
     expect(button("Save and re-check")).toBeDisabled();
   });
 
+  it.each(["ab", "2019-12345A"])(
+    "cannot be opened with %o, and says why",
+    (typed) => {
+      renderControls(typed);
+      expect(button("Save and re-check")).toBeDisabled();
+      expect(button("Override and start trial")).toBeDisabled();
+      expect(screen.getByLabelText("PayNow / UEN")).toHaveAccessibleDescription(
+        "Enter 8 to 12 letters or digits to save, or clear the field to override without one.",
+      );
+    },
+  );
+
+  it("says what a blank field needs, and leaves override open", () => {
+    renderControls(null);
+    expect(
+      screen.getByText("Enter 8 to 12 letters or digits to save."),
+    ).toBeVisible();
+    expect(button("Override and start trial")).toBeEnabled();
+  });
+
+  it("shows no hint for a valid number", async () => {
+    renderControls("2019 12345a");
+    expect(screen.queryByText(/letters or digits/)).toBeNull();
+    expect(button("Override and start trial")).toBeEnabled();
+  });
+
+  it("states what saving does", async () => {
+    renderControls("201912345A");
+    await userEvent.click(button("Save and re-check"));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      "Saves 201912345A on their trial. With no trial, nothing is saved. An Active trial is blocked, ending its Pro access, if another account's trial used their email, this number or their PayNow mobile. Paid plans are not affected. This is recorded in the activity log.",
+    );
+  });
+
   it("names the vendor and number, and opening or cancelling writes nothing", async () => {
     const user = userEvent.setup();
     renderControls("2019 12345a");
@@ -141,6 +175,21 @@ describe("Override and start trial", () => {
 
     expect(actions.overrideTrialAction).not.toHaveBeenCalled();
     expect(button("Override and start trial").className).toContain("min-h-11");
+  });
+
+  it("states what starting does, with and without a number", async () => {
+    const user = userEvent.setup();
+    renderControls("201912345A");
+    await user.click(button("Override and start trial"));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      "Starts a 30-day Pro trial now, skipping the first-order, already-used and paid-before checks. A running trial is left unchanged. While a subscription gives them access, the trial adds nothing and its days still run. PayNow/UEN 201912345A is saved on it. Your reason, at least 3 characters, is saved with the trial and in the activity log.",
+    );
+    await user.click(inDialog("Cancel"));
+    await user.clear(screen.getByLabelText("PayNow / UEN"));
+    await user.click(button("Override and start trial"));
+    expect(screen.getByRole("alertdialog")).not.toHaveTextContent(
+      "is saved on it",
+    );
   });
 
   it("starts the trial with the dialog's reason by touch", async () => {
