@@ -12,7 +12,7 @@ render without any Supabase provisioning. Runnable with only `pnpm dev` +
   action and the hero kit switcher and journey; a signed-out visitor hitting
   `/dashboard` is bounced to `/login`. Also gates an `authed areas` block
   behind `MERQO_E2E_AUTH=1` (CI's `e2e-admin` job only): admin
-  overview/vendors/products/team/activity pages render, granting/revoking a
+  overview/vendors/products/team/activity pages render, granting (confirm) then revoking (reason and confirm) a
   vendor's kit access round-trips through the real admin-audit trail
   (checked on `/admin/activity`, where the row names the vendor; a vendor who never signed up has no page to link to), granting a subscription (confirm) then cancelling it at period end (the button, a reason and its confirm) round-trips through the audit trail,
   and adding/removing a team member works. Confirm dialogs go through `confirmDialog`, which waits for the dialog to close (the page behind it is aria-hidden, so the trigger vanishing proves nothing).

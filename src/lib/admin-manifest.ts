@@ -84,6 +84,22 @@ export const admin = defineAdmin({
       label: "Close plan order as refunded",
       risk: "high",
     },
+    "merqo.kit-access.grant": {
+      label: "Grant kit access",
+      risk: "medium",
+      strictAudit: true,
+    },
+    "merqo.kit-access.revoke": { label: "Revoke kit access", risk: "high" },
+    "merqo.trial.check-first-order": {
+      label: "Check first order",
+      risk: "low",
+    },
+    "merqo.trial.set-uen": {
+      label: "Set trial PayNow/UEN",
+      risk: "medium",
+      strictAudit: true,
+    },
+    "merqo.trial.override": { label: "Override trial", risk: "high" },
   },
 });
 
@@ -158,6 +174,11 @@ export const ACTION_ALIASES: Partial<Record<string, string>> = {
   retry_plan_order_grant: "merqo.plan-order.retry-grant",
   cancel_plan_order: "merqo.plan-order.cancel",
   close_plan_order_as_refunded: "merqo.plan-order.close-refunded",
+  grant_kit_access: "merqo.kit-access.grant",
+  revoke_kit_access: "merqo.kit-access.revoke",
+  check_first_order: "merqo.trial.check-first-order",
+  set_trial_uen: "merqo.trial.set-uen",
+  override_trial: "merqo.trial.override",
 };
 
 /** The retired names the Activity filter still offers on their own. */

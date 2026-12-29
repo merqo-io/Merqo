@@ -368,7 +368,7 @@ export async function mintEventPassAction(
           createdBy: actorId,
         });
       } catch (err) {
-        const failure = await failedMint(err, vendor.id, passId);
+        const failure = await failedMint(err, vendor, passId);
         if (failure) return failure;
       }
       await afterCommit(vendor);
@@ -416,7 +416,7 @@ export async function cancelEventPassAction(
         const failure = await failedPassWrite(
           "cancelEventPassAction",
           err,
-          { vendorId: vendor.id, passId: data.passId },
+          { vendorId: vendor.id, passId: data.passId, resync: vendor },
           (p) => p.status === "cancelled",
         );
         if (failure) return failure;
