@@ -15,7 +15,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- The StockKit card and the FAQ say that StockKit can take stock for completed QKit orders, once the vendor links menu items and turns it on.
+- The StockKit card and the FAQ say that StockKit can lower your stock count when a QKit order is completed, once the vendor links menu items and turns it on.
 - On wide screens a staff vendor page shows its panels in two columns, and a failed recent activity read offers Try again. Bumped `@merqo/ui` from 0.86.0 to 0.87.0 for both.
 - Staff confirm minting, cancelling and settling an event pass, and declining a plan request, in a dialog that names the vendor and what is acted on. Cancelling and settling a pass need a reason, saved in the Activity log. The Activity log records these and resolved requests under new capability names, filed together with the older rows. Minting, cancelling and settling log a started row before the change and then completed or failed; if the first cannot be written, nothing changes. If a mint, cancel or settle errors but may have saved, the pass is read back, and staff are asked to check the pass list when that cannot be told.
 - Fixed: the staff overview no longer says every product is reporting beside a kit card that says otherwise. PrintKit, which sends no metrics to the hub, shows as "Not connected" instead of "Unavailable", and the status line says so. The status line also names any kit that is unavailable.
