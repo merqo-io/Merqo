@@ -47,7 +47,11 @@ export function OrderButtons({
     return res;
   }
 
-  if (!open) return null;
+  const refusal = error && (
+    <span className="text-xs text-destructive">{error}</span>
+  );
+  // A refusal can refresh the page into a closed order; its message still shows.
+  if (!open) return refusal;
   return (
     <div className="flex flex-wrap items-center gap-2">
       {!closeOnly && (
@@ -73,7 +77,7 @@ export function OrderButtons({
           className={TOUCH}
           disabled={pending}
           title="Confirm this payment?"
-          description={`${order}. Only confirm if the money is in your bank app. PayKit marks the payment confirmed and the vendor gets the plan.`}
+          description={`${order}. Only confirm if the money is in your bank app. PayKit marks the payment confirmed, and the plan is granted if the checks pass. Check the order card afterwards.`}
           confirmLabel="Yes, I received it"
           cancelLabel="Not yet"
           pendingLabel="Confirming…"
@@ -103,7 +107,7 @@ export function OrderButtons({
           className={TOUCH}
           disabled={pending}
           title="Cancel this order?"
-          description={`${order}. The vendor can no longer pay this order. An order PayKit shows as paid or claimed is not cancelled. Your reason is saved with this action in the activity log.`}
+          description={`${order}. The order will not be granted, but its payment page can still take money, which is then flagged for a refund. An order PayKit shows as paid or claimed is not cancelled. Your reason is saved with this action in the activity log.`}
           confirmLabel="Cancel order"
           cancelLabel="Keep order"
           pendingLabel="Cancelling…"
@@ -129,7 +133,7 @@ export function OrderButtons({
           }
         />
       )}
-      {error && <span className="text-xs text-destructive">{error}</span>}
+      {refusal}
     </div>
   );
 }

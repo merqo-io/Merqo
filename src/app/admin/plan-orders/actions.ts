@@ -65,8 +65,10 @@ function failure(
   return { success: false, error };
 }
 
-// A mismatch confirms or grants nothing, so the log must not call it completed.
-// The page shows the order's problem, so staff still get a success.
+// A mismatch records no grant, so the log must not call it completed, though
+// PayKit may already have confirmed the money and a grant may have run without
+// being recorded. The page shows the order's problem, so staff still get a
+// success.
 const MISMATCH: ActionResult = {
   success: false,
   error: "PayKit disagrees with that order. Check the order.",
@@ -186,9 +188,15 @@ export async function retryPlanOrderGrantAction(
           ...(await orderState(id)),
         });
         refresh();
-        return outcome === "granted"
-          ? { success: true }
-          : { success: false, error: "Nothing was granted. Check the order." };
+        if (outcome === "granted") return { success: true };
+        return {
+          success: false,
+          // The grant can have reached the vendor without being recorded.
+          error:
+            outcome === "mismatch"
+              ? "No grant was recorded. Check the order, and check the vendor's plan before refunding."
+              : "Nothing was granted. Check the order.",
+        };
       } catch (err) {
         return failure("retryPlanOrderGrantAction", err);
       }
@@ -257,9 +265,12 @@ export async function closeRefundedPlanOrderAction(
           adminId: actorId,
         });
         refresh();
-        return outcome === "closed"
-          ? { success: true }
-          : { success: false, error: CLOSE_REFUSALS[outcome] };
+        if (outcome === "closed") return { success: true };
+        // Tells an order that will never be granted from one left as it was.
+        await noteResult(actorId, "merqo.plan-order.close-refunded", id, {
+          outcome,
+        });
+        return { success: false, error: CLOSE_REFUSALS[outcome] };
       } catch (err) {
         // Thrown before the closing marker was known to be on the order.
         return failure("closeRefundedPlanOrderAction", err, NOT_CLOSED);

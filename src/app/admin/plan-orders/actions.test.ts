@@ -171,14 +171,13 @@ describe.each(STRICT)("$name audit", ({ run, service }) => {
 });
 
 describe("checkPlanOrderAction", () => {
-  it("keeps the outcome, status and grant reference", async () => {
+  it("writes an outcome row and then the runner row", async () => {
     await checkPlanOrderAction({ id: ID });
     expect(m.reconcileOrder).toHaveBeenCalledWith(ID, ACTOR);
-    expect(rows()[0].detail).toEqual({
-      outcome: "granted",
-      status: "granted",
-      grant_ref: "sub-1",
-    });
+    expect(rows().map((r) => r.detail)).toEqual([
+      { outcome: "granted", status: "granted", grant_ref: "sub-1" },
+      {},
+    ]);
   });
 
   it("does not record a mismatch as a completed check", async () => {
@@ -291,6 +290,16 @@ describe("retryPlanOrderGrantAction", () => {
     expect(res.success === false && res.error).toMatch(/Nothing was granted/);
     expect(outcomes()).toEqual(["started", "unchanged", "failed"]);
   });
+
+  it("warns to check the vendor's plan after a mismatch", async () => {
+    m.reconcileOrder.mockResolvedValue("mismatch");
+    const res = await retryPlanOrderGrantAction({ id: ID });
+    expect(res.success === false && res.error).toMatch(
+      /check the vendor's plan before refunding/i,
+    );
+    expect(res.success === false && res.error).not.toMatch(/Nothing was/);
+    expect(outcomes()).toEqual(["started", "mismatch", "failed"]);
+  });
 });
 
 describe.each([
@@ -344,7 +353,7 @@ describe("closeRefundedPlanOrderAction", () => {
     m.closeAsRefunded.mockResolvedValue(outcome);
     const res = await close();
     expect(res.success === false && res.error).toMatch(message);
-    expect(outcomes()).toEqual(["started", "failed"]);
+    expect(outcomes()).toEqual(["started", outcome, "failed"]);
     expect(m.revalidatePath).toHaveBeenCalledWith("/admin/plan-orders");
   });
 

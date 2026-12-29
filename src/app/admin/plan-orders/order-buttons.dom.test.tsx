@@ -83,7 +83,7 @@ const DIALOGS = [
   {
     trigger: "Confirm payment",
     props: { confirmable: true },
-    says: /money is in your bank app/,
+    says: /money is in your bank app.*plan is granted if the checks pass.*check the order card/i,
     accept: "Yes, I received it",
     back: "Not yet",
     action: m.confirm,
@@ -101,7 +101,7 @@ const DIALOGS = [
   {
     trigger: "Cancel",
     props: { cancellable: true },
-    says: /can no longer pay this order/,
+    says: /will not be granted.*can still take money.*flagged for a refund/i,
     accept: "Cancel order",
     back: "Keep order",
     action: m.cancel,
@@ -181,6 +181,26 @@ it("keeps a refusal on the card after the button goes away", async () => {
     />,
   );
   expect(await screen.findByText("Already delivered.")).toBeTruthy();
+});
+
+it("keeps a refusal on the card after the order closes", async () => {
+  m.close.mockResolvedValue({ success: false, error: "Already delivered." });
+  const { user, tap, rerender } = setup({ closable: true });
+  await tap("Close as refunded");
+  await user.type(screen.getByRole("textbox"), WHY);
+  await tap("Yes, I refunded it");
+  await waitFor(() => expect(m.close).toHaveBeenCalled());
+  rerender(
+    <OrderButtons
+      id="o1"
+      order={ORDER}
+      open={false}
+      cancellable={false}
+      stuck={false}
+    />,
+  );
+  expect(await screen.findByText("Already delivered.")).toBeTruthy();
+  expect(screen.queryByRole("button")).toBeNull();
 });
 
 it("offers only closing for an order part way through a close", () => {

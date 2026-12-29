@@ -33,12 +33,22 @@ Team-only list of vendor PayNow plan orders. Gated by the admin layout's
 Each action runs as a `merqo.plan-order.*` capability through `runAdminAction`,
 with the order id as the target. Confirm, retry, cancel and close save a
 `started` row before anything changes (no row, no change) and then `completed`
-or `failed`. A check records only a row on success.
+or `failed`. A check has no `started` row and no runner row on failure.
+
+On a confirm, `completed` means the action ran, not that the order was granted:
+it can end `waiting`, `unchanged`, `claimed` or `expired`, and the outcome row
+beside it says which.
 
 The runner's detail is fixed before the write, so check, confirm and retry add a
 row of their own holding `outcome`, order `status` and `grant_ref`. A
-`mismatch` confirms or grants nothing: staff still see success and the order
-shows its `problem`, but the action is not logged as completed.
+successful check therefore writes two rows: that one and the runner's, whose
+detail is empty. A refused close adds a row with the close outcome, so
+`unfinished` (the order will never be granted) can be told from `not_closable`.
+
+A `mismatch` records no grant, but PayKit may already have confirmed the money,
+and a grant may have run without being recorded, so check the vendor's plan
+before refunding. It is never logged as completed. On a check or a confirm staff
+still see success and the order shows its `problem`; a retry shows an error.
 
 ## Confirm payment
 
@@ -56,7 +66,7 @@ if the grant fails. A lost row does not stop the grant. What the admin sees:
 - `paykit_not_found`: "PayKit has no record of that payment. Check the
   order." Also recorded as `outcome: paykit_not_found`.
 - `mismatch`: not a refusal message. The action succeeds and the order shows its
-  `problem` on the page.
+  `problem` on the page. See Audit above for what may already have happened.
 - Any other outcome: success, and the page revalidates.
 
 ## Parent
