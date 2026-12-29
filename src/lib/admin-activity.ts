@@ -39,6 +39,8 @@ const VENDOR_TARGET = new Set([
   "set_trial_uen",
   "override_trial",
   "repush_entitlements",
+  "merqo.entitlements.repush",
+  "merqo.subscription.grant",
   "view_vendor",
 ]);
 // Their target and `detail.email` name a colleague, not a vendor.
@@ -102,6 +104,8 @@ const SUMMARY: [string, string, (value: Json) => string | null][] = [
   ["cap_set", "Cap set", yesNo],
   ["founder", "Founder price", yesNo],
   ["scheduled_change_applied", "Scheduled change applied", yesNo],
+  ["old_plan_still_open", "Old plan still open", yesNo],
+  ["old_plan_unconfirmed", "Old plan status unconfirmed", yesNo],
 ];
 
 function summarise(detail: Detail): string {

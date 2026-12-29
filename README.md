@@ -207,7 +207,7 @@ customer-facing Telegram bot, service-role only), `admin_audit` (every real
 mutating admin action — kit-access grant/revoke, team add/remove, the
 bundle-discount toggle, support-message resolution, payments and
 subscription changes — recorded via `recordAudit()` or `runAdminAction()`,
-where payment and plan-change writes log a started row and then an outcome;
+where payment and most subscription writes log a started row and then an outcome;
 immutable at the grant level, no `update`/`delete` grant
 to any role; surfaced on `/admin/activity`). merqo also hosts that
 bot's webhook plus two bearer-secret endpoints QKit/LoopKit call into —
