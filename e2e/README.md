@@ -15,7 +15,7 @@ render without any Supabase provisioning. Runnable with only `pnpm dev` +
   overview/vendors/products/team/activity pages render, granting (confirm) then revoking (reason and confirm) a
   vendor's kit access round-trips through the real admin-audit trail
   (checked on `/admin/activity`, where the row names the vendor; a vendor who never signed up has no page to link to), granting a subscription (confirm) then cancelling it at period end (the button, a reason and its confirm) round-trips through the audit trail,
-  and adding and removing a team member (each with a reason and a confirm) works. Confirm dialogs go through `confirmDialog`, which waits for the dialog to close (the page behind it is aria-hidden, so the trigger vanishing proves nothing).
+  and adding and removing a team member (each with a reason and a confirm; the Remove button is found by its own name, which includes the member) works. Confirm dialogs go through `confirmDialog`, which waits for the dialog to close (the page behind it is aria-hidden, so the trigger vanishing proves nothing).
 - `plan-orders-db.spec.ts`: runs `test/db/plan-orders-rest.test.ts` against the
   local Supabase; skipped without `MERQO_E2E_AUTH=1` (the file it runs also
   refuses a Supabase URL that is not on this machine).

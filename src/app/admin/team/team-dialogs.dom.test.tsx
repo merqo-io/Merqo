@@ -101,10 +101,14 @@ describe("AddTeamForm", () => {
 describe("RemoveMember", () => {
   const mount = () =>
     render(<RemoveMember userId="member-1" label="a@merqo.io" />);
-  const trigger = () =>
-    within(
-      screen.getByRole("group", { name: "Remove a@merqo.io from the team" }),
-    ).getByRole("button", { name: "Remove" });
+  const trigger = () => button("Remove a@merqo.io from the team");
+
+  it("names the button itself and shows only Remove", () => {
+    mount();
+
+    expect(trigger()).toHaveTextContent(/^Remove$/);
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+  });
 
   it("is big enough to touch and says what is lost", async () => {
     const user = userEvent.setup();

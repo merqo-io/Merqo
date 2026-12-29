@@ -14,16 +14,11 @@ export function RemoveMember({
 }) {
   const closing = useAfterClose(() => {});
   return (
-    // The dialog's trigger takes no accessible name of its own, so the group
-    // says which member each Remove button is for.
-    <div
-      role="group"
-      aria-label={`Remove ${label} from the team`}
-      className="shrink-0"
-    >
+    <div className="shrink-0">
       <AdminActionDialog
         capability={admin.capabilities["merqo.team.remove"]}
         triggerLabel="Remove"
+        triggerAriaLabel={`Remove ${label} from the team`}
         className="min-h-11 min-w-11 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
         title={`Remove ${label} from the team?`}
         description={closing.wrap(

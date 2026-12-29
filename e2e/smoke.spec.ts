@@ -211,8 +211,7 @@ test.describe("authed areas", () => {
     await expect(memberRow).toBeVisible();
 
     await page
-      .getByRole("group", { name: `Remove ${ADDABLE_EMAIL} from the team` })
-      .getByRole("button", { name: "Remove" })
+      .getByRole("button", { name: `Remove ${ADDABLE_EMAIL} from the team` })
       .click();
     await page.getByRole("alertdialog").getByLabel("Reason").fill("e2e remove");
     await confirmDialog(page, "Remove");

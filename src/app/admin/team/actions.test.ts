@@ -25,6 +25,10 @@ vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 import { addTeamMemberAction, removeTeamMemberAction } from "./actions";
 
 const EMAIL = "new@merqo.io";
+// Ids hold letters so case matters. The member's has no RFC version bits,
+// which the database accepts.
+const ME = "3fa9c2de-7b41-4c8a-9d2f-6e1b0a5c4d3e";
+const MEMBER = "b7d4e1fa-2c3b-0a9d-1e8f-5a6b7c8d9e0f";
 const NO_ACCOUNT = {
   success: false,
   error: "No Merqo account for that email yet, they must sign in once first.",
@@ -40,7 +44,7 @@ const REMOVE_FAILED = {
 const add = (over: { email?: string; reason?: string } = {}) =>
   addTeamMemberAction({ email: EMAIL, reason: "Joined", ...over });
 const remove = (over: { userId?: string; reason?: string } = {}) =>
-  removeTeamMemberAction({ userId: "member-1", reason: "Left", ...over });
+  removeTeamMemberAction({ userId: MEMBER, reason: "Left", ...over });
 // Every row the runner appended to the audit log, in order.
 const rows = () =>
   mocks.insertAudit.mock.calls.map(
@@ -60,7 +64,7 @@ const throwOnRefresh = () =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
-  mocks.requireMerqoTeam.mockResolvedValue({ user: { id: "admin-1" } });
+  mocks.requireMerqoTeam.mockResolvedValue({ user: { id: ME } });
   mocks.findVendorId.mockResolvedValue("new-user-1");
   mocks.addTeamMemberByEmail.mockResolvedValue("new-user-1");
   mocks.removeTeamMember.mockResolvedValue(undefined);
@@ -148,6 +152,7 @@ describe("addTeamMemberAction", () => {
     expect(await add()).toEqual(ADD_FAILED);
 
     expect(rows()).toEqual([]);
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(
       EMAIL,
     );
@@ -159,9 +164,19 @@ describe("addTeamMemberAction", () => {
     expect(await add()).toEqual(ADD_FAILED);
 
     expect(outcomes()).toEqual(["started", "failed"]);
+    // The change may have been saved before the throw.
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/admin/team");
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(
       EMAIL,
     );
+  });
+
+  it("keeps the failure when the refresh after a failed write throws", async () => {
+    mocks.addTeamMemberByEmail.mockRejectedValue(new Error("db"));
+    throwOnRefresh();
+
+    expect(await add()).toEqual(ADD_FAILED);
+    expect(outcomes()).toEqual(["started", "failed"]);
   });
 
   it("stays a success when the refresh after the write throws", async () => {
@@ -181,11 +196,11 @@ describe("removeTeamMemberAction", () => {
 
     expect(await remove()).toEqual({ success: true });
 
-    expect(mocks.removeTeamMember).toHaveBeenCalledWith("member-1");
+    expect(mocks.removeTeamMember).toHaveBeenCalledWith(MEMBER);
     expect(outcomes()).toEqual(["started", "completed"]);
     expect(rows()[0]).toMatchObject({
       action: "merqo.team.remove",
-      target_id: "member-1",
+      target_id: MEMBER,
       detail: { reason: "Left" },
     });
     expect(rows()[0].detail).not.toHaveProperty("email");
@@ -194,12 +209,37 @@ describe("removeTeamMemberAction", () => {
 
   it.each([
     [{ userId: "" }, "Missing member reference."],
-    [{ userId: "admin-1" }, "You can't remove yourself."],
+    [{ userId: "member-1" }, "Missing member reference."],
+    [{ userId: `${MEMBER} ` }, "Missing member reference."],
+    [{ userId: ME }, "You can't remove yourself."],
+    [{ userId: ME.toUpperCase() }, "You can't remove yourself."],
     [{ reason: "" }, "Enter a reason for this action."],
   ])("refuses %o before any write", async (over, error) => {
     expect(await remove(over)).toEqual({ success: false, error });
     expect(mocks.removeTeamMember).not.toHaveBeenCalled();
     expect(rows()).toEqual([]);
+  });
+
+  it("knows its own id whatever case the session holds it in", async () => {
+    mocks.requireMerqoTeam.mockResolvedValue({
+      user: { id: ME.toUpperCase() },
+    });
+
+    expect(await remove({ userId: ME })).toEqual({
+      success: false,
+      error: "You can't remove yourself.",
+    });
+    expect(mocks.removeTeamMember).not.toHaveBeenCalled();
+    expect(rows()).toEqual([]);
+  });
+
+  it("removes and logs an upper-case id in lower case", async () => {
+    expect(await remove({ userId: MEMBER.toUpperCase() })).toEqual({
+      success: true,
+    });
+
+    expect(mocks.removeTeamMember).toHaveBeenCalledWith(MEMBER);
+    expect(rows().map((r) => r.target_id)).toEqual([MEMBER, MEMBER]);
   });
 
   it("does not call the store when the started row cannot be saved", async () => {
@@ -211,6 +251,15 @@ describe("removeTeamMemberAction", () => {
 
   it("reports a write that throws", async () => {
     mocks.removeTeamMember.mockRejectedValue(new Error("db"));
+
+    expect(await remove()).toEqual(REMOVE_FAILED);
+    expect(outcomes()).toEqual(["started", "failed"]);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/admin/team");
+  });
+
+  it("keeps the failure when the refresh after a failed write throws", async () => {
+    mocks.removeTeamMember.mockRejectedValue(new Error("db"));
+    throwOnRefresh();
 
     expect(await remove()).toEqual(REMOVE_FAILED);
     expect(outcomes()).toEqual(["started", "failed"]);
