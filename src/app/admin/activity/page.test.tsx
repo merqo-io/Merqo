@@ -19,7 +19,7 @@ vi.mock("@/lib/admin-activity", () => ({
 const ENTRY = {
   id: "a1",
   actor: "team@merqo.io",
-  action: "grant_kit_access",
+  action: "merqo.kit-access.grant",
   target: "shop@vendor.sg",
   detail: "Kit: qkit",
   reason: null,
@@ -44,7 +44,7 @@ describe("AdminActivityLogPage", () => {
 
     await show();
 
-    expect(screen.getAllByText("Granted kit access").length).toBeGreaterThan(1);
+    expect(screen.getAllByText("Grant kit access").length).toBeGreaterThan(1);
     expect(screen.getByText("team@merqo.io")).toBeInTheDocument();
     expect(metadata.title).toBe("Activity");
   });
@@ -62,19 +62,19 @@ describe("AdminActivityLogPage", () => {
   it("keeps shown view events across the pager, filters and clear link", async () => {
     listActivityMock.mockResolvedValue({ rows: [ENTRY], total: 120 });
 
-    await show({ views: "show", action: "grant_kit_access", page: "2" });
+    await show({ views: "show", action: "merqo.kit-access.grant", page: "2" });
 
     expect(listActivityMock).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "grant_kit_access", page: 2 }),
+      expect.objectContaining({ action: "merqo.kit-access.grant", page: 2 }),
       { hideViews: false },
     );
     expect(toggle()).toHaveAttribute(
       "href",
-      "/admin/activity?action=grant_kit_access",
+      "/admin/activity?action=merqo.kit-access.grant",
     );
     expect(screen.getByRole("link", { name: /next/i })).toHaveAttribute(
       "href",
-      "/admin/activity?action=grant_kit_access&page=3&views=show",
+      "/admin/activity?action=merqo.kit-access.grant&page=3&views=show",
     );
     expect(screen.getByRole("link", { name: "Clear filters" })).toHaveAttribute(
       "href",

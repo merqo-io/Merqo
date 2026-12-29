@@ -144,7 +144,7 @@ layout and how this console fits the rest of merqo.
 
 ## Shared presentation and confirmations
 
-ProductTile and ProductHealthCard use ProductHealthBadge for consistent health labels. Their business and operational diagnostics remain distinct. RemoveMember and RevokeButton delegate their dialog state to ConfirmAdminAction, a thin adapter that maps the server actions' `{ success, error }` result onto `@merqo/ui`'s `ConfirmDialog` (failures show inline in the dialog); each adapter retains its own action arguments. Pending operations block dismissal, returned errors and rejected requests keep the confirmation available for retry, and successful operations close it.
+ProductTile and ProductHealthCard use ProductHealthBadge for consistent health labels. Their business and operational diagnostics remain distinct. RemoveMember delegates its dialog state to ConfirmAdminAction, a thin adapter that maps the server actions' `{ success, error }` result onto `@merqo/ui`'s `ConfirmDialog` (failures show inline in the dialog); the caller retains its own action arguments. Pending operations block dismissal, returned errors and rejected requests keep the confirmation available for retry, and successful operations close it.
 
 Every page and action is gated by `requireMerqoTeam()`, which also requires a verified second factor (`aal2`); a password-only session is redirected to `/mfa`.
 

@@ -115,13 +115,19 @@ test.describe("authed areas", () => {
     await grantForm.getByLabel("Kit").click();
     await page.getByRole("option", { name: TEST_KIT_NAME }).click();
     await grantForm.getByRole("button", { name: "Grant access" }).click();
+    await confirmDialog(page, "Grant access");
 
-    const revokeButton = page.getByRole("button", {
-      name: `Revoke ${TEST_KIT_SLUG} from ${vendorEmail}`,
+    const vendorRow = page
+      .locator("main")
+      .getByRole("row")
+      .filter({ hasText: vendorEmail });
+    const revokeButton = vendorRow.getByRole("button", {
+      name: `Revoke ${TEST_KIT_SLUG}`,
     });
     await expect(revokeButton).toBeVisible();
 
     await revokeButton.click();
+    await page.getByRole("alertdialog").getByLabel("Reason").fill("e2e revoke");
     await confirmDialog(page, "Revoke");
     await expect(
       page.locator("main").getByRole("row").filter({ hasText: vendorEmail }),
@@ -151,11 +157,13 @@ test.describe("authed areas", () => {
     await grantForm.getByLabel("Kit").click();
     await page.getByRole("option", { name: TEST_KIT_NAME }).click();
     await grantForm.getByRole("button", { name: "Grant access" }).click();
-    await expect(
-      page.getByRole("button", {
-        name: `Revoke ${TEST_KIT_SLUG} from ${vendorEmail}`,
-      }),
-    ).toBeVisible();
+    await confirmDialog(page, "Grant access");
+    const kitRevoke = page
+      .locator("main")
+      .getByRole("row")
+      .filter({ hasText: vendorEmail })
+      .getByRole("button", { name: `Revoke ${TEST_KIT_SLUG}` });
+    await expect(kitRevoke).toBeVisible();
     // A saved email address still opens the page, at its id.
     await page.goto(`/admin/vendors/${encodeURIComponent(vendorEmail)}`);
     await expect(page).toHaveURL(/\/admin\/vendors\/[0-9a-f-]{36}$/);
@@ -182,17 +190,10 @@ test.describe("authed areas", () => {
     await expect(logged("Cancel subscription")).toBeVisible();
 
     await page.goto("/admin/vendors");
-    await page
-      .getByRole("button", {
-        name: `Revoke ${TEST_KIT_SLUG} from ${vendorEmail}`,
-      })
-      .click();
+    await kitRevoke.click();
+    await page.getByRole("alertdialog").getByLabel("Reason").fill("e2e revoke");
     await confirmDialog(page, "Revoke");
-    await expect(
-      page.getByRole("button", {
-        name: `Revoke ${TEST_KIT_SLUG} from ${vendorEmail}`,
-      }),
-    ).toHaveCount(0);
+    await expect(kitRevoke).toHaveCount(0);
   });
 
   test("adds and removes a team member", async ({ page }) => {

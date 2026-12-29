@@ -828,7 +828,11 @@ describe("mintEventPassAction when the insert throws", () => {
         "The pass may have been created. Check the pass list before minting again.",
     });
     expect(mocks.mintEventPass).toHaveBeenCalledTimes(1);
-    expect(mocks.syncVendorEntitlements).not.toHaveBeenCalled();
+    // The pass may exist, so the kits are re-sent what the records say.
+    expect(mocks.syncVendorEntitlements).toHaveBeenCalledWith({
+      id: "vendor-1",
+      email: "v@x.com",
+    });
     expect(mocks.revalidatePath).toHaveBeenCalledWith(
       "/admin/vendors/vendor-1",
     );
@@ -1028,7 +1032,8 @@ describe.each([
   ])("says to check the list when %s", async (_case, arrange) => {
     arrange();
     expect(await action(passInput)).toEqual(MAY_HAVE_CHANGED);
-    expect(mocks.syncVendorEntitlements).not.toHaveBeenCalled();
+    // Only a cancel changes what the kits hold, so only it re-sends.
+    expect(mocks.syncVendorEntitlements).toHaveBeenCalledTimes(pushes);
     expect(mocks.revalidatePath).toHaveBeenCalledWith(
       "/admin/vendors/vendor-1",
     );

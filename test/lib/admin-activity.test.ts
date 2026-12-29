@@ -299,6 +299,25 @@ describe("listActivity", () => {
     expect(entry.detail).toBe("Method: paynow, Amount: $5.00");
   });
 
+  it.each([
+    ["check_first_order", "merqo.trial.check-first-order"],
+    ["set_trial_uen", "merqo.trial.set-uen"],
+    ["override_trial", "merqo.trial.override"],
+  ])("names the vendor of %s under both its names", async (old, name) => {
+    for (const action of [old, name]) {
+      answer({
+        data: [row({ action, target_id: VENDOR, detail: {} })],
+        count: 1,
+        error: null,
+      });
+
+      const [entry] = (await listActivity(STATE, SHOWN))!.rows;
+
+      expect(entry.action).toBe(name);
+      expect(entry.targetHref).toBe(`/admin/vendors/${VENDOR}`);
+    }
+  });
+
   it("names and links the vendor a page view was of", async () => {
     answer({
       data: [
