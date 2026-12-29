@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, TriangleAlert } from "lucide-react";
-import { AdminVendorStatus, PageHeader } from "@merqo/ui";
+import { ADMIN_MAIN, AdminVendorStatus, PageHeader } from "@merqo/ui";
 import type { AdminVendorDetail } from "@merqo/ui/admin";
 
 function Block({
@@ -37,7 +37,7 @@ export function VendorWithoutActivity({
   activityHref: string;
 }) {
   return (
-    <main className="mx-auto w-full max-w-5xl px-5 py-7">
+    <main className={ADMIN_MAIN}>
       <PageHeader
         back={
           <Link

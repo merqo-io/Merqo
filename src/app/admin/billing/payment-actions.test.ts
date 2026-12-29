@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   deletePayment: vi.fn(),
   findPayment: vi.fn(),
   revalidatePath: vi.fn(),
+  insertAudit: vi.fn(),
 }));
 vi.mock("@/lib/team", () => ({ requireMerqoTeam: mocks.requireMerqoTeam }));
 vi.mock("@/lib/admin", () => ({ recordAudit: mocks.recordAudit }));
@@ -24,6 +25,10 @@ vi.mock("@/lib/entitlements/ledger", () => ({
   deletePayment: mocks.deletePayment,
   findPayment: mocks.findPayment,
 }));
+vi.mock("@/lib/supabase/server", () => ({
+  createServiceClient: () =>
+    Promise.resolve({ from: () => ({ insert: mocks.insertAudit }) }),
+}));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 
 import {
@@ -31,6 +36,17 @@ import {
   recordPaymentAction,
   setRevenueCapAction,
 } from "./payment-actions";
+
+// Every row the runner appended to the audit log, in order.
+const auditRows = () =>
+  mocks.insertAudit.mock.calls.map(
+    ([row]) =>
+      row as {
+        action: string;
+        target_id: string | null;
+        detail: Record<string, unknown>;
+      },
+  );
 
 const PAYMENT = {
   email: " Vendor@Test.SG ",
@@ -45,6 +61,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   mocks.requireMerqoTeam.mockResolvedValue({ user: { id: "admin-1" } });
+  mocks.insertAudit.mockResolvedValue({ error: null });
+  mocks.insertPayment.mockResolvedValue(undefined);
+  mocks.deletePayment.mockResolvedValue(undefined);
+  mocks.revalidatePath.mockReset();
   mocks.findVendorId.mockResolvedValue("vendor-1");
   mocks.findPayment.mockResolvedValue({
     vendorId: "vendor-1",
@@ -66,6 +86,7 @@ describe("auth", () => {
     expect(mocks.setRevenueConfig).not.toHaveBeenCalled();
     expect(mocks.insertPayment).not.toHaveBeenCalled();
     expect(mocks.deletePayment).not.toHaveBeenCalled();
+    expect(auditRows()).toEqual([]);
   });
 });
 
@@ -117,6 +138,12 @@ describe("setRevenueCapAction", () => {
 });
 
 describe("recordPaymentAction", () => {
+  const detail = {
+    amount_cents: 123456,
+    received_on: "2026-03-01",
+    method: "paynow",
+  };
+
   it("records cents against the looked-up vendor", async () => {
     expect(await recordPaymentAction(PAYMENT)).toEqual({ success: true });
     expect(mocks.findVendorId).toHaveBeenCalledWith("vendor@test.sg");
@@ -129,15 +156,39 @@ describe("recordPaymentAction", () => {
       note: null,
       recordedBy: "admin-1",
     });
-    expect(mocks.recordAudit).toHaveBeenCalledWith(
-      "admin-1",
-      "record_payment",
-      "vendor-1",
-      { amount_cents: 123456, received_on: "2026-03-01", method: "paynow" },
-    );
     expect(mocks.revalidatePath).toHaveBeenCalledWith(
       "/admin/vendors/vendor-1",
     );
+    expect(mocks.recordAudit).not.toHaveBeenCalled();
+  });
+
+  it("logs a started and a completed row around the write", async () => {
+    mocks.insertPayment.mockImplementation(() => {
+      expect(auditRows()).toHaveLength(1);
+      return Promise.resolve();
+    });
+    await recordPaymentAction({ ...PAYMENT, reference: "r1", note: "n" });
+    const [started, completed] = auditRows();
+    expect(started).toMatchObject({
+      action: "merqo.payment.record",
+      target_id: "vendor-1",
+    });
+    expect(started.detail).toEqual({
+      ...detail,
+      outcome: "started",
+      correlationId: expect.any(String),
+    });
+    expect(completed.detail).toEqual({
+      ...started.detail,
+      outcome: "completed",
+    });
+    expect(auditRows()).toHaveLength(2);
+  });
+
+  it("does not write when the audit log cannot be written", async () => {
+    mocks.insertAudit.mockResolvedValue({ error: { message: "down" } });
+    expect((await recordPaymentAction(PAYMENT)).success).toBe(false);
+    expect(mocks.insertPayment).not.toHaveBeenCalled();
   });
 
   it("keeps a reference and note", async () => {
@@ -147,7 +198,7 @@ describe("recordPaymentAction", () => {
     );
   });
 
-  it("rejects invalid input", async () => {
+  it("rejects invalid input without an audit row", async () => {
     for (const bad of [
       { ...PAYMENT, amount: "0" },
       { ...PAYMENT, amount: "1.999" },
@@ -158,6 +209,7 @@ describe("recordPaymentAction", () => {
       expect((await recordPaymentAction(bad)).success).toBe(false);
     }
     expect(mocks.insertPayment).not.toHaveBeenCalled();
+    expect(auditRows()).toEqual([]);
   });
 
   it("fails when the vendor has no account", async () => {
@@ -167,50 +219,101 @@ describe("recordPaymentAction", () => {
       error: "That vendor has no Merqo account yet.",
     });
     expect(mocks.insertPayment).not.toHaveBeenCalled();
+    expect(auditRows()).toEqual([]);
   });
 
-  it("reports an insert failure", async () => {
+  it("logs a failed row when the insert fails", async () => {
     mocks.insertPayment.mockRejectedValue(new Error("db"));
-    expect((await recordPaymentAction(PAYMENT)).success).toBe(false);
+    expect(await recordPaymentAction(PAYMENT)).toEqual({
+      success: false,
+      error: "Could not save that. Try again.",
+    });
+    expect(auditRows().map((r) => r.detail.outcome)).toEqual([
+      "started",
+      "failed",
+    ]);
+  });
+
+  it("still records completed when the refresh fails after the write", async () => {
+    mocks.revalidatePath.mockImplementation(() => {
+      throw new Error("cache");
+    });
+    expect(await recordPaymentAction(PAYMENT)).toEqual({ success: true });
+    expect(auditRows()[1].detail.outcome).toBe("completed");
   });
 });
 
 describe("deletePaymentAction", () => {
   const id = "5f0d2f0e-8c3b-4c53-9c7e-0b0f5d3e9a11";
+  const input = { id, email: "v@t.sg", reason: "entered twice" };
 
-  it("deletes, audits and refreshes", async () => {
-    expect(await deletePaymentAction({ id, email: "v@t.sg" })).toEqual({
-      success: true,
-    });
+  it("deletes and refreshes between a started and a completed row", async () => {
+    expect(await deletePaymentAction(input)).toEqual({ success: true });
     expect(mocks.deletePayment).toHaveBeenCalledWith(id);
-    expect(mocks.recordAudit).toHaveBeenCalledWith(
-      "admin-1",
-      "delete_payment",
-      "vendor-1",
-      { payment_id: id, amount_cents: 123456, received_on: "2026-03-01" },
-    );
+    const [started, completed] = auditRows();
+    expect(started).toMatchObject({
+      action: "merqo.payment.delete",
+      target_id: "vendor-1",
+    });
+    expect(started.detail).toEqual({
+      payment_id: id,
+      amount_cents: 123456,
+      received_on: "2026-03-01",
+      reason: "entered twice",
+      outcome: "started",
+      correlationId: expect.any(String),
+    });
+    expect(completed.detail).toEqual({
+      ...started.detail,
+      outcome: "completed",
+    });
+    expect(mocks.recordAudit).not.toHaveBeenCalled();
     expect(mocks.revalidatePath).toHaveBeenCalledWith(
       "/admin/vendors/vendor-1",
     );
   });
 
+  it("refuses a missing or blank reason", async () => {
+    for (const reason of [undefined, "  "]) {
+      expect(await deletePaymentAction({ id, reason })).toEqual({
+        success: false,
+        error: "Enter a reason for this action.",
+      });
+    }
+    expect(mocks.deletePayment).not.toHaveBeenCalled();
+    expect(auditRows()).toEqual([]);
+  });
+
+  it("does not delete when the audit log cannot be written", async () => {
+    mocks.insertAudit.mockResolvedValue({ error: { message: "down" } });
+    expect((await deletePaymentAction(input)).success).toBe(false);
+    expect(mocks.deletePayment).not.toHaveBeenCalled();
+  });
+
   it("returns an error and no audit row when the payment is gone", async () => {
     mocks.findPayment.mockResolvedValue(null);
-    expect(await deletePaymentAction({ id })).toEqual({
+    expect(await deletePaymentAction(input)).toEqual({
       success: false,
       error: "Payment not found",
     });
     expect(mocks.deletePayment).not.toHaveBeenCalled();
-    expect(mocks.recordAudit).not.toHaveBeenCalled();
+    expect(auditRows()).toEqual([]);
   });
 
-  it("rejects a malformed id", async () => {
-    expect((await deletePaymentAction({ id: "x" })).success).toBe(false);
+  it("rejects a malformed id without an audit row", async () => {
+    expect((await deletePaymentAction({ ...input, id: "x" })).success).toBe(
+      false,
+    );
     expect(mocks.deletePayment).not.toHaveBeenCalled();
+    expect(auditRows()).toEqual([]);
   });
 
-  it("reports a delete failure", async () => {
+  it("logs a failed row when the delete fails", async () => {
     mocks.deletePayment.mockRejectedValue(new Error("db"));
-    expect((await deletePaymentAction({ id })).success).toBe(false);
+    expect((await deletePaymentAction(input)).success).toBe(false);
+    expect(auditRows().map((r) => r.detail.outcome)).toEqual([
+      "started",
+      "failed",
+    ]);
   });
 });

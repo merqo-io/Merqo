@@ -6,7 +6,7 @@ require the caller to establish the relevant authorization first.
 
 ## Authorization and persistence
 
-`team.ts` and `admin.ts` establish team access and support the operator console. `admin-manifest.ts` declares its sections, capabilities and older audit action names, `admin-runner.ts` runs a capability (team check, then audit) and `admin-activity.ts` reads the filtered audit log. `admin.ts` also turns vendor emails into account ids (`vendorIdsByEmail`, one pass over the auth directory) so staff links never carry an address. `admin-vendors.ts` builds one page of the staff vendor list (filters, paging, account links) and `loadFailed` for the page templates.
+`team.ts` and `admin.ts` establish team access and support the operator console. `admin-manifest.ts` declares its sections, capabilities and older audit action names, `admin-runner.ts` runs a capability (team check, then audit) and `admin-activity.ts` reads the filtered audit log, filing a retired action name under its capability and printing an `outcome` detail only when the outcome column does not. `admin.ts` also turns vendor emails into account ids (`vendorIdsByEmail`, one pass over the auth directory) so staff links never carry an address. `admin-vendors.ts` builds one page of the staff vendor list (filters, paging, account links) and `loadFailed` for the page templates.
 `vendor.ts` establishes signed-in vendor context and current legal acceptance.
 `merqo-vendor-profile.ts` reads/provisions the shared profile and applies
 owner-scoped field patches. `schemas.ts` validates profile input, including

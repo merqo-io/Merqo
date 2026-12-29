@@ -15,6 +15,8 @@ with their source (mirrored by name/path under `app/`, `components/`,
   don't flake under CI's parallel load. It also stubs `ResizeObserver`,
   `hasPointerCapture` and `scrollIntoView` (absent in jsdom) so Radix
   Select and Switch controls can be driven in component tests.
+- `closing-dialog.ts` — keeps a confirm dialog on screen while it closes (jsdom
+  has no exit animation) and ends it, for tests of what staff see then.
 - `app/` — tests for `src/app/**` pages/components not colocated with source.
 - `components/` — tests for `src/components/**` components not colocated with source.
 - `contract/` — cross-kit HTTP contract tests (e.g. QKit metrics API).

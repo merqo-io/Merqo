@@ -17,6 +17,28 @@ export const admin = defineAdmin({
       label: "Resolve support message",
       risk: "low",
     },
+    "merqo.payment.record": {
+      label: "Record payment",
+      risk: "medium",
+      strictAudit: true,
+    },
+    "merqo.payment.delete": { label: "Delete payment", risk: "severe" },
+    "merqo.subscription.pause": { label: "Pause subscription", risk: "high" },
+    "merqo.subscription.end-pause": { label: "End pause", risk: "medium" },
+    "merqo.subscription.upgrade": {
+      label: "Upgrade subscription",
+      risk: "medium",
+      strictAudit: true,
+    },
+    "merqo.subscription.schedule-change": {
+      label: "Schedule plan change",
+      risk: "medium",
+      strictAudit: true,
+    },
+    "merqo.subscription.clear-schedule": {
+      label: "Clear scheduled plan change",
+      risk: "medium",
+    },
   },
 });
 
@@ -70,6 +92,13 @@ export const LEGACY_ACTIONS: AdminLegacyAction[] = [
  */
 export const ACTION_ALIASES: Partial<Record<string, string>> = {
   resolve_support_message: "merqo.support.resolve",
+  record_payment: "merqo.payment.record",
+  delete_payment: "merqo.payment.delete",
+  pause_subscription: "merqo.subscription.pause",
+  end_pause: "merqo.subscription.end-pause",
+  upgrade_subscription: "merqo.subscription.upgrade",
+  schedule_plan_change: "merqo.subscription.schedule-change",
+  clear_scheduled_plan: "merqo.subscription.clear-schedule",
 };
 
 /** The retired names the Activity filter still offers on their own. */

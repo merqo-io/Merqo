@@ -24,7 +24,7 @@ own admin console separately.
   activity." where the log goes, because the template has no failed state for
   that section and would say nothing was recorded. A vendor's pending plan
   request is listed under Needs attention whatever the URL says. `loading.tsx`
-  is `AdminVendorPageSkeleton`, at the same width as the shared page. Candidates are the live kits (`listLiveProducts`) the vendor is
+  is `AdminVendorPageSkeleton`, at the same width as the shared page; the unknown-account and failed-activity views use `ADMIN_MAIN` to match. Candidates are the live kits (`listLiveProducts`) the vendor is
   `active` on, plus the push-only kits (`listPushOnlyProducts`, i.e. PrintKit)
   the vendor has an entitlement sync row for. PrintKit has no grant row because
   its entitlement derives from the qkit Full tier, so the sync row is the only
@@ -128,7 +128,7 @@ Server Actions here return the shared `ActionResult` from `@merqo/ui/kit-api`.
 
 Empty states use the shared `EmptyState size="compact"` from `@merqo/ui`; there is no local dashed box.
 
-Pause, plan-change and scheduled-downgrade controls (`lifecycle-actions.ts`, `lifecycle-controls.tsx`, `subscription-lifecycle.tsx`) show only on active `admin_manual` subscriptions. The pro-rata amount owed is shown here and never to the vendor. A scheduled downgrade is applied by the existing renew action in `subscription-actions.ts`, which ends grace.
+Pause, plan-change and scheduled-downgrade controls (`lifecycle-actions.ts`, `lifecycle-controls.tsx`, `subscription-lifecycle.tsx`) show only on active `admin_manual` subscriptions. Each runs through `runAdminAction` and confirms in the shared `AdminActionDialog`: pause is high (a reason, saved on the pause row up to 200 characters and in full in the log), end pause and drop scheduled change are medium, and upgrade and schedule downgrade are medium with a strict audit. A pause or plan change that is already saved stays successful if the entitlement push fails. Forms are emptied, and the confirmed plan released, only once the dialog has closed (`useAfterClose`). An upgrade that leaves the old plan open cancels the new one; if the old plan cannot be read back, both are left and logged. The pro-rata amount owed is shown here and never to the vendor. A scheduled downgrade is applied by the existing renew action in `subscription-actions.ts`, which ends grace.
 
 Money shows through `formatMoney` and relative times through `RelativeTime` (`@/components/relative-time`, a client wrapper over `Timestamp` from `@merqo/ui`, which breaks when rendered from a server component); there are no local copies of either.
 

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import Link from "next/link";
 import {
+  ADMIN_MAIN,
   adminActivityHref,
   AdminVendorPage,
   ElevatedCard,
@@ -107,7 +108,7 @@ function UnknownAccount({
   vendorId: string;
 }) {
   return (
-    <main className="mx-auto max-w-7xl space-y-8 px-5 py-8">
+    <main className={`${ADMIN_MAIN} space-y-8`}>
       <PageHeader
         eyebrow="Admin"
         title={<span className="break-all">{email}</span>}

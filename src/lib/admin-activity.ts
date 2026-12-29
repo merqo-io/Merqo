@@ -33,6 +33,8 @@ const VENDOR_RECORDS = [
 const VENDOR_TARGET = new Set([
   "record_payment",
   "delete_payment",
+  "merqo.payment.record",
+  "merqo.payment.delete",
   "check_first_order",
   "set_trial_uen",
   "override_trial",
@@ -76,7 +78,13 @@ const SUMMARY: [string, string, (value: Json) => string | null][] = [
   ["from", "From", token],
   ["to", "To", token],
   ["interval", "Billed", token],
-  ["outcome", "Outcome", token],
+  // The runner's own outcomes have their own column in the log.
+  [
+    "outcome",
+    "Outcome",
+    (v) =>
+      v === "started" || v === "completed" || v === "failed" ? null : token(v),
+  ],
   ["status", "Status", token],
   ["method", "Method", token],
   ["amount_cents", "Amount", money],

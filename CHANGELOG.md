@@ -15,12 +15,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Staff confirm every payment and subscription change in a dialog that states what will happen. Recording a payment, pausing, ending a pause, changing plan and dropping a scheduled change are confirmed; pausing also needs a reason (the optional reason field on the pause form is gone); deleting a payment needs a reason and the vendor's email (or the amount) typed. Both reason dialogs say the reason is saved in the activity log.
+- Fixed: an upgrade that leaves the old plan open now cancels the new one, so a vendor is not left on both. If closing errors but the old plan turns out to be closed, the upgrade stands; if it cannot be read back, both are left and logged.
+- The Activity log records these under new capability names, filed together with the older rows. Recording and deleting a payment, pausing and changing plan log a started row before the change and then completed or failed; if the first cannot be written, nothing changes.
 - The staff Team and Plan orders pages use the shared admin width, with members and orders laid out in columns on wider screens.
 - The staff vendor list and vendor page use the shared `@merqo/ui` admin templates. The list keeps search, status and kit filters and the page number in the URL (25 a page, with a "Needs setup" status filter added). The vendor page shows key facts, what needs attention and the vendor's recent activity around the same controls.
 - Fixed: a vendor's Activity log no longer includes that person's own staff actions on other vendors.
 - Fixed: viewing a vendor now records the vendor as the target, so the Activity log names and links them. Earlier views stay blank.
 - The staff overview follows the shared `@merqo/ui` overview layout: needs attention (each row says why and links on), key numbers with their periods, the kit cards, and onboarding counts as shortcuts. A read that fails now shows as unavailable instead of failing the whole page.
 - The Feedback, Print jobs, Products and Requests admin pages use the wider shared page width.
+- The Billing page and the vendor page views outside the shared template use the same wider shared page width.
 - Bumped `@merqo/ui` from 0.85.1 to 0.86.0 for that layout.
 - Staff vendor pages are addressed by account id (`/admin/vendors/<user id>`) instead of email, and their titles no longer hold the address. Old email links redirect. The Overview's attention links use the account id too. Known limit: old bookmarks still carry the email, so it can reach browser history until they are followed. A vendor with an account keeps their page after their last kit is revoked; an account with no kits or billing records gets a notice and no controls. An address with no account has no page and shows as plain text.
 - Bumped `@merqo/ui` from 0.85.0 to 0.85.1: the Terms and Privacy Policy are version 2026-12-27, which discloses that GitHub stores the encrypted database backups and corrects brand casing.

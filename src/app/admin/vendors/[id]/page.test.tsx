@@ -278,6 +278,27 @@ describe("VendorDetailPage", () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    ["healthy" as const, "Healthy"],
+    [null, "No status"],
+  ])("heads the page with the status %s reads as %s", async (status, label) => {
+    getVendorActivityMock.mockResolvedValue({
+      ok: true,
+      slug: "qkit",
+      data: {
+        active: true,
+        plan: "pro",
+        status,
+        metrics: [],
+        lastActivityAt: null,
+      },
+    });
+
+    render(await open(VENDOR_ID));
+
+    expect(screen.getByText(label)).toBeInTheDocument();
+  });
+
   it("adds printkit to the activity candidates when it has a sync row", async () => {
     loadSyncRowsMock.mockResolvedValue([
       {
@@ -496,6 +517,7 @@ describe("VendorDetailPage", () => {
       ).toEqual(["/admin/vendors", `/admin/activity?vendor=${VENDOR_ID}`]);
       expect(screen.queryByRole("button")).not.toBeInTheDocument();
       expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+      expect(document.querySelector("main")).toHaveClass("max-w-screen-2xl");
       expect(recordAuditMock).toHaveBeenCalledTimes(1);
     },
   );
@@ -509,6 +531,7 @@ describe("VendorDetailPage", () => {
     expect(
       screen.getByRole("button", { name: "Record payment" }),
     ).toBeInTheDocument();
+    expect(document.querySelector("main")).toHaveClass("max-w-screen-2xl");
   });
 
   it("fails, rather than calling an account no vendor, when the record check fails", async () => {
@@ -728,6 +751,7 @@ describe("VendorDetailPage", () => {
 
     render(await open(VENDOR_ID));
 
+    expect(document.querySelector("main")).toHaveClass("max-w-screen-2xl");
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Could not load recent activity.",
     );

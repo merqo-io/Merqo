@@ -62,6 +62,14 @@ describe("BillingPage revenue", () => {
     mocks.countFounders.mockResolvedValue(0);
   });
 
+  it("uses the shared admin page width", async () => {
+    mocks.revenueTotalSince.mockResolvedValue(0);
+    const { container } = render(await BillingPage());
+    expect(
+      container.querySelector("main.max-w-screen-2xl"),
+    ).toBeInTheDocument();
+  });
+
   it("shows the total and no cap when none is set", async () => {
     mocks.revenueTotalSince.mockResolvedValue(123456);
     render(await BillingPage());
