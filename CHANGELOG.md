@@ -15,6 +15,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Each Remove button on the team page is now named for its member to screen readers. A team change that fails refreshes the page, since it may still have been saved. Bumped `@merqo/ui` from 0.87.0 to 0.88.0.
 - Staff confirm saving or clearing the billing open date and the revenue cap, and adding or removing a team member, in a dialog that states what will happen. The cap and team changes need a reason, saved in the Activity log, and log a started row before the change and then completed or failed; if the first cannot be written, nothing changes. Save date and Add member stay off until the field is valid. The team Remove button is large enough to tap. The Activity log records these under new capability names, filed together with the older rows.
 - Fixed: Check first order stays off while the PayNow/UEN field holds an invalid number, and a bad number is no longer reported as a bad email. The message for a newly blocked trial now says the match may be the email, PayNow/UEN or PayNow mobile.
 - The StockKit card and the FAQ say that StockKit can lower your stock count when a QKit order is completed, once the vendor links menu items and turns it on.
@@ -74,6 +75,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- You could get past the check that stops you removing yourself from the team by sending your own id in upper case. The id is now validated and lower-cased before the check.
 - The admin overview no longer shows healthy kits as lagging: kit metrics are now fetched before the per-vendor health checks, which had been slowing the metrics calls past the 2 second lagging limit, so the banner now agrees with /admin/products. The overview also gets a PrintKit card, and the order trend percentages are labelled "vs prior 7d".
 - Admin lists no longer render every row at once: vendors, payments, requests, plan orders, team, feedback comments, activity, print jobs, vendor health and the overview waitlist and support cards are paged. Where a load cap can be hit the page says so. Admin cards, section headings, pills and empty states use `@merqo/ui`, all admin pages share one width, print-jobs and plan-orders rows read in plain words, Activity can hide "Viewed vendor" events, Clear date and Clear cap ask first, and page titles say "Merqo".
 - Admin kit names no longer contain em dashes (migration 0058 renames `merqo.products.name` to QKit, LoopKit and so on), the kit dropdowns size to fit, destructive row buttons use the red outline style, payment method and print-job status use the shared Select, feedback cards show kit names, and "Merqo" is capitalised in admin messages.

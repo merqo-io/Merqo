@@ -16,12 +16,14 @@ const addSchema = z.object({
   reason: z.string().optional(),
 });
 const removeSchema = z.object({
-  userId: z.string().min(1),
+  // Lower-cased so the self-removal guard, the log and the delete agree: the
+  // database matches an id in any case.
+  userId: z.guid().toLowerCase(),
   reason: z.string().optional(),
 });
 
-// The write has committed by now, so a failure here must not be reported or
-// audited as a failed action.
+// Runs after any write attempt, since one that threw may still have been saved.
+// A failed refresh must not change what the action reports or logs.
 function refreshAfterWrite(): void {
   try {
     revalidatePath("/admin/team");
@@ -40,7 +42,7 @@ export async function removeTeamMemberAction(
   }
   const { userId, reason } = parsed.data;
   // Guard against locking yourself out of the operator surface.
-  if (userId === user.id) {
+  if (userId === user.id.toLowerCase()) {
     return { success: false, error: "You can't remove yourself." };
   }
   return runAdminAction(
@@ -51,6 +53,7 @@ export async function removeTeamMemberAction(
         await removeTeamMember(userId);
       } catch (err) {
         console.error("removeTeamMember failed", err);
+        refreshAfterWrite();
         return {
           success: false,
           error: "Could not remove that team member. Try again.",
@@ -91,6 +94,7 @@ export async function addTeamMemberAction(
         }
       } catch (err) {
         console.error("addTeamMemberByEmail failed", err);
+        refreshAfterWrite();
         return { success: false, error: ADD_FAILED };
       }
       refreshAfterWrite();
