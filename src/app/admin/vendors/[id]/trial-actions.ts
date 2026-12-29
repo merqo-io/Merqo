@@ -52,7 +52,13 @@ export async function checkFirstOrderAction(
 ): Promise<ActionResult<{ message: string }>> {
   await requireMerqoTeam();
   const parsed = checkSchema.safeParse(input);
-  if (!parsed.success) return { success: false, error: "Enter a valid email." };
+  if (!parsed.success) {
+    const badUen = parsed.error.issues.every((i) => i.path[0] === "paynowUen");
+    return {
+      success: false,
+      error: badUen ? BAD_UEN : "Enter a valid email.",
+    };
+  }
   const { email, paynowUen } = parsed.data;
   let vendorId: string | null;
   try {
@@ -172,7 +178,7 @@ export async function setTrialUenAction(
         message:
           before?.status === "blocked"
             ? "PayNow/UEN saved. The trial stays blocked."
-            : "That PayNow/UEN already had a trial, so this trial is blocked.",
+            : "Another trial already used their email, PayNow/UEN or PayNow mobile, so this trial is blocked.",
       };
     },
   );

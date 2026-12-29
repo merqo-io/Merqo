@@ -33,6 +33,7 @@ export function TrialControls({
   const uenShown = normalizePaynowUen(uen);
   const uenValid = uenShown !== null && UEN_PATTERN.test(uenShown);
   const uenInvalid = uenShown !== null && !uenValid;
+  const blankAllows = canOverride ? "check or override" : "check";
 
   function check() {
     if (pending) return;
@@ -68,7 +69,7 @@ export function TrialControls({
             variant="outline"
             className="min-h-11"
             onClick={check}
-            disabled={pending}
+            disabled={pending || uenInvalid}
           >
             Check first order
           </Button>
@@ -76,8 +77,8 @@ export function TrialControls({
         {!uenValid && (
           <p id="trial-uen-hint" className="text-sm text-muted-foreground">
             Enter 8 to 12 letters or digits to save
-            {uenInvalid && canOverride
-              ? ", or clear the field to override without one."
+            {uenInvalid
+              ? `, or clear the field to ${blankAllows} without one.`
               : "."}
           </p>
         )}

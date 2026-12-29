@@ -162,6 +162,21 @@ describe.each(all)("$name", ({ run, store }) => {
 describe("checkFirstOrderAction", () => {
   const run = () => checkFirstOrderAction({ email });
 
+  it("names the UEN when only the UEN is bad", async () => {
+    expect(await checkFirstOrderAction({ email, paynowUen: "ab" })).toEqual({
+      success: false,
+      error: "Enter 8 to 12 letters or digits.",
+    });
+    expect(mocks.checkFirstOrderAndStart).not.toHaveBeenCalled();
+    expect(mocks.insertAudit).not.toHaveBeenCalled();
+  });
+
+  it("names the email when the email is bad too", async () => {
+    expect(
+      await checkFirstOrderAction({ email: "nope", paynowUen: "ab" }),
+    ).toEqual({ success: false, error: "Enter a valid email." });
+  });
+
   it("logs one row against the vendor after the check", async () => {
     expect(await run()).toEqual({ success: true, message: "Trial recorded." });
 
@@ -241,7 +256,8 @@ describe("setTrialUenAction", () => {
 
     expect(await run()).toEqual({
       success: true,
-      message: "That PayNow/UEN already had a trial, so this trial is blocked.",
+      message:
+        "Another trial already used their email, PayNow/UEN or PayNow mobile, so this trial is blocked.",
     });
     expect(mocks.syncVendorEntitlements).toHaveBeenCalledWith(vendor);
   });
@@ -322,7 +338,8 @@ describe("setTrialUenAction", () => {
 
     expect(await run()).toEqual({
       success: true,
-      message: "That PayNow/UEN already had a trial, so this trial is blocked.",
+      message:
+        "Another trial already used their email, PayNow/UEN or PayNow mobile, so this trial is blocked.",
     });
     expect(outcomes()).toEqual(["started", "completed"]);
   });
