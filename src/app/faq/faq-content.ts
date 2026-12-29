@@ -46,7 +46,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
       },
       {
         q: "Do the kits work together?",
-        a: "Two links are still being built: PayKit showing a PayNow QR on a QKit order page, and LoopKit offering a stamp on a QKit order page. StockKit is not linked to the others.",
+        a: "StockKit can take stock for completed QKit orders, once you link your menu items and turn it on. Two other links are still being built: PayKit showing a PayNow QR on a QKit order page, and LoopKit offering a stamp on a QKit order page.",
       },
       {
         q: "Which plan would suit me?",
