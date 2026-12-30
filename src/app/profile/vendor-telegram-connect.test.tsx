@@ -49,7 +49,7 @@ async function confirmDisconnect() {
 describe("VendorTelegramConnect", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("disconnected: connecting mints a token and renders the deep link", async () => {
+  it("disconnected: connecting opens a pop-up with the QR code and deep link", async () => {
     mintVendorTelegramConnectToken.mockResolvedValue({
       success: true,
       deepLink: "https://t.me/MerqoNotifyBot?start=abc123",
@@ -59,13 +59,16 @@ describe("VendorTelegramConnect", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /connect telegram/i }));
 
+    const dialog = await screen.findByRole("dialog");
     expect(
-      await screen.findByRole("img", { name: /telegram connect qr code/i }),
+      await within(dialog).findByRole("img", {
+        name: /telegram connect qr code/i,
+      }),
     ).toHaveAttribute("src", expect.stringContaining("data:image/svg+xml"));
-    expect(screen.getByRole("link", { name: "Open Telegram" })).toHaveAttribute(
-      "href",
-      "https://t.me/MerqoNotifyBot?start=abc123",
-    );
+    expect(dialog).toHaveTextContent("30 minutes");
+    expect(
+      within(dialog).getByRole("link", { name: "Open Telegram" }),
+    ).toHaveAttribute("href", "https://t.me/MerqoNotifyBot?start=abc123");
   });
 
   it("link made: checking the connection refreshes, then says not connected", async () => {
