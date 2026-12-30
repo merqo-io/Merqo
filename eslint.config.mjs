@@ -2,7 +2,11 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import sonarjs from "eslint-plugin-sonarjs";
-import { merqoEslintPreset, merqoNoLocalCopies } from "@merqo/ui/eslint";
+import {
+  merqoAdminAccess,
+  merqoEslintPreset,
+  merqoNoLocalCopies,
+} from "@merqo/ui/eslint";
 
 // One shared plugin reference: mixing sonarjs.configs.recommended with a
 // separate `plugins: { sonarjs }` block in another config object throws
@@ -60,6 +64,11 @@ const eslintConfig = defineConfig([
       "dashboard-tour",
       "use-async-action",
     ],
+  }),
+  // Every /admin page, layout and server action checks access before anything else.
+  ...merqoAdminAccess({
+    accessChecks: ["requireMerqoTeam"],
+    runners: ["runAdminAction"],
   }),
   {
     // The service client bypasses RLS: keep it in lib helpers and bearer-gated

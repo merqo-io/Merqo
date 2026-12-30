@@ -241,62 +241,105 @@ describe("recordAudit", () => {
   });
 });
 
-describe("listAdminAuditEntries", () => {
-  function fakeReadClient(
-    rows: unknown[] | null,
-    error: { message: string } | null = null,
-  ) {
-    const limitMock = vi.fn().mockResolvedValue({ data: rows, error });
-    const orderMock = vi.fn(() => ({ limit: limitMock }));
-    const selectMock = vi.fn(() => ({ order: orderMock }));
-    return { from: () => ({ select: selectMock }) };
-  }
-
-  it("resolves admin_id to an email and falls back to the raw id when unknown", async () => {
-    const rows = [
-      {
-        id: "1",
-        admin_id: "u1",
-        action: "grant_kit_access",
-        target_id: null,
-        detail: null,
-        created_at: "2026-08-01T00:00:00Z",
-      },
-      {
-        id: "2",
-        admin_id: "u2",
-        action: "resolve_support_message",
-        target_id: null,
-        detail: null,
-        created_at: "2026-08-02T00:00:00Z",
-      },
-    ];
-    createServiceClientMock.mockResolvedValue({
-      ...fakeReadClient(rows),
-      auth: {
-        admin: { listUsers: listUsersMock, getUserById: getUserByIdMock },
-      },
-    });
-    getUserByIdMock.mockImplementation(async (id: string) => ({
-      data: { user: id === "u1" ? { email: "team@merqo.io" } : null },
-      error: null,
-    }));
-
-    const { listAdminAuditEntries } = await import("@/lib/admin");
-    const result = await listAdminAuditEntries(50);
-
-    expect(result[0].adminEmail).toBe("team@merqo.io");
-    expect(result[1].adminEmail).toBe("u2");
+describe("vendorIdsByEmail", () => {
+  let vendorIdsByEmail: typeof import("@/lib/admin").vendorIdsByEmail;
+  beforeEach(async () => {
+    ({ vendorIdsByEmail } = await import("@/lib/admin"));
   });
 
-  it("throws a wrapped error when the read fails", async () => {
-    createServiceClientMock.mockResolvedValue(
-      fakeReadClient(null, { message: "boom" }),
-    );
+  const page = (from: number) =>
+    Array.from({ length: 1000 }, (_, i) => ({
+      id: `id-${from + i}`,
+      email: `v${from + i}@example.com`,
+    }));
 
-    const { listAdminAuditEntries } = await import("@/lib/admin");
-    await expect(listAdminAuditEntries()).rejects.toThrow(
-      "admin_audit read: boom",
+  it("resolves addresses past 1,000 accounts in one directory pass", async () => {
+    listUsersMock
+      .mockResolvedValueOnce({ data: { users: page(0) }, error: null })
+      .mockResolvedValueOnce({
+        data: { users: [{ id: "late", email: "Late@Example.com" }] },
+        error: null,
+      });
+
+    expect(
+      await vendorIdsByEmail(["V7@example.com", "late@example.com"]),
+    ).toEqual({ "v7@example.com": "id-7", "late@example.com": "late" });
+    expect(listUsersMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves an address with no account out", async () => {
+    listUsersMock
+      .mockResolvedValueOnce({ data: { users: page(0) }, error: null })
+      .mockResolvedValueOnce({ data: { users: [] }, error: null });
+
+    expect(await vendorIdsByEmail(["ghost@example.com"])).toEqual({});
+  });
+
+  it("does not read the directory for no addresses", async () => {
+    expect(await vendorIdsByEmail([])).toEqual({});
+    expect(listUsersMock).not.toHaveBeenCalled();
+  });
+
+  it("throws rather than report no account when the read fails", async () => {
+    listUsersMock.mockResolvedValue({
+      data: { users: [] },
+      error: { message: "down" },
+    });
+
+    await expect(vendorIdsByEmail(["a@example.com"])).rejects.toThrow(
+      "list users: down",
     );
+  });
+});
+
+describe("hasVendorRecord", () => {
+  const tables = [
+    "subscriptions",
+    "event_passes",
+    "plan_orders",
+    "subscription_requests",
+    "payments",
+    "trials",
+  ];
+  let hasVendorRecord: typeof import("@/lib/admin").hasVendorRecord;
+  let asked: [string, string, string][];
+
+  function withRows(holding: string | null, failing: string | null = null) {
+    createServiceClientMock.mockResolvedValue({
+      from: (table: string) => ({
+        select: () => ({
+          eq: (column: string, value: string) => {
+            asked.push([table, column, value]);
+            return {
+              limit: async () =>
+                table === failing
+                  ? { data: null, error: { message: "down" } }
+                  : { data: table === holding ? [{}] : [], error: null },
+            };
+          },
+        }),
+      }),
+    });
+  }
+
+  beforeEach(async () => {
+    asked = [];
+    ({ hasVendorRecord } = await import("@/lib/admin"));
+  });
+
+  it("is false when no table holds a row for the account", async () => {
+    withRows(null);
+    expect(await hasVendorRecord("v1")).toBe(false);
+    expect(asked).toEqual(tables.map((t) => [t, "vendor_id", "v1"]));
+  });
+
+  it.each(tables)("is true for a row in %s", async (table) => {
+    withRows(table);
+    expect(await hasVendorRecord("v1")).toBe(true);
+  });
+
+  it("throws when a read fails, even if another table has a row", async () => {
+    withRows("subscriptions", "trials");
+    await expect(hasVendorRecord("v1")).rejects.toThrow("trials read: down");
   });
 });

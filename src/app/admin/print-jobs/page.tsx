@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { requireMerqoTeam } from "@/lib/team";
-import { PageHeader } from "@merqo/ui";
+import { PageHeader, ADMIN_MAIN } from "@merqo/ui";
 import { listPushOnlyProducts } from "@/lib/products";
+import { vendorIdsByEmail } from "@/lib/admin";
 import {
   getPrintJobs,
   PRINT_JOB_STATUSES,
@@ -43,11 +44,21 @@ export default async function AdminPrintJobsPage({
       limit: PRINT_JOBS_LIMIT,
     });
   }
+  // The lookup only adds links, so the jobs still show when it fails.
+  const vendorIds = await vendorIdsByEmail(
+    result?.ok ? result.data.jobs.flatMap((job) => job.vendorEmail ?? []) : [],
+  ).catch((err: unknown): Record<string, string> => {
+    console.error(
+      "print jobs: vendor id lookup failed",
+      err instanceof Error ? err.message : "unknown",
+    );
+    return {};
+  });
   // eslint-disable-next-line react-hooks/purity -- the wall clock is read once per request on purpose
   const now = Date.now();
 
   return (
-    <main className="mx-auto max-w-7xl px-5 py-8">
+    <main className={ADMIN_MAIN}>
       <PageHeader eyebrow="Admin" title="Print jobs">
         Recent PrintKit print jobs across all vendors.
       </PageHeader>
@@ -55,6 +66,7 @@ export default async function AdminPrintJobsPage({
       <div className="mt-6">
         <PrintJobsView
           result={result}
+          vendorIds={vendorIds}
           status={status}
           email={email}
           emailInvalid={emailInvalid}

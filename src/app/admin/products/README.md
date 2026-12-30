@@ -18,4 +18,6 @@ Tenant health badges use the shared `Badge` (`soft-destructive`, `muted`, `succe
 
 The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`.
 
-- `tenant-health-table.tsx`: client table for the vendor-health rows with 20 per page; the Overall column uses the same status vocabulary as the kit cells, and `tenant-health-section.tsx` adds a one-line legend.
+- `tenant-health-table.tsx`: client table for the vendor-health rows with 20 per page; a vendor with an account links to their page by id, one without is plain text, as is every one when the lookup fails; the Overall column uses the same status vocabulary as the kit cells, and `tenant-health-section.tsx` adds a one-line legend.
+
+The page uses `ADMIN_MAIN` from `@merqo/ui` for the shared staff-page width.

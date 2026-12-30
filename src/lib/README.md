@@ -6,7 +6,7 @@ require the caller to establish the relevant authorization first.
 
 ## Authorization and persistence
 
-`team.ts` and `admin.ts` establish team access and support the operator console.
+`team.ts` and `admin.ts` establish team access and support the operator console. `admin-manifest.ts` declares its sections, capabilities and older audit action names, `admin-runner.ts` runs a capability (team check, then audit) and `admin-activity.ts` reads the filtered audit log, filing a retired action name under its capability and printing an `outcome` detail only when the outcome column does not. Writes that run beside a capability (a replaced plan closing, a request resolving, what the plan-order service answered) add their own rows with `recordAudit`. A minted event pass and the trial capabilities target the vendor, so `admin-activity.ts` treats their targets as accounts. Kit access rows have no target and are found by `detail.email`. Team rows target a colleague, so they are never linked to a vendor page. `admin.ts` also turns vendor emails into account ids (`vendorIdsByEmail`, one pass over the auth directory) so staff links never carry an address. `admin-vendors.ts` builds one page of the staff vendor list (filters, paging, account links) and `loadFailed` for the page templates.
 `vendor.ts` establishes signed-in vendor context and current legal acceptance.
 `merqo-vendor-profile.ts` reads/provisions the shared profile and applies
 owner-scoped field patches. `schemas.ts` validates profile input, including
@@ -18,7 +18,7 @@ action; `requireTeamMember()` is the membership-only check the `/mfa` page uses.
 `nonce-prefixes.ts` lists the routes that get a nonce CSP; `proxy.ts` hands them to the shared `createProxy`, which builds the CSP source lists. The root layout takes `themeProps` from `@merqo/ui/next`.
 
 `products.ts`, `support.ts` and `vendor-feedback.ts` read console data. Registry secrets remain server-side. `admin.ts` owns the
-best-effort audit writer and recent-entry read; an audit failure is not proof
+best-effort audit writer; an audit failure is not proof
 that the primary mutation failed.
 `products.ts` exposes `listLiveProducts()` (status `live`, grantable kits) `listPushOnlyProducts()` (`push_only`, i.e. PrintKit, for activity and tenant health) and `listEntitlementTargets()` (`live` plus `push_only`, for entitlement pushes only).
 
@@ -35,7 +35,7 @@ HTTP calls. Metrics and vendor metrics have separate response schemas and
 clients; `vendor-activity-client.ts` validates with `vendorActivityPayloadSchema`
 from `@merqo/ui/contracts` (optional `incidents`/`recent`) and also accepts an optional `firstOrderAt` (ISO or null; a malformed value is dropped) that starts the free trial, and an optional `paynow` (`{ uen, mobile }` or null, PayKit's PayNow ID; absent or malformed stays undefined). `print-jobs-client.ts` (`getPrintJobs`) reads PrintKit's `/api/merqo/print-jobs` for `/admin/print-jobs` (optional status/email/limit filters, never throws, `ok: false` with a reason on any failure). `tenant-health.ts`
 `getTenantHealth()` pools those activity reads (6 at a time, 3000 ms timeout)
-into per-vendor incident rows for `/admin/products`, never throwing on a dead kit. `subscription-requests.ts` files and closes vendor upgrade/cancel requests for the admin queue;
+into per-vendor incident rows for `/admin/products`, never throwing on a dead kit. `subscription-requests.ts` files, reads (also one vendor's open request, for their page) and closes vendor upgrade/cancel requests;
 `landing-nav-user.ts` (`getLandingNavUser`) builds the public pages' nav user: a read-only service-client select of `stall_name` for the session user (`merqo.vendor_profile` has RLS with no policies, so the user client cannot read it), never creating a row, falling back to `toNavUser(user)` on a miss or error.
 
 `event-pass-usage-client.ts` reads the cups a vendor sold on QKit inside an Event Pass window (`getEventPassUsage`, never throws, `ok: false` when unavailable) for the admin settle view;
@@ -60,7 +60,7 @@ contracts; mocked network tests do not establish those database guarantees.
 `health.ts`, `overview.ts`, `funnel.ts`, `nps.ts` and `savings.ts` derive
 console and dashboard figures (`countHealth` counts each kit once, so a lagging kit is not also "reporting"). Funnel counts are distinct populations, so do not
 report them as nested conversion stages. `kits.ts` is the family configuration (each kit's readiness, `pilot-completed` or `early-access`, its plain-language `outcome` label used in the landing kit nav, and URL
-defaults to `https://<kit>.merqo.io`, overridable with `NEXT_PUBLIC_<KIT>_URL`); each kit's tagline, description and features state only what that kit ships;
+defaults to `https://<kit>.merqo.io`, overridable with `NEXT_PUBLIC_<KIT>_URL`); each kit's tagline, description and features state only what that kit ships (a set-up step it needs is said, as with StockKit's QKit link);
 `humanize.ts` exports `humanizeSlug` ("paid_claimed" -> "Paid claimed"), shared by the admin activity, plan-orders and print-jobs pages. `format.ts` provides `computeTrend`; money and relative times come from `@merqo/ui` (`formatMoney`, `Timestamp`). The form label and error class strings come from `@merqo/ui` (`FORM_LABEL_CLASS`, `FORM_ERROR_CLASS`).
 Singapore date keys come from `sgDayKey` in `@merqo/ui` (invalid input gives an empty string, it does not throw); `sg-day-key.test.ts` pins the 16:00Z to 24:00Z window, where the Singapore date is a day ahead of UTC.
 `brand-mark.ts` binds merqo's colours to the shared `brandIcon` for the icon routes; `account.ts` safely reads metadata.

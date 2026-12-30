@@ -115,26 +115,33 @@ test.describe("authed areas", () => {
     await grantForm.getByLabel("Kit").click();
     await page.getByRole("option", { name: TEST_KIT_NAME }).click();
     await grantForm.getByRole("button", { name: "Grant access" }).click();
+    await confirmDialog(page, "Grant access");
 
-    const revokeButton = page.getByRole("button", {
-      name: `Revoke ${TEST_KIT_SLUG} from ${vendorEmail}`,
+    const vendorRow = page
+      .locator("main")
+      .getByRole("row")
+      .filter({ hasText: vendorEmail });
+    const revokeButton = vendorRow.getByRole("button", {
+      name: `Revoke ${TEST_KIT_SLUG}`,
     });
     await expect(revokeButton).toBeVisible();
 
     await revokeButton.click();
+    await page.getByRole("alertdialog").getByLabel("Reason").fill("e2e revoke");
     await confirmDialog(page, "Revoke");
     await expect(
-      page
-        .locator("main")
-        .getByRole("listitem")
-        .filter({ hasText: vendorEmail }),
+      page.locator("main").getByRole("row").filter({ hasText: vendorEmail }),
     ).toHaveCount(0);
 
     // Round-trips the whole audit pipeline against the real local Supabase
-    // instance (migration + grants + recordAudit + listAdminAuditEntries),
+    // instance (migration + grants + recordAudit + listActivity),
     // not just the mocked unit coverage.
     await page.goto("/admin/activity");
-    await expect(page.getByText(vendorEmail).first()).toBeVisible();
+    // This vendor never signed up, so there is no page to link to. `span`, so
+    // the Action filter's hidden options are not matched.
+    await expect(
+      page.locator("main span").filter({ hasText: vendorEmail }).first(),
+    ).toBeVisible();
   });
 
   test("grants then cancels a subscription and logs both", async ({ page }) => {
@@ -150,45 +157,43 @@ test.describe("authed areas", () => {
     await grantForm.getByLabel("Kit").click();
     await page.getByRole("option", { name: TEST_KIT_NAME }).click();
     await grantForm.getByRole("button", { name: "Grant access" }).click();
-    await expect(
-      page.getByRole("button", {
-        name: `Revoke ${TEST_KIT_SLUG} from ${vendorEmail}`,
-      }),
-    ).toBeVisible();
+    await confirmDialog(page, "Grant access");
+    const kitRevoke = page
+      .locator("main")
+      .getByRole("row")
+      .filter({ hasText: vendorEmail })
+      .getByRole("button", { name: `Revoke ${TEST_KIT_SLUG}` });
+    await expect(kitRevoke).toBeVisible();
+    // A saved email address still opens the page, at its id.
     await page.goto(`/admin/vendors/${encodeURIComponent(vendorEmail)}`);
+    await expect(page).toHaveURL(/\/admin\/vendors\/[0-9a-f-]{36}$/);
 
     await page.getByLabel("Plan").click();
     await page.getByRole("option").first().click();
     await page.getByRole("button", { name: "Save subscription" }).click();
+    await confirmDialog(page, "Grant subscription");
 
     const cancelButton = page
-      .getByRole("button", {
-        name: new RegExp(`^Cancel .* for ${vendorEmail} at period end$`),
-      })
+      .getByRole("button", { name: /^Cancel .+ at period end$/ })
       .first();
     await expect(cancelButton).toBeVisible();
     await cancelButton.click();
+    await page.getByRole("alertdialog").getByLabel("Reason").fill("e2e cancel");
     await confirmDialog(page, "Cancel at period end");
     await expect(cancelButton).toHaveCount(0);
 
     await page.goto("/admin/activity");
-    await expect(page.getByText("Granted subscription").first()).toBeVisible();
-    await expect(
-      page.getByText("Cancelled subscription").first(),
-    ).toBeVisible();
+    // `span`, so the Action filter's hidden options are not matched.
+    const logged = (label: string) =>
+      page.locator("main span").filter({ hasText: label }).first();
+    await expect(logged("Grant subscription")).toBeVisible();
+    await expect(logged("Cancel subscription")).toBeVisible();
 
     await page.goto("/admin/vendors");
-    await page
-      .getByRole("button", {
-        name: `Revoke ${TEST_KIT_SLUG} from ${vendorEmail}`,
-      })
-      .click();
+    await kitRevoke.click();
+    await page.getByRole("alertdialog").getByLabel("Reason").fill("e2e revoke");
     await confirmDialog(page, "Revoke");
-    await expect(
-      page.getByRole("button", {
-        name: `Revoke ${TEST_KIT_SLUG} from ${vendorEmail}`,
-      }),
-    ).toHaveCount(0);
+    await expect(kitRevoke).toHaveCount(0);
   });
 
   test("adds and removes a team member", async ({ page }) => {
@@ -201,12 +206,14 @@ test.describe("authed areas", () => {
 
     await page.getByPlaceholder("person@merqo.io").fill(ADDABLE_EMAIL);
     await page.getByRole("button", { name: "Add member" }).click();
+    await page.getByRole("alertdialog").getByLabel("Reason").fill("e2e add");
+    await confirmDialog(page, "Add member");
     await expect(memberRow).toBeVisible();
 
-    const removeButton = page.getByRole("button", {
-      name: `Remove ${ADDABLE_EMAIL} from the team`,
-    });
-    await removeButton.click();
+    await page
+      .getByRole("button", { name: `Remove ${ADDABLE_EMAIL} from the team` })
+      .click();
+    await page.getByRole("alertdialog").getByLabel("Reason").fill("e2e remove");
     await confirmDialog(page, "Remove");
     await expect(memberRow).toHaveCount(0);
   });

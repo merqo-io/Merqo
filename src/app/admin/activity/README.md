@@ -1,11 +1,18 @@
 # src/app/admin/activity
 
-The team-gated activity page reads the latest 100 audit entries and converts them to serializable shared-UI rows. The client adapter owns the action labels (including the subscription, refund-and-end and event pass actions `grant_subscription`, `cancel_subscription`, `refund_end_subscription`, `mint_event_pass`, `cancel_event_pass`, `repush_entitlements`, `resolve_subscription_request` and `decline_subscription_request`, the trial actions `check_first_order`, `set_trial_uen` and `override_trial`, `check_plan_order` and `cancel_plan_order` (written from `/admin/plan-orders`), and `view_vendor`, written when a vendor detail page is opened, with only an email hash) the CSV download callback and the label for the retired `toggle_bundle_discount` action (historical rows only); service-role access and actor resolution stay on the server.
+The team-gated audit log, on `@merqo/ui`'s `AdminActivityPage`. `@/lib/admin-activity` reads one page at a time from `merqo.admin_audit`, newest first, with the action, date (Singapore days), vendor and view-event filters applied in SQL. A failed read shows the shared failed state.
 
-Page header follows the shared admin pattern (Admin eyebrow, display title equal to the nav label, one-line description) and sets its browser title via `metadata`.
+- Action names and labels come from `@/lib/admin-manifest`: its capabilities plus `LEGACY_ACTIONS`. A new audit name needs a label there, or the Action filter cannot select it. A retired name listed in `ACTION_ALIASES` is shown and filtered as its capability. Kit access rows have no target (the email may have no account), so they name the vendor from `detail.email`.
+- "Hide view events" is on by default. Turning it off puts `views=show` in the URL, which the pager, filters and clear link keep.
+- `?vendor=<user id>` shows rows targeting that account, naming its email (or the email hash a vendor page view stores), or targeting one of its subscriptions, event passes, plan orders, plan requests or support messages. Those record ids are read from their tables in pages; past 100 of them the log is read 100 ids at a time, merged here and paged, to keep each PostgREST URL short. Known gap: the billing opening date, revenue cap and bundle discount changes belong to no vendor, so a scoped log never holds them. A value that is not a UUID gives an empty log.
+- Rows are never matched by who did them: every audit row here is written by a staff action, so a vendor who is also staff would otherwise collect their work on other vendors. A vendor page view targets the account; older views stored no target and leave that column blank.
+- Only listed `detail` fields are shown, each checked for shape. Emails and long numbers in a reason are masked; ISO dates, UUIDs and money amounts are kept. A row that stored a vendor email names that address, and links to the vendor page by account id when the address has an account. If that lookup fails, the rows still show, without those links.
 
-Empty states use the shared `EmptyState size="compact"` from `@merqo/ui`; there is no local dashed box.
+## Contents
 
-The page title block (eyebrow, h1 and muted line) is the shared `PageHeader` from `@merqo/ui`.
+- `page.tsx` — the page.
+- `page.test.tsx` — access check, URL state and failed state.
 
-- `activity-log.tsx`: pages the loaded entries 25 at a time, humanizes action names (unknown ones fall back to a sentence-cased form via `humanizeSlug`) and has a "Hide view events" checkbox, ticked by default; `page.tsx` renders `detail` as readable `key: value` pairs (hash-like keys omitted, nested values and arrays flattened) and notes when the 100-entry cap is hit.
+## Parent
+
+[admin](../README.md)

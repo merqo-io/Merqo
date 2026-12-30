@@ -36,7 +36,8 @@ describe("RequestsPage", () => {
   it("shows an empty state", async () => {
     mocks.listPendingRequests.mockResolvedValue([]);
     mocks.vendorEmailsById.mockResolvedValue(new Map());
-    render(await RequestsPage());
+    const { container } = render(await RequestsPage());
+    expect(container.querySelector("main")).toHaveClass("max-w-screen-2xl");
     expect(
       screen.getByRole("heading", { name: "Requests" }),
     ).toBeInTheDocument();
@@ -59,11 +60,11 @@ describe("RequestsPage", () => {
     expect(screen.getByText("Upgrade")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Resolve" })).toHaveAttribute(
       "href",
-      `/admin/vendors/vendor%40business.sg?request=${request.id}`,
+      `/admin/vendors/v1?request=${request.id}`,
     );
     expect(
       screen.getByRole("button", {
-        name: "Decline the request from vendor@business.sg",
+        name: "Decline request",
       }),
     ).toBeInTheDocument();
   });

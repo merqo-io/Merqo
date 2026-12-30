@@ -8,7 +8,7 @@ import { syncRowGrantsAccess } from "./sync-access";
 import { founderUntil, periodEnd } from "./periods";
 import {
   closeLapsedCancellations,
-  endSubscriptionNow,
+  closeReplacedSubscription,
 } from "./subscription-close";
 
 export {
@@ -410,10 +410,9 @@ export async function upgradeSubscription(input: {
     .select("id")
     .single();
   if (error) throw new Error(`upgrade subscription: ${error.message}`);
-  if (!(await endSubscriptionNow(input.vendorId, input.from.id))) {
-    throw new Error("upgrade subscription: old plan was already closed");
-  }
-  return data.id as string;
+  const newId = data.id as string;
+  await closeReplacedSubscription(input.vendorId, input.from.id, newId);
+  return newId;
 }
 
 /** Set (or clear, with null) the plan a subscription changes to at renewal;

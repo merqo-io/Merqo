@@ -12,6 +12,7 @@ vi.mock("@/lib/plan-orders/store", () => ({
 }));
 vi.mock("./actions", () => ({}));
 
+import { ADMIN_MAIN } from "@merqo/ui";
 import PlanOrdersPage from "./page";
 
 const order = (over: Partial<PlanOrder>): PlanOrder => ({
@@ -43,6 +44,20 @@ async function show(over: Partial<PlanOrder>) {
 beforeEach(() => vi.clearAllMocks());
 
 describe("plan orders admin page", () => {
+  it("lists orders in a grid on the shared admin width", async () => {
+    await show({});
+    expect(screen.getByRole("main")).toHaveClass(...ADMIN_MAIN.split(" "));
+    expect(screen.getByRole("list")).toHaveClass(
+      "grid",
+      "grid-cols-1",
+      "xl:grid-cols-2",
+    );
+    expect(screen.getByText(/v@test\.sg/).parentElement).toHaveClass(
+      "min-w-0",
+      "break-words",
+    );
+  });
+
   it.each([
     ["paid_claimed", null],
     ["confirmed", new Date().toISOString()],

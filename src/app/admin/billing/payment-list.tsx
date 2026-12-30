@@ -48,7 +48,7 @@ export function PaymentList({
               <span className="text-muted-foreground">{p.reference}</span>
             )}
           </span>
-          <DeletePaymentButton id={p.id} email={email} />
+          <DeletePaymentButton payment={p} email={email} />
         </ElevatedCard>
       ))}
     </PagedList>

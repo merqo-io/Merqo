@@ -1,5 +1,5 @@
 import { requireMerqoTeam } from "@/lib/team";
-import { PageHeader, Section } from "@merqo/ui";
+import { ADMIN_MAIN, PageHeader, Section } from "@merqo/ui";
 import { Badge } from "@merqo/ui/primitives";
 import { listTeamMembers } from "@/lib/admin";
 import { PagedList } from "../paged-list";
@@ -15,7 +15,7 @@ export default async function TeamPage() {
   const team = await listTeamMembers();
 
   return (
-    <main className="mx-auto max-w-7xl space-y-8 px-5 py-8">
+    <main className={`${ADMIN_MAIN} space-y-8`}>
       <PageHeader eyebrow="Admin" title="Team">
         Merqo team members can see and manage the whole admin: overview,
         vendors, requests, products, print jobs, billing, feedback, activity and
@@ -31,14 +31,14 @@ export default async function TeamPage() {
       </Section>
 
       <Section surface="none" title="Members">
-        <PagedList className="space-y-2">
+        <PagedList className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
           {team.map((m) => (
             <li
               key={m.user_id}
               // secondary treatment — a list row, not the vendor's own active kit
-              className="flex items-center justify-between rounded-xl border bg-secondary/30 p-3.5"
+              className="flex min-w-0 items-center justify-between gap-3 rounded-xl border bg-secondary/30 p-3.5"
             >
-              <span className="text-sm">
+              <span className="min-w-0 text-sm break-words">
                 {m.email ?? m.user_id}
                 {m.user_id === user.id && (
                   <Badge variant="muted" className="ml-2">

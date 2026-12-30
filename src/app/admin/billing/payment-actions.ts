@@ -3,7 +3,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@merqo/ui/kit-api";
 import { requireMerqoTeam } from "@/lib/team";
-import { recordAudit } from "@/lib/admin";
+import { runAdminAction } from "@/lib/admin-runner";
 import { findVendorId } from "@/lib/entitlements/store";
 import { setRevenueConfig } from "@/lib/entitlements/billing-config";
 import {
@@ -30,6 +30,7 @@ const cents = z
 const capSchema = z.object({
   cap: z.union([z.literal(""), cents]),
   windowStart: z.union([z.literal(""), z.iso.date()]),
+  reason: z.string().optional(),
 });
 
 const paymentSchema = z.object({
@@ -41,34 +42,50 @@ const paymentSchema = z.object({
   note: z.string().trim().max(500),
 });
 
-function refresh(email?: string): void {
+function refresh(vendorId?: string): void {
   revalidatePath("/admin/billing");
-  if (email) revalidatePath(`/admin/vendors/${encodeURIComponent(email)}`);
+  if (vendorId) revalidatePath(`/admin/vendors/${vendorId}`);
+}
+
+// The write has committed by now, so a failure here must not be reported or
+// audited as a failed action.
+function refreshAfterWrite(vendorId?: string): void {
+  try {
+    refresh(vendorId);
+  } catch (err) {
+    console.error("payment actions: refresh failed", err);
+  }
 }
 
 /** Set or clear the revenue cap (entered in dollars) and the window start. */
 export async function setRevenueCapAction(
   input: z.input<typeof capSchema>,
 ): Promise<ActionResult> {
-  const { user } = await requireMerqoTeam();
+  await requireMerqoTeam();
   const parsed = capSchema.safeParse(input);
   if (!parsed.success) {
     return { success: false, error: "Enter a cap above 0 and a valid date." };
   }
   const capCents = parsed.data.cap === "" ? null : parsed.data.cap;
   const windowStart = parsed.data.windowStart || null;
-  try {
-    await setRevenueConfig({ capCents, windowStart });
-    await recordAudit(user.id, "set_revenue_cap", null, {
-      cap_set: capCents !== null,
-      window_start: windowStart,
-    });
-    refresh();
-    return { success: true };
-  } catch (err) {
-    console.error("setRevenueCapAction failed", err);
-    return { success: false, error: GENERIC_ERROR };
-  }
+  return runAdminAction(
+    "merqo.billing.set-revenue-cap",
+    {
+      targetId: null,
+      reason: parsed.data.reason,
+      detail: { cap_set: capCents !== null, window_start: windowStart },
+    },
+    async () => {
+      try {
+        await setRevenueConfig({ capCents, windowStart });
+      } catch (err) {
+        console.error("setRevenueCapAction failed", err);
+        return { success: false, error: GENERIC_ERROR };
+      }
+      refreshAfterWrite();
+      return { success: true };
+    },
+  );
 }
 
 /** Record a payment received from a vendor, looked up by email. */
@@ -84,58 +101,86 @@ export async function recordPaymentAction(
     };
   }
   const { email, amount, date, method, reference, note } = parsed.data;
+  let vendorId: string | null;
   try {
-    const vendorId = await findVendorId(email);
-    if (!vendorId) {
-      return { success: false, error: "That vendor has no Merqo account yet." };
-    }
-    await insertPayment({
-      vendorId,
-      amountCents: amount,
-      receivedOn: date,
-      method,
-      reference: reference || null,
-      note: note || null,
-      recordedBy: user.id,
-    });
-    await recordAudit(user.id, "record_payment", vendorId, {
-      amount_cents: amount,
-      received_on: date,
-      method,
-    });
-    refresh(email);
-    return { success: true };
+    vendorId = await findVendorId(email);
   } catch (err) {
     console.error("recordPaymentAction failed", err);
     return { success: false, error: GENERIC_ERROR };
   }
+  if (!vendorId) {
+    return { success: false, error: "That vendor has no Merqo account yet." };
+  }
+  return runAdminAction(
+    "merqo.payment.record",
+    {
+      targetId: vendorId,
+      detail: { amount_cents: amount, received_on: date, method },
+    },
+    async () => {
+      try {
+        await insertPayment({
+          vendorId,
+          amountCents: amount,
+          receivedOn: date,
+          method,
+          reference: reference || null,
+          note: note || null,
+          recordedBy: user.id,
+        });
+      } catch (err) {
+        console.error("recordPaymentAction failed", err);
+        return { success: false, error: GENERIC_ERROR };
+      }
+      refreshAfterWrite(vendorId);
+      return { success: true };
+    },
+  );
 }
 
 const deleteSchema = z.object({
   id: z.uuid(),
   email: z.string().optional(),
+  reason: z.string().optional(),
 });
 
 /** Remove a payment from the ledger. */
 export async function deletePaymentAction(
   input: z.input<typeof deleteSchema>,
 ): Promise<ActionResult> {
-  const { user } = await requireMerqoTeam();
+  await requireMerqoTeam();
   const parsed = deleteSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: GENERIC_ERROR };
+  const { id, reason } = parsed.data;
+  let existing: Awaited<ReturnType<typeof findPayment>>;
   try {
-    const existing = await findPayment(parsed.data.id);
-    if (!existing) return { success: false, error: "Payment not found" };
-    await deletePayment(parsed.data.id);
-    await recordAudit(user.id, "delete_payment", existing.vendorId, {
-      payment_id: parsed.data.id,
-      amount_cents: existing.amountCents,
-      received_on: existing.receivedOn,
-    });
-    refresh(parsed.data.email);
-    return { success: true };
+    existing = await findPayment(id);
   } catch (err) {
     console.error("deletePaymentAction failed", err);
     return { success: false, error: GENERIC_ERROR };
   }
+  if (!existing) return { success: false, error: "Payment not found" };
+  const { vendorId, amountCents, receivedOn } = existing;
+  return runAdminAction(
+    "merqo.payment.delete",
+    {
+      targetId: vendorId,
+      reason,
+      detail: {
+        payment_id: id,
+        amount_cents: amountCents,
+        received_on: receivedOn,
+      },
+    },
+    async () => {
+      try {
+        await deletePayment(id);
+      } catch (err) {
+        console.error("deletePaymentAction failed", err);
+        return { success: false, error: GENERIC_ERROR };
+      }
+      refreshAfterWrite(vendorId ?? undefined);
+      return { success: true };
+    },
+  );
 }

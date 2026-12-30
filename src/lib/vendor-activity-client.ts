@@ -53,7 +53,7 @@ const activitySchema = {
 };
 
 /** One kit's cross-schema activity summary for a single vendor — the
- *  `/admin/vendors/[email]` detail page's per-kit card. Never throws, same
+ *  `/admin/vendors/[id]` detail page's per-kit card. Never throws, same
  *  degrade-on-anything convention as fetchProductMetrics/checkVendorStatus:
  *  a kit that hasn't implemented this endpoint yet, 404s (vendor never
  *  touched it), or is briefly down all collapse to `ok: false` so the page

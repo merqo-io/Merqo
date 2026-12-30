@@ -4,7 +4,11 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { DashboardNav as SharedDashboardNav, FestiveMotif } from "@merqo/ui";
+import {
+  DashboardNav as SharedDashboardNav,
+  FestiveMotif,
+  type DashboardNavProps,
+} from "@merqo/ui";
 import { signOutAction } from "@/app/actions/auth";
 import { submitFeedbackAction } from "@/app/actions/feedback";
 import { submitSupportMessageAction } from "@/app/actions/support";
@@ -47,7 +51,54 @@ export function isActive(
 type NavLink = { href: string; label: string };
 
 /**
- * Sticky header for /dashboard and /admin, composed from @merqo/ui's
+ * The account menu both headers share: the dashboard's nav and the admin
+ * frame, whose shell has no menu of its own.
+ */
+export function accountMenuProps({
+  accountLabel,
+  avatarUrl,
+  switchTo,
+}: {
+  accountLabel: string;
+  avatarUrl?: string | null;
+  switchTo?: NavLink;
+}) {
+  return {
+    vendor: {
+      name: accountLabel,
+      avatarUrl: avatarUrl ?? undefined,
+      subtitle: accountLabel,
+    },
+    signOutAction,
+    textSizeKey: "merqo:scale:dashboard",
+    showPlanItem: false,
+    getHelp: {
+      type: "form",
+      onSubmit: async ({ message, category }) => {
+        const res = await submitSupportMessageAction({
+          category: isSupportCategory(category) ? category : "other",
+          body: message,
+        });
+        if (!res.success) throw new Error(res.error);
+      },
+      categories: HELP_CATEGORIES,
+    },
+    onFeedbackSubmit: async ({ message, nps }) => {
+      const res = await submitFeedbackAction({
+        nps: nps ?? 0,
+        message: message.trim() || undefined,
+      });
+      if (!res.success) throw new Error(res.error);
+    },
+    feedbackMetric: "nps",
+    showNps: true,
+    extraLink: switchTo,
+    onError,
+  } satisfies Partial<DashboardNavProps>;
+}
+
+/**
+ * Sticky header for /dashboard, composed from @merqo/ui's
  * `DashboardNav` (burger, inline links, account dropdown) the same way every
  * kit's own dashboard nav is. This file owns only merqo's bits: the
  * wordmark, the active-link rule, and the account menu's actions.
@@ -118,38 +169,9 @@ export function DashboardNav({
       }
       navLinks={navLinks}
       isActiveHref={(href) => isActive(path, href, homeHref)}
-      vendor={{
-        name: accountLabel,
-        avatarUrl: avatarUrl ?? undefined,
-        subtitle: accountLabel,
-      }}
-      signOutAction={signOutAction}
-      textSizeKey="merqo:scale:dashboard"
-      showPlanItem={false}
+      {...accountMenuProps({ accountLabel, avatarUrl, switchTo })}
       switchKits={switchKits}
-      getHelp={{
-        type: "form",
-        onSubmit: async ({ message, category }) => {
-          const res = await submitSupportMessageAction({
-            category: isSupportCategory(category) ? category : "other",
-            body: message,
-          });
-          if (!res.success) throw new Error(res.error);
-        },
-        categories: HELP_CATEGORIES,
-      }}
-      onFeedbackSubmit={async ({ message, nps }) => {
-        const res = await submitFeedbackAction({
-          nps: nps ?? 0,
-          message: message.trim() || undefined,
-        });
-        if (!res.success) throw new Error(res.error);
-      }}
-      feedbackMetric="nps"
-      showNps
-      extraLink={switchTo}
       collapseBelow={collapseBelow}
-      onError={onError}
     />
   );
 }
