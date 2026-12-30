@@ -159,29 +159,62 @@ describe("POST /api/telegram/webhook", () => {
     expect(sendTelegramMessage).toHaveBeenCalledWith(777, expect.any(String));
   });
 
-  it("writes nothing for an expired token, still responds 200", async () => {
-    maybeSingleQueue = [
-      {
-        data: {
-          vendor_id: "vendor-1",
-          notify_ref: "qkit:order-42",
-          expires_at: new Date(Date.now() - 60_000).toISOString(),
-          kind: "customer",
-        },
-        error: null,
+  function expiredToken(kind: "vendor" | "customer"): QueryResult {
+    return {
+      data: {
+        vendor_id: "vendor-1",
+        notify_ref: kind === "customer" ? "qkit:order-42" : null,
+        expires_at: new Date(Date.now() - 60_000).toISOString(),
+        kind,
       },
-    ];
-    const res = await POST(
+      error: null,
+    };
+  }
+
+  const startExpired = () =>
+    POST(
       makeRequest({
         message: { text: "/start expired-token", chat: { id: 999 } },
       }),
     );
+
+  it.each([
+    [
+      "vendor",
+      "This code has expired. Go back to your profile and get a new one.",
+    ],
+    [
+      "customer",
+      "This link has expired. Go back to your order page and connect again.",
+    ],
+  ] as const)(
+    "tells a %s their expired token expired, without claiming or linking it",
+    async (kind, reply) => {
+      maybeSingleQueue = [expiredToken(kind)];
+      const res = await startExpired();
+      expect(res.status).toBe(200);
+      expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(999, reply);
+      expect(deleteEq).not.toHaveBeenCalled();
+      expect(rpc).not.toHaveBeenCalled();
+      expect(vendorUpsert).not.toHaveBeenCalled();
+    },
+  );
+
+  it("responds 200 and keeps the token out of logs when the expired reply fails to send", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    maybeSingleQueue = [expiredToken("vendor")];
+    sendTelegramMessage.mockRejectedValueOnce(new Error("send failed"));
+    const res = await startExpired();
     expect(res.status).toBe(200);
-    expect(rpc).not.toHaveBeenCalled();
-    expect(deleteEq).not.toHaveBeenCalled();
+    expect(consoleError.mock.calls.flat().join(" ")).not.toContain(
+      "expired-token",
+    );
+    consoleError.mockRestore();
   });
 
-  it("writes nothing for an unknown token, still responds 200", async () => {
+  it("stays silent and writes nothing for an unknown or already used token", async () => {
     maybeSingleQueue = [{ data: null, error: null }];
     const res = await POST(
       makeRequest({
@@ -189,6 +222,7 @@ describe("POST /api/telegram/webhook", () => {
       }),
     );
     expect(res.status).toBe(200);
+    expect(sendTelegramMessage).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
     expect(deleteEq).not.toHaveBeenCalled();
   });
