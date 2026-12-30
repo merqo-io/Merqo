@@ -104,6 +104,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- Pin `minimatch` to 11.0.25 via the pnpm override for GHSA-p9q2-3w37-w9wr.
 - Bump `vite` to 7.3.8 for GHSA-p4f5-76q4-ffq7 (dev server remote code execution).
 - Pin `semver` to 6.3.2 and 7.8.6 via pnpm overrides to clear Dependabot alerts #37 and #38.
 - Pin `parse5` to 8.1.1 via pnpm overrides for GHSA-wp8c-jm64-5g84 (high, denial of service), reached through `jsdom`.
