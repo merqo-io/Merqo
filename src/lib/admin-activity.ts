@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { sgDayKey } from "@merqo/ui";
 import {
   ADMIN_PAGE_SIZE,
   adminActivityRange,
@@ -73,10 +74,13 @@ const token = (v: Json) =>
   typeof v === "string" && /^[A-Za-z][\w-]{0,39}$/.test(v)
     ? v.replaceAll("_", " ")
     : null;
-const day = (v: Json) =>
-  typeof v === "string" && /^\d{4}-\d{2}-\d{2}(T[\d:.+Z-]+)?$/.test(v)
-    ? v.slice(0, 10)
-    : null;
+// A timestamp's date part is its UTC day, one behind Singapore for the first
+// eight hours. A plain date already names the day.
+const day = (v: Json) => {
+  if (typeof v !== "string") return null;
+  if (!/^\d{4}-\d{2}-\d{2}(T[\d:.+Z-]+)?$/.test(v)) return null;
+  return v.includes("T") ? sgDayKey(v) || null : v;
+};
 const count = (v: Json) => (typeof v === "number" ? String(v) : null);
 const yesNo = (v: Json) => {
   if (typeof v !== "boolean") return null;

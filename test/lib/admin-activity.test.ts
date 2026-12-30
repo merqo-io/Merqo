@@ -241,6 +241,27 @@ describe("listActivity", () => {
   });
 
   it.each([
+    [
+      "billing_opens_at",
+      "2026-12-31T16:00:00.000Z",
+      "Billing opens: 2027-01-01",
+    ],
+    ["starts_at", "2026-11-16T16:00:00+00:00", "Starts: 2026-11-17"],
+    ["received_on", "2026-12-31", "Received: 2026-12-31"],
+    ["billing_opens_at", "2026-13-45T00:00:00Z", null],
+  ])("shows %s %s as a Singapore day", async (field, value, shown) => {
+    answer({
+      data: [row({ detail: { [field]: value } })],
+      count: 1,
+      error: null,
+    });
+
+    const [entry] = (await listActivity(STATE, SHOWN))!.rows;
+
+    expect(entry.detail ?? null).toBe(shown);
+  });
+
+  it.each([
     ["paid 2026-12-27", "paid 2026-12-27"],
     ["call 9123.4567", "call [number]"],
     ["call +65 9123 4567", "call [number]"],
