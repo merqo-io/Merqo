@@ -195,7 +195,10 @@ describe("send test", () => {
         "Test message sent. Check Telegram.",
       ),
     );
-    expect(screen.getByRole("button", { name: "Send test" })).toBeEnabled();
+    // The text lands a render before the transition stops being pending.
+    expect(
+      await screen.findByRole("button", { name: "Send test" }),
+    ).toBeEnabled();
   });
 
   it.each([
