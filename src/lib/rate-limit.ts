@@ -1,6 +1,7 @@
 import {
   clientIp as sharedClientIp,
   rateLimit as sharedRateLimit,
+  rateLimitCheck,
   rateLimitStrict,
   type RateLimitStore,
 } from "@merqo/ui/kit-api";
@@ -76,6 +77,21 @@ export function rateLimit(opts: RateLimitOptions): Promise<boolean> {
     rpcStore,
     `${opts.bucket}:${opts.key}`,
     limit,
+    opts.windowSeconds,
+  );
+}
+
+/**
+ * For fail-closed callers that must tell the user which refusal it was: the
+ * limit ("limited") or a counter store that could not answer ("error").
+ */
+export function rateLimitVerdict(
+  opts: Pick<RateLimitOptions, "bucket" | "key" | "limit" | "windowSeconds">,
+): ReturnType<typeof rateLimitCheck> {
+  return rateLimitCheck(
+    rpcStore,
+    `${opts.bucket}:${opts.key}`,
+    opts.limit,
     opts.windowSeconds,
   );
 }
