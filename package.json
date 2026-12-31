@@ -26,7 +26,7 @@
     "lint:project": "eslint ."
   },
   "dependencies": {
-    "@merqo/ui": "github:merqo-io/merqo-ui#ccc9f9e2a3b14e0cf91c5660793eada8df1f67e3",
+    "@merqo/ui": "github:merqo-io/merqo-ui#8ae7ab87d953df6db7c0ca6a4905b9112f3dff19",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "2.110.0",
     "class-variance-authority": "^0.7.1",

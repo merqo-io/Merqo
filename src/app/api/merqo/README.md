@@ -55,7 +55,8 @@ resolved by `../telegram/webhook/route.ts`'s `/start` handler.
 `notify-vendor` and `vendor-connect-status` read `merqo.vendor_telegram`
 directly. Both notify routes
 (and `notify-founder`, which sends to the env founder chat and reads no table)
-call `@/lib/telegram`'s `sendTelegramMessage`.
+call `@/lib/telegram`'s `sendTelegramMessage`, `notify-vendor` through
+`@/lib/vendor-telegram`.
 
 ## Parent
 
