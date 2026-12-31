@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 
+// Logs the path only: query strings, headers and bodies can carry secrets.
 export function withLogging<Rest extends unknown[]>(
   handler: (request: NextRequest, ...rest: Rest) => Promise<Response>,
 ) {
@@ -11,9 +12,7 @@ export function withLogging<Rest extends unknown[]>(
       status = response.status;
       return response;
     } finally {
-      // lint allows only warn and error.
       const log = status >= 500 ? console.error : console.warn;
-      // Path only: query strings, headers and bodies can carry secrets.
       log("route", {
         method: request.method,
         path: new URL(request.url).pathname,

@@ -2,12 +2,9 @@
 
 ## Purpose
 
-Liveness probe for CI's smoke gate and uptime monitors.
-
-## Contents
-
-- `route.ts` — `GET /api/health` returns `{ status: "ok", timestamp }` with
-  HTTP 200. Public, no database or session access, wrapped in `withLogging`.
+Liveness probe for CI's smoke gate and uptime monitors. `GET /api/health` is
+public and answers 200 with `{ status: "ok", timestamp }`, with no database or
+session access.
 
 ## Parent
 

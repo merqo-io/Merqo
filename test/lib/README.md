@@ -34,8 +34,6 @@ names one-to-one. Audit-log fixtures use live actions only. Kit URL fixtures use
 - `vendor-metrics-client.test.ts` — the per-vendor stats fetch + schema validation.
 - `vendor-sync.test.ts` — vendor kit-grant provisioning/sync.
 - `vendor.test.ts` — the vendor dashboard session/grant gate in `src/lib/vendor.ts`, plus `kitCardAction` (activate, waitlist or login CTA).
-- `with-logging.test.ts` — `src/lib/with-logging.ts`: what a wrapped route logs,
-  and that a thrown error is logged as 500 and rethrown.
 
 ## Parent
 

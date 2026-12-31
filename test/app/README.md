@@ -42,4 +42,4 @@ Tests assert display copy with the brand standard: kit names as QKit, PayKit, Pr
 
 `login-page.test.tsx` and `login-rejections.test.tsx` pin an ordinary date, so the sign-in page renders without festive decorations whenever they run.
 
-`api/health.test.ts` covers `GET /api/health`.
+`health-route.test.ts` covers `GET /api/health` and what `withLogging` records for it.
