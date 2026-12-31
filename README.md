@@ -145,8 +145,9 @@ Prerequisites, environment variables, scenes and guardrails are in
 
 `pnpm-workspace.yaml`'s `overrides` block pins transitive deps (postcss,
 nanoid, undici, fast-uri, js-yaml, brace-expansion, minimatch (exact patched version), sharp) past known CVE
-thresholds — `.claude/deps-gate.sh` (CI's `security.yml` `audit` job, a
-fail-closed `pnpm audit --prod` high/critical gate) hard-gates on these. When a new advisory lands on a transitive
+thresholds — `.claude/ci-gates.sh deps` (CI's `security.yml` `audit` job, a
+fail-closed `pnpm audit` of production and dev dependencies, any severity)
+hard-gates on these. When a new advisory lands on a transitive
 dep, bump its floor here rather than waiting on the upstream package to
 update; a floor set too low silently stops helping once a newer vulnerable
 release ships within the allowed range.

@@ -34,8 +34,8 @@ scripts run only on a clone whose `core.hooksPath` still points there.
 
 CI (`ci.yml`) runs every gate in `.claude/gates.txt`; job list in
 `.github/workflows/README.md`. Actions are pinned to commit SHAs.
-`security.yml` runs gitleaks and the dependency gate `.claude/deps-gate.sh`
-(high/critical advisories fail closed; expiring suppressions only in
+`security.yml` runs gitleaks and the dependency gate `ci-gates.sh deps`
+(advisories of any severity fail closed; expiring suppressions only in
 `.claude/dep-audit-allow.txt`, at most 90 days). No CodeQL: code scanning needs
 GitHub Advanced Security. `.github/dependabot.yml` is security-only.
 

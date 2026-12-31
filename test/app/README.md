@@ -41,3 +41,5 @@ Tests assert display copy with the brand standard: kit names as QKit, PayKit, Pr
 `plan-orders-pages.test.tsx` renders the admin Plan orders page and the dashboard plan section with the order store, subscriptions and founder offer mocked.
 
 `login-page.test.tsx` and `login-rejections.test.tsx` pin an ordinary date, so the sign-in page renders without festive decorations whenever they run.
+
+`api/health.test.ts` covers `GET /api/health`.
