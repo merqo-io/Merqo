@@ -390,6 +390,21 @@ exclude-reasons	src/app/profile/page.tsx	1
 exclude-reasons	src/app/profile/vendor-telegram-actions.ts	1
 exclude-reasons	src/lib/brand-mark.ts	1
 licences	@merqo/ui UNLICENSED	1
+route-logging	src/app/api/cron/entitlements/route.ts	1
+route-logging	src/app/api/cron/plan-orders/route.ts	1
+route-logging	src/app/api/cron/trials/route.ts	1
+route-logging	src/app/api/merqo/customer-connect-status/route.ts	1
+route-logging	src/app/api/merqo/customer-connect-token/route.ts	1
+route-logging	src/app/api/merqo/legal-accept/route.ts	1
+route-logging	src/app/api/merqo/legal-status/route.ts	1
+route-logging	src/app/api/merqo/notify-customer/route.ts	1
+route-logging	src/app/api/merqo/notify-founder/route.ts	1
+route-logging	src/app/api/merqo/notify-vendor/route.ts	1
+route-logging	src/app/api/merqo/vendor-connect-status/route.ts	1
+route-logging	src/app/api/merqo/vendor-connect-token/route.ts	1
+route-logging	src/app/api/plan-orders/return/route.ts	1
+route-logging	src/app/api/plans/route.ts	1
+route-logging	src/app/api/telegram/webhook/route.ts	1
 route-logging	src\app\api\cron\entitlements\route.ts	1
 route-logging	src\app\api\cron\plan-orders\route.ts	1
 route-logging	src\app\api\cron\trials\route.ts	1
