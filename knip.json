@@ -1,5 +1,4 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": [".claude/**"],
-  "ignoreDependencies": ["jscpd", "lefthook"]
+  "ignore": [".claude/**"]
 }
