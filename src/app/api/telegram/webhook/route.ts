@@ -116,9 +116,11 @@ const updateSchema = z.object({
 
 /**
  * Resolves a `/start <token>` deep link: looks up the token (service-role —
- * merqo.telegram_link_tokens has no client-read policy at all), rejects
- * silently if missing/expired, otherwise atomically consumes the token before
- * linking the chat. A failed link requires a fresh token.
+ * merqo.telegram_link_tokens has no client-read policy at all). A missing
+ * token stays silent, since a second Start after a successful connect must not
+ * look like a failure. An expired one gets a reply saying how to get a new one
+ * and is neither consumed nor linked. Otherwise the token is atomically
+ * consumed before linking the chat. A failed link requires a fresh token.
  * Branches on the token's `kind`: `'customer'` links via the
  * merqo.upsert_customer_telegram RPC, a distinct insert path from the
  * phone-keyed merqo.upsert_customer RPC — a customer connecting this way
@@ -145,7 +147,15 @@ async function handleStart(
     .maybeSingle();
 
   if (!linkToken) return;
-  if (new Date(linkToken.expires_at).getTime() < Date.now()) return;
+  if (new Date(linkToken.expires_at).getTime() < Date.now()) {
+    await sendTelegramMessage(
+      chatId,
+      linkToken.kind === "vendor"
+        ? "This code has expired. Go back to your profile and get a new one."
+        : "This link has expired. Go back to your order page and connect again.",
+    );
+    return;
+  }
 
   // A returning delete makes concurrent redemptions compete for one row.
   const { data: claimed, error: claimError } = await supabase

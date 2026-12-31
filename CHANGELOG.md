@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A "Send test" button on the profile page's Telegram alerts card, shown while connected, sends a test message so you can check that alerts reach your phone.
 - A vendor's page links to the Activity log scoped to that vendor, which now also finds rows recorded only against their subscriptions, event passes, plan orders, plan requests or support messages.
 - The staff admin follows the shared `@merqo/ui` admin standard: one manifest, one tab bar (Overview, Vendors, Requests, Products, Print jobs, Billing, Plan orders while on, Feedback, Team, Activity) and a lint rule requiring the team check on every admin page and action.
 - The Activity page filters by action and date, pages through the whole log, and can be scoped to one vendor with `?vendor=<user id>`. It shows only listed detail fields, so stored emails and contact details no longer appear in it. Resolving a support message is now logged as `merqo.support.resolve`.
@@ -15,7 +16,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Fixed: pressing Start in Telegram with an expired connect code no longer gets silence. The bot says it has expired and where to get a new one.
 - Fixed: the Activity log and a vendor's Recent activity no longer show a billing open date or event pass start one day early. Timestamps are now printed as Singapore days, including in rows already logged. No stored data changes.
+- On the profile page's Telegram alerts card, Send test sits beside Disconnect in the card footer, and both take the full width on phones. Bumped `@merqo/ui` from 0.91.0 to 0.92.0.
+- The Telegram alerts card on the profile page matches the other profile cards, with the connection status and buttons in a row at the bottom. Bumped `@merqo/ui` from 0.90.0 to 0.91.0.
+- Connect Telegram on the profile page opens a pop-up with the QR code. It says the code works once, for 30 minutes, offers "Get a new code" after it expires, and checks the connection when you come back from Telegram. Bumped `@merqo/ui` from 0.89.0 to 0.90.0.
 - The Telegram alerts card on the profile page is one compact card: after opening the link, "Check connection" confirms it without a page reload. Bumped `@merqo/ui` from 0.88.0 to 0.89.0.
 - Each Remove button on the team page is now named for its member to screen readers. A team change that fails refreshes the page, since it may still have been saved. Bumped `@merqo/ui` from 0.87.0 to 0.88.0.
 - Staff confirm saving or clearing the billing open date and the revenue cap, and adding or removing a team member, in a dialog that states what will happen. The cap and team changes need a reason, saved in the Activity log, and log a started row before the change and then completed or failed; if the first cannot be written, nothing changes. Save date and Add member stay off until the field is valid. The team Remove button is large enough to tap. The Activity log records these under new capability names, filed together with the older rows.
