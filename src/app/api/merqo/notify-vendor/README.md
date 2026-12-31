@@ -17,10 +17,8 @@ kit's own event must never fail because a vendor never connected.
   (`@/lib/merqo-button`); anything else is a `400`.
   Simpler than `../notify-customer/`: one lookup key (`vendor_id`), no
   dual mode, nothing to clear (a vendor's link is a standing connection,
-  not a single-use ref). Looks up `merqo.vendor_telegram` by `vendor_id`
-  directly (a plain `.select()` — that table grants `service_role` a
-  direct table read, no RPC indirection needed) and sends via
-  `@/lib/telegram`'s `sendTelegramMessage`.
+  not a single-use ref). Looks up and sends through `@/lib/vendor-telegram`'s
+  `sendToVendorChat`, which the profile page's test message shares.
 - Response: `{ ok: true, sent: boolean, reason? }`. `sent` is what
   `sendTelegramMessage` returned (`true` means Telegram accepted the
   message). `reason` is present only when `sent` is `false`:

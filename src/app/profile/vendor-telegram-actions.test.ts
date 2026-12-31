@@ -9,8 +9,15 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 const generateLinkToken = vi.fn().mockReturnValue("generated-token-abc");
+const sendTelegramMessage = vi.fn();
 vi.mock("@/lib/telegram", () => ({
   generateLinkToken: () => generateLinkToken(),
+  sendTelegramMessage: (...a: unknown[]) => sendTelegramMessage(...a),
+}));
+
+const rateLimit = vi.fn();
+vi.mock("@/lib/rate-limit", () => ({
+  rateLimit: (opts: unknown) => rateLimit(opts),
 }));
 
 const qrSvg = vi.fn().mockResolvedValue("<svg data-testid='qr' />");
@@ -25,15 +32,22 @@ vi.mock("next/cache", () => ({
 
 const insert = vi.fn().mockResolvedValue({ data: null, error: null });
 const deleteEq = vi.fn().mockResolvedValue({ data: null, error: null });
+const maybeSingle = vi.fn();
+const selectEq = vi.fn(() => ({ maybeSingle }));
 const from = vi.fn((table: string) => {
   if (table === "telegram_link_tokens") return { insert };
-  if (table === "vendor_telegram") return { delete: () => ({ eq: deleteEq }) };
+  if (table === "vendor_telegram")
+    return {
+      delete: () => ({ eq: deleteEq }),
+      select: () => ({ eq: selectEq }),
+    };
   throw new Error(`unexpected table: ${table}`);
 });
 
 import {
   mintVendorTelegramConnectToken,
   disconnectVendorTelegram,
+  sendVendorTelegramTest,
 } from "./vendor-telegram-actions";
 
 const ORIGINAL_BOT_USERNAME = process.env.TELEGRAM_BOT_USERNAME;
@@ -50,6 +64,13 @@ beforeEach(() => {
   deleteEq.mockResolvedValue({ data: null, error: null });
   from.mockClear();
   revalidatePath.mockClear();
+  selectEq.mockClear();
+  maybeSingle.mockReset();
+  maybeSingle.mockResolvedValue({ data: { chat_id: 42 }, error: null });
+  sendTelegramMessage.mockReset();
+  sendTelegramMessage.mockResolvedValue(true);
+  rateLimit.mockReset();
+  rateLimit.mockResolvedValue(true);
 });
 
 afterEach(() => {
@@ -129,4 +150,74 @@ it("does not issue service writes after returned auth errors", async () => {
   expect((await mintVendorTelegramConnectToken()).success).toBe(false);
   expect((await disconnectVendorTelegram()).success).toBe(false);
   expect(from).not.toHaveBeenCalled();
+});
+
+describe("sendVendorTelegramTest", () => {
+  it("refuses a caller who is not signed in", async () => {
+    getUser.mockResolvedValue({ data: { user: null } });
+    expect(await sendVendorTelegramTest()).toEqual({
+      success: false,
+      error: "Not signed in",
+    });
+    expect(from).not.toHaveBeenCalled();
+    expect(sendTelegramMessage).not.toHaveBeenCalled();
+  });
+
+  it("is limited to five an hour per vendor, failing closed", async () => {
+    rateLimit.mockResolvedValue(false);
+    expect(await sendVendorTelegramTest()).toEqual({
+      success: false,
+      error: "Too many test messages. Try again later.",
+    });
+    expect(rateLimit).toHaveBeenCalledWith({
+      bucket: "telegram-test",
+      key: "vendor-1",
+      limit: 5,
+      windowSeconds: 3600,
+      failOpen: false,
+    });
+    expect(sendTelegramMessage).not.toHaveBeenCalled();
+  });
+
+  it("sends the fixed text to the session vendor's chat", async () => {
+    expect(await sendVendorTelegramTest()).toEqual({
+      success: true,
+      result: "sent",
+    });
+    expect(selectEq).toHaveBeenCalledWith("vendor_id", "vendor-1");
+    expect(sendTelegramMessage).toHaveBeenCalledExactlyOnceWith(
+      42,
+      "merqo test message. Alerts from your merqo kits will arrive in this chat.",
+      undefined,
+    );
+  });
+
+  it("is not_linked without a chat", async () => {
+    maybeSingle.mockResolvedValue({ data: null, error: null });
+    expect(await sendVendorTelegramTest()).toEqual({
+      success: true,
+      result: "not_linked",
+    });
+    expect(sendTelegramMessage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "a failed lookup",
+      () =>
+        maybeSingle.mockResolvedValue({
+          data: null,
+          error: { message: "boom" },
+        }),
+    ],
+    ["a rejected send", () => sendTelegramMessage.mockResolvedValue(false)],
+    ["a thrown timeout", () => maybeSingle.mockRejectedValue(new Error("t"))],
+  ])("is failed on %s", async (_, arrange) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    arrange();
+    expect(await sendVendorTelegramTest()).toEqual({
+      success: true,
+      result: "failed",
+    });
+  });
 });

@@ -4,7 +4,7 @@ import { guardBearerRoute } from "@/lib/bearer-guard";
 import { merqoButtonSchema } from "@/lib/merqo-button";
 import { TELEGRAM_MESSAGE_MAX } from "@/lib/telegram-limits";
 import { createServiceClient } from "@/lib/supabase/server";
-import { sendTelegramMessage } from "@/lib/telegram";
+import { sendToVendorChat } from "@/lib/vendor-telegram";
 
 export const revalidate = 0;
 
@@ -45,30 +45,16 @@ export async function POST(request: Request): Promise<Response> {
   const { vendor_id, message, button } = parsed.data;
 
   const supabase = await createServiceClient();
-  const { data, error } = await supabase
-    .from("vendor_telegram")
-    .select("chat_id")
-    .eq("vendor_id", vendor_id)
-    .maybeSingle();
+  const outcome = await sendToVendorChat(supabase, vendor_id, message, button);
 
-  if (error) {
+  if (outcome.status === "sent") {
+    return NextResponse.json({ ok: true, sent: true });
+  }
+  if (outcome.status === "lookup_failed") {
     console.error(
       "notify-vendor: vendor_telegram lookup failed",
-      error.message,
+      outcome.error,
     );
-    return NextResponse.json({
-      ok: true,
-      sent: false,
-      reason: "lookup_failed",
-    });
   }
-  if (!data) {
-    return NextResponse.json({ ok: true, sent: false, reason: "not_linked" });
-  }
-
-  const sent = await sendTelegramMessage(data.chat_id, message, button);
-  if (!sent) {
-    return NextResponse.json({ ok: true, sent: false, reason: "rejected" });
-  }
-  return NextResponse.json({ ok: true, sent: true });
+  return NextResponse.json({ ok: true, sent: false, reason: outcome.status });
 }

@@ -24,8 +24,10 @@ An uncertain network outcome is not proof that a metadata write did not commit.
 
 ## Vendor Telegram
 
-`vendor-telegram-actions.ts` mints a vendor link token or disconnects the
-session user's own connection through the service client.
+`vendor-telegram-actions.ts` mints a vendor link token, disconnects the
+session user's own connection, or sends them a fixed test message
+(`sendVendorTelegramTest`, five an hour per user, failing closed) through the
+service client. The card shows "Send test" and its result only while connected.
 `vendor-telegram-connect.tsx` adapts action results to the shared Telegram
 section's failure contract. Connecting opens a pop-up with the QR code, which
 works once, for 30 minutes; after that the pop-up offers "Get a new code". The

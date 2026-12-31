@@ -12,11 +12,13 @@ import userEvent from "@testing-library/user-event";
 const {
   mintVendorTelegramConnectToken,
   disconnectVendorTelegram,
+  sendVendorTelegramTest,
   refresh,
   toastError,
 } = vi.hoisted(() => ({
   mintVendorTelegramConnectToken: vi.fn(),
   disconnectVendorTelegram: vi.fn(),
+  sendVendorTelegramTest: vi.fn(),
   refresh: vi.fn(),
   toastError: vi.fn(),
 }));
@@ -24,6 +26,7 @@ const {
 vi.mock("./vendor-telegram-actions", () => ({
   mintVendorTelegramConnectToken,
   disconnectVendorTelegram,
+  sendVendorTelegramTest,
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh }),
@@ -151,5 +154,90 @@ describe("VendorTelegramConnect", () => {
       );
     });
     expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe("send test", () => {
+  const press = async (name: string) => {
+    const user = userEvent.setup();
+    await user.pointer({
+      keys: "[TouchA]",
+      target: screen.getByRole("button", { name }),
+    });
+  };
+
+  beforeEach(() => vi.clearAllMocks());
+
+  it("is not offered while not connected", () => {
+    render(<VendorTelegramConnect connected={false} />);
+    expect(
+      screen.queryByRole("button", { name: "Send test" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("disables itself while sending, then says it was sent", async () => {
+    let finish: (value: unknown) => void = () => {};
+    sendVendorTelegramTest.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    render(<VendorTelegramConnect connected={true} />);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+    await press("Send test");
+    expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+    finish({ success: true, result: "sent" });
+
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Test message sent. Check Telegram.",
+      ),
+    );
+    expect(screen.getByRole("button", { name: "Send test" })).toBeEnabled();
+  });
+
+  it.each([
+    [
+      { success: true, result: "not_linked" },
+      "Telegram is not connected, so no test message was sent.",
+    ],
+    [
+      { success: true, result: "failed" },
+      "Could not confirm the test message was sent. Check Telegram before trying again.",
+    ],
+    [{ success: false, error: "Too many." }, "Too many."],
+    [
+      null,
+      "Could not confirm the test message was sent. Check Telegram before trying again.",
+    ],
+  ])("reports %o", async (outcome, text) => {
+    if (outcome) sendVendorTelegramTest.mockResolvedValue(outcome);
+    else sendVendorTelegramTest.mockRejectedValue(new Error("offline"));
+    render(<VendorTelegramConnect connected={true} />);
+
+    await press("Send test");
+
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(text),
+    );
+  });
+
+  it("clears the result on disconnect", async () => {
+    sendVendorTelegramTest.mockResolvedValue({ success: true, result: "sent" });
+    disconnectVendorTelegram.mockResolvedValue({ success: true });
+    render(<VendorTelegramConnect connected={true} />);
+    await press("Send test");
+    await waitFor(() =>
+      expect(screen.getByRole("status")).not.toBeEmptyDOMElement(),
+    );
+
+    await confirmDisconnect();
+
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toBeEmptyDOMElement(),
+    );
   });
 });

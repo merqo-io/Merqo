@@ -1,13 +1,22 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { VendorTelegramSection } from "@merqo/ui";
+import { Button } from "@merqo/ui/primitives";
 import {
   mintVendorTelegramConnectToken,
   disconnectVendorTelegram,
+  sendVendorTelegramTest,
 } from "./vendor-telegram-actions";
+
+const TEST_RESULTS = {
+  sent: "Test message sent. Check Telegram.",
+  not_linked: "Telegram is not connected, so no test message was sent.",
+  failed:
+    "Could not confirm the test message was sent. Check Telegram before trying again.",
+} as const;
 
 interface Props {
   connected: boolean;
@@ -21,6 +30,20 @@ function errorTag(err: unknown): string {
 export function VendorTelegramConnect({ connected }: Props) {
   const router = useRouter();
   const [checking, startCheck] = useTransition();
+  const [testing, startTest] = useTransition();
+  const [testResult, setTestResult] = useState<string | null>(null);
+
+  function sendTest() {
+    setTestResult(null);
+    startTest(async () => {
+      try {
+        const res = await sendVendorTelegramTest();
+        setTestResult(res.success ? TEST_RESULTS[res.result] : res.error);
+      } catch {
+        setTestResult(TEST_RESULTS.failed);
+      }
+    });
+  }
 
   const state = connected
     ? {
@@ -30,6 +53,7 @@ export function VendorTelegramConnect({ connected }: Props) {
         onDisconnect: async () => {
           const res = await disconnectVendorTelegram();
           if (!res.success) throw new Error(res.error);
+          setTestResult(null);
           router.refresh();
         },
         onError: (err: unknown) => {
@@ -55,6 +79,22 @@ export function VendorTelegramConnect({ connected }: Props) {
       {...state}
       checking={checking}
       onCheckConnection={() => startCheck(() => router.refresh())}
-    />
+      actions={
+        <Button
+          type="button"
+          variant="outline"
+          disabled={testing}
+          onClick={sendTest}
+        >
+          {testing ? "Sending…" : "Send test"}
+        </Button>
+      }
+    >
+      {connected && (
+        <p role="status" className="text-sm empty:sr-only">
+          {testResult}
+        </p>
+      )}
+    </VendorTelegramSection>
   );
 }
