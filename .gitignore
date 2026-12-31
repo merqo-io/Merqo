@@ -71,3 +71,4 @@ scripts/demo/out/
 diff-cover.txt
 sbom.json
 /dist/
+/report/
