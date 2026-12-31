@@ -224,6 +224,59 @@ describe("send test", () => {
     );
   });
 
+  it("says how to recover when Telegram refuses the message", async () => {
+    sendVendorTelegramTest.mockResolvedValue({
+      success: true,
+      result: "rejected",
+    });
+    render(<VendorTelegramConnect connected={true} />);
+
+    await press("Send test");
+
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Telegram did not accept the message. If you blocked the bot, unblock it, or disconnect and connect again.",
+      ),
+    );
+  });
+
+  it("re-reads the connection on not_linked and keeps the reason", async () => {
+    sendVendorTelegramTest.mockResolvedValue({
+      success: true,
+      result: "not_linked",
+    });
+    const { rerender } = render(<VendorTelegramConnect connected={true} />);
+
+    await press("Send test");
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    rerender(<VendorTelegramConnect connected={false} />);
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Telegram is not connected, so no test message was sent.",
+    );
+  });
+
+  it("drops an old reason when the vendor starts connecting", async () => {
+    sendVendorTelegramTest.mockResolvedValue({
+      success: true,
+      result: "not_linked",
+    });
+    mintVendorTelegramConnectToken.mockResolvedValue({
+      success: false,
+      error: "nope",
+    });
+    const { rerender } = render(<VendorTelegramConnect connected={true} />);
+    await press("Send test");
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    rerender(<VendorTelegramConnect connected={false} />);
+
+    await press("Connect Telegram");
+
+    await waitFor(() =>
+      expect(screen.queryByRole("status")).not.toBeInTheDocument(),
+    );
+  });
+
   it("clears the result on disconnect", async () => {
     sendVendorTelegramTest.mockResolvedValue({ success: true, result: "sent" });
     disconnectVendorTelegram.mockResolvedValue({ success: true });

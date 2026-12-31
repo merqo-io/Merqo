@@ -15,9 +15,9 @@ vi.mock("@/lib/telegram", () => ({
   sendTelegramMessage: (...a: unknown[]) => sendTelegramMessage(...a),
 }));
 
-const rateLimit = vi.fn();
+const rateLimitVerdict = vi.fn();
 vi.mock("@/lib/rate-limit", () => ({
-  rateLimit: (opts: unknown) => rateLimit(opts),
+  rateLimitVerdict: (opts: unknown) => rateLimitVerdict(opts),
 }));
 
 const qrSvg = vi.fn().mockResolvedValue("<svg data-testid='qr' />");
@@ -69,8 +69,8 @@ beforeEach(() => {
   maybeSingle.mockResolvedValue({ data: { chat_id: 42 }, error: null });
   sendTelegramMessage.mockReset();
   sendTelegramMessage.mockResolvedValue(true);
-  rateLimit.mockReset();
-  rateLimit.mockResolvedValue(true);
+  rateLimitVerdict.mockReset();
+  rateLimitVerdict.mockResolvedValue("ok");
 });
 
 afterEach(() => {
@@ -163,20 +163,28 @@ describe("sendVendorTelegramTest", () => {
     expect(sendTelegramMessage).not.toHaveBeenCalled();
   });
 
-  it("is limited to five an hour per vendor, failing closed", async () => {
-    rateLimit.mockResolvedValue(false);
-    expect(await sendVendorTelegramTest()).toEqual({
-      success: false,
-      error: "Too many test messages. Try again later.",
-    });
-    expect(rateLimit).toHaveBeenCalledWith({
+  it.each([
+    ["limited", "Too many test messages. Try again in an hour."],
+    ["error", "Can't send a test right now. Try again later."],
+  ])("sends nothing when the limiter says %s", async (verdict, error) => {
+    rateLimitVerdict.mockResolvedValue(verdict);
+    expect(await sendVendorTelegramTest()).toEqual({ success: false, error });
+    expect(rateLimitVerdict).toHaveBeenCalledWith({
       bucket: "telegram-test",
       key: "vendor-1",
       limit: 5,
       windowSeconds: 3600,
-      failOpen: false,
     });
     expect(sendTelegramMessage).not.toHaveBeenCalled();
+  });
+
+  it("is rejected when Telegram refuses the message", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    sendTelegramMessage.mockResolvedValue(false);
+    expect(await sendVendorTelegramTest()).toEqual({
+      success: true,
+      result: "rejected",
+    });
   });
 
   it("sends the fixed text to the session vendor's chat", async () => {
@@ -210,7 +218,6 @@ describe("sendVendorTelegramTest", () => {
           error: { message: "boom" },
         }),
     ],
-    ["a rejected send", () => sendTelegramMessage.mockResolvedValue(false)],
     ["a thrown timeout", () => maybeSingle.mockRejectedValue(new Error("t"))],
   ])("is failed on %s", async (_, arrange) => {
     vi.spyOn(console, "error").mockImplementation(() => {});

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 // eslint-disable-next-line no-restricted-imports -- vendor_telegram and link tokens have no client write grant; the vendor is verified first
 import { createServerClient, createServiceClient } from "@/lib/supabase/server";
 import { generateLinkToken } from "@/lib/telegram";
-import { rateLimit } from "@/lib/rate-limit";
+import { rateLimitVerdict } from "@/lib/rate-limit";
 import { sendToVendorChat } from "@/lib/vendor-telegram";
 import { qrSvg } from "@merqo/ui";
 import type { ActionResult } from "@merqo/ui/kit-api";
@@ -96,7 +96,7 @@ export async function disconnectVendorTelegram(): Promise<ActionResult> {
  * arguments, so the browser chooses neither the recipient nor the text.
  */
 export async function sendVendorTelegramTest(): Promise<
-  ActionResult<{ result: "sent" | "not_linked" | "failed" }>
+  ActionResult<{ result: "sent" | "not_linked" | "rejected" | "failed" }>
 > {
   const supabase = await createServerClient();
   const {
@@ -106,17 +106,19 @@ export async function sendVendorTelegramTest(): Promise<
   if (authError || !user) return { success: false, error: "Not signed in" };
 
   // Fails closed: an unmetered button would let one account spam the bot.
-  const allowed = await rateLimit({
+  const verdict = await rateLimitVerdict({
     bucket: "telegram-test",
     key: user.id,
     limit: 5,
     windowSeconds: 3600,
-    failOpen: false,
   });
-  if (!allowed) {
+  if (verdict !== "ok") {
     return {
       success: false,
-      error: "Too many test messages. Try again later.",
+      error:
+        verdict === "limited"
+          ? "Too many test messages. Try again in an hour."
+          : "Can't send a test right now. Try again later.",
     };
   }
 
@@ -128,6 +130,9 @@ export async function sendVendorTelegramTest(): Promise<
       return { success: true, result: "not_linked" };
     }
     console.error("sendVendorTelegramTest failed", outcome.status);
+    if (outcome.status === "rejected") {
+      return { success: true, result: "rejected" };
+    }
   } catch {
     console.error("sendVendorTelegramTest failed");
   }

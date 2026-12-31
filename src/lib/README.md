@@ -48,6 +48,7 @@ and legal endpoints. It authenticates a participating server, not an end user.
 `founder-alert.ts` sends best-effort founder alerts for new feedback and help requests to `MERQO_FOUNDER_TELEGRAM_CHAT_ID` through `telegram.ts`; it never throws. Its alert builders also serve the `notify-founder` route, so kit alerts carry the kit slug. `printFailureAlertText` and `PRINT_FAILURE_REASONS` back that route's `print_failure` kind, which takes no free text.
 
 `email/` sends transactional email through Resend (`RESEND_API_KEY`, `RESEND_FROM`); today only the trial-end reminder uses it.
+
 `vendor-telegram.ts` looks up a vendor's linked chat and sends to it, for the `notify-vendor` route and the profile page's test message.
 
 `telegram.ts` generates link tokens and sends notifications best-effort (returning whether Telegram accepted the message; an optional third `button` argument attaches one inline
@@ -95,7 +96,7 @@ The shared CSP builder also allows the Vercel toolbar origin (`vercel.live`) out
 ate-limit.ts holds clientIp (x-vercel-forwarded-for, x-real-ip, then the last x-forwarded-for hop) and
 ateLimit, a Postgres fixed-window counter that fails open or closed per caller. An unresolvable IP is metered in one shared bucket at 10x the limit. earer-guard.ts fronts the kit-to-merqo routes and elegram-limits.ts holds Telegram's 4096-character message cap.
 
-`rate-limit.ts` is a thin wrapper that feeds the shared `@merqo/ui/kit-api` limiter a Postgres-backed store: the fixed-window limiter (`rate_limit_hit`, migration `0041`). `clientIp` resolves the caller from `x-vercel-forwarded-for`, then `x-real-ip`, then the last non-empty `x-forwarded-for` hop (never the spoofable first), only a value that parses as an IP address (`net.isIP`) is accepted; anything else, or nothing, becomes `unknown` and shares one bucket at 10x the route's limit. `bearer-guard.ts` fronts the `/api/merqo` routes with a 300/min per-IP cap (`legal-status` is exempt) and logs rejected bearers without the secret. `telegram-limits.ts` holds Telegram's 4096-character message cap. Counter failures fail open.
+`rate-limit.ts` is a thin wrapper that feeds the shared `@merqo/ui/kit-api` limiter a Postgres-backed store: the fixed-window limiter (`rate_limit_hit`, migration `0041`). `rateLimitVerdict` tells a real limit apart from a store outage for callers that fail closed. `clientIp` resolves the caller from `x-vercel-forwarded-for`, then `x-real-ip`, then the last non-empty `x-forwarded-for` hop (never the spoofable first), only a value that parses as an IP address (`net.isIP`) is accepted; anything else, or nothing, becomes `unknown` and shares one bucket at 10x the route's limit. `bearer-guard.ts` fronts the `/api/merqo` routes with a 300/min per-IP cap (`legal-status` is exempt) and logs rejected bearers without the secret. `telegram-limits.ts` holds Telegram's 4096-character message cap. Counter failures fail open.
 
 `merqo-button.ts` holds `merqoButtonSchema`, the Zod schema for `notify-vendor`'s optional inline button: https on `merqo.io` or a subdomain, no userinfo, returned in parsed form.
 

@@ -14,6 +14,8 @@ import {
 const TEST_RESULTS = {
   sent: "Test message sent. Check Telegram.",
   not_linked: "Telegram is not connected, so no test message was sent.",
+  rejected:
+    "Telegram did not accept the message. If you blocked the bot, unblock it, or disconnect and connect again.",
   failed:
     "Could not confirm the test message was sent. Check Telegram before trying again.",
 } as const;
@@ -39,6 +41,8 @@ export function VendorTelegramConnect({ connected }: Props) {
       try {
         const res = await sendVendorTelegramTest();
         setTestResult(res.success ? TEST_RESULTS[res.result] : res.error);
+        // The card still says Connected, so the status needs reading again.
+        if (res.success && res.result === "not_linked") router.refresh();
       } catch {
         setTestResult(TEST_RESULTS.failed);
       }
@@ -64,6 +68,7 @@ export function VendorTelegramConnect({ connected }: Props) {
     : {
         connected: false as const,
         onConnect: async () => {
+          setTestResult(null);
           const res = await mintVendorTelegramConnectToken();
           if (!res.success) throw new Error(res.error);
           return { deepLink: res.deepLink, qrSvgMarkup: res.qrSvgMarkup };
@@ -90,7 +95,7 @@ export function VendorTelegramConnect({ connected }: Props) {
         </Button>
       }
     >
-      {connected && (
+      {(connected || testResult) && (
         <p role="status" className="text-sm empty:sr-only">
           {testResult}
         </p>
