@@ -1,8 +1,8 @@
-<!-- templateCentral: nextjs@7.2.2 (Supabase variant — shared project, schema per kit) -->
+<!-- protostar: nextjs@7.2.2 -->
 
 # AGENTS.md — merqo
 
-> STOP — This project diverges from the stock templateCentral Next.js stack on the
+> STOP — This project diverges from the stock Protostar Next.js stack on the
 > data layer only. Auth/DB are **Supabase** (`@supabase/ssr`), not better-auth +
 > Drizzle. Authorization is enforced in Postgres via **RLS**. Runtime matches tc:
 > Next 16, route protection in `src/proxy.ts`, and
@@ -84,26 +84,26 @@ pnpm format       # prettier --write
 | `/next-verify`      | typecheck + lint + test in one pass       |
 | `/supabase-migrate` | apply `supabase/migrations` (safety gate) |
 
-### templateCentral plugin skills
+### Protostar plugin skills
 
-templateCentral has **no Supabase support**. Use only the stack-agnostic ones:
-`templatecentral:standards` (naming/validation drift). Do **not** run
-`templatecentral:add (auth)` or `(database)` — they install better-auth / Drizzle
+Protostar has **no Supabase support**. Use only the stack-agnostic ones:
+`protostar:standards` (naming/validation drift). Do **not** run
+`protostar:add (auth)` or `(database)` — they install better-auth / Drizzle
 and will break RLS.
-The templateCentral 6.0.4 review and earlier adoption history live in
+The Protostar (formerly templateCentral) reviews and earlier adoption history live in
 `docs/meta/templatecentral-adoption-log.md`.
 
 ## AI Harness
 
-Hook scripts live in `.claude/hooks/` (not inlined in `settings.json`); the manifest is `.claude/harness.json`. Full reference: `docs/meta/ai-harness-reference.md`.
+Hook scripts live in `.claude/hooks/` (not inlined in `settings.json`); the manifest is `.claude/harness.json`. Full reference: `docs/harness.md`; project notes: `docs/meta/ai-harness-reference.md`. Binding invariants: `docs/CONSTITUTION.md`.
 
-- PreToolUse(Read|Edit|Write) hard-blocks secret-file reads and writes (env files except blank templates, secret directories, certificate/credential files). Governance and CI/CD writes require human approval; their reads are allowed. The Bash guard blocks hook bypasses, protected-branch force pushes and destructive guard edits.
+- PreToolUse(Read|Edit|Write) hard-blocks secret-file reads and writes (env files except blank templates, secret directories, certificate/credential files). Governance and CI/CD writes require human approval; their reads are allowed. The Bash guard blocks hook bypasses, protected-branch force pushes, destructive guard edits and env-file reads.
 - UserPromptSubmit blocks credential-shaped input; injection-phrase matches only add advisory context.
-- PostToolUse typecheck and comment-hygiene hooks are feedback-only. `Stop` runs `pnpm test --run`; `SubagentStop` type-gates uncommitted TS changes. `SessionStart` prints the always-on invariants only (this file is loaded through the `CLAUDE.md` import).
+- PostToolUse comment-hygiene feedback. `Stop` typechecks and tests uncommitted changes. `SessionStart` prints the always-on invariants only (this file is loaded through the `CLAUDE.md` import).
 - `permissions.deny` covers secret reads/edits and irreversible ops (`rm -rf`, force push, `git reset --hard`, `git clean -fd/-fx`, `git filter-branch`, ref-delete). `permissions.ask` gates edits to AGENTS.md / CLAUDE.md / settings.json / harness.json.
 - `regen-harness.sh` is human-run only; an agent must not re-bless its own baseline.
-- Git hooks (husky): pre-commit format/lint/typecheck + lockfile-sync + gitleaks; commit-msg enforces Conventional Commits; pre-push runs the harness integrity check + quality gate.
-- CI (`ci.yml`, 8 jobs): `test`, `build`, `e2e`, `e2e-admin`, `changelog`, `readme-freshness`, `comment-hygiene`, `db`. `security.yml` runs gitleaks + the fail-closed deps gate `.claude/deps-gate.sh` (`pnpm audit` high/critical; expiring suppressions only in `.claude/dep-audit-allow.txt`; no CodeQL). Actions are pinned to commit SHAs.
+- Git hooks (lefthook): pre-commit format/lint/lockfile/docs/secret checks; commit-msg enforces Conventional Commits; pre-push runs the harness check, merge gates and affected tests.
+- CI (`ci.yml`): `test`, `build`, `e2e`, `e2e-admin`, `changelog`, `readme-freshness`, `comment-hygiene`, `db`; `test` runs every gate in `.claude/gates.txt`. `security.yml` runs gitleaks + the fail-closed deps gate `.claude/deps-gate.sh` (expiring suppressions only in `.claude/dep-audit-allow.txt`; no CodeQL). Actions are pinned to commit SHAs.
 
 > Note: unlike the QKit reference, `settings.json` here omits the broad
 > `permissions.allow` list (each session grants tools interactively). Add an

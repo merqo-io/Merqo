@@ -1,3 +1,4 @@
+import tcSonarjs from "eslint-plugin-sonarjs";
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
@@ -14,6 +15,12 @@ import {
 const sonarjsPlugin = sonarjs.configs.recommended.plugins.sonarjs;
 
 const eslintConfig = defineConfig([
+  {
+    ignores: [
+      "scripts/{check-comments,duplicate-tests-ts,check-route-logging}.mjs",
+      ".claude/.harness-base/**",
+    ],
+  },
   ...nextVitals,
   ...nextTs,
   {
@@ -110,4 +117,15 @@ const eslintConfig = defineConfig([
   ]),
 ]);
 
-export default eslintConfig;
+const tcBase = eslintConfig;
+
+const tcConfig = [
+  ...[tcBase].flat(),
+  { ignores: ["coverage/**"] },
+  {
+    plugins: { sonarjs: tcSonarjs.configs.recommended.plugins.sonarjs },
+    rules: { "sonarjs/cognitive-complexity": ["error", 15] },
+  },
+];
+
+export default tcConfig;

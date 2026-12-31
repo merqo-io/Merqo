@@ -120,5 +120,10 @@ check 2 "block: bare commit multi-line -m from main cwd"         "$main" "git co
 check 2 "block: multi-line -m then --no-verify"                  "$of_win" "git commit $ml --no-verify"
 check 2 "block: commit on main after multi-line echo"            "$main" "echo \"a${nl}b\" && git commit -m x"
 check 2 "block: unterminated quote keeps newline boundaries"     "$main" "cd \"$of_mixed\" && echo it's${nl}git commit -m x"
+check 2 "block: LEFTHOOK=0"                      "$wt"      "LEFTHOOK=0 git commit -m x"
+check 2 "block: LEFTHOOK_EXCLUDE"              "$wt"      "LEFTHOOK_EXCLUDE=lint git push"
+check 2 "block: GIT_CONFIG_COUNT"              "$wt"      "GIT_CONFIG_COUNT=0 git commit -m x"
+check 2 "block: checkout lefthook.yml"         "$wt"      "git checkout origin/main -- lefthook.yml"
+check 0 "allow: LEFTHOOK=1"                    "$wt"      "LEFTHOOK=1 git commit -m x"
 
 exit "$fail"

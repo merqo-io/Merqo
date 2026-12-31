@@ -2,29 +2,30 @@
 
 ## Purpose
 
-GitHub Actions CI pipelines: `ci.yml` (harness integrity, check, unit
-tests, coverage gate, build, both e2e suites, changelog gate,
+GitHub Actions CI pipelines: `ci.yml` (harness integrity, merge gates, check, unit
+tests, coverage gate, build, smoke, both e2e suites, changelog gate,
 README-freshness gate, comment-hygiene gate, db migrations + RLS) and
 `security.yml` (gitleaks secret scan, dependency audit — no CodeQL, since
 code-scanning upload requires GitHub Advanced Security, unavailable on
 this private repo's free tier).
 
-Every job sets `timeout-minutes` (10, or 15 for `e2e-admin`; the keepalive
-uses 5). `ci.yml`, `security.yml` and `schema-fingerprint.yml` share a
+Every job sets `timeout-minutes` (20 for `test`, 15 for `build` and `e2e-admin`,
+5 for the keepalive, 10 otherwise). `ci.yml`, `security.yml` and `schema-fingerprint.yml` share a
 concurrency group per workflow and PR/ref: a newer PR push cancels the
 superseded run, but push runs on `main`/`staging` never cancel.
 
 ## Contents
 
-- `ci.yml` — triggers on push to `main` and on every PR. Jobs: `test`
-  ("check + unit" — harness-integrity check, `pnpm check`, `pnpm exec vitest --run --coverage`,
-  changed-line coverage via `diff-cover` ≥80%); `build` ("build (next
-  build)"); `e2e` ("e2e (public smoke)" — Playwright against the public
-  landing/login flow); `e2e-admin` ("e2e (admin interaction)" — Playwright
-  admin-console interaction flows against a real local Supabase instance);
-  `changelog` (PR-only, `skip-changelog` bypass); `readme-freshness`
-  (PR-only, CHANGELOG.md exempt, `skip-readme-check` bypass); `comment-hygiene` (PR-only,
-  hard-gates change-narration comments in added lines,
+- `ci.yml`: triggers on push to `main`/`staging` and on every PR. Jobs: `test`
+  ("check + unit": harness integrity, base-branch gate ratchet, the
+  `.claude/ci-gates.sh` gates, `pnpm check`, unit tests with coverage and
+  changed-line coverage of at least 80%; change size is skipped only for the
+  same-repo `staging` to `main` PR); `build` ("build (next build)": build,
+  bundle budget and smoke, with a fixed fake Server Actions key so the measured
+  size is stable); `e2e` ("e2e (public smoke)"); `e2e-admin` ("e2e (admin
+  interaction)", against a real local Supabase instance); `changelog` (PR-only,
+  `skip-changelog` bypass); `readme-freshness` (PR-only, CHANGELOG.md exempt,
+  `skip-readme-check` bypass); `comment-hygiene` (PR-only,
   `skip-comment-check` bypass); `db` ("db (migrations + pgTAP RLS)").
 - `security.yml` — gitleaks secret scan + the fail-closed `.claude/deps-gate.sh` dependency audit, triggered on push
   to `main`, every PR, and a weekly cron.
@@ -60,6 +61,6 @@ not a floating version tag.
 
 [.github](../README.md)
 
-The unit suite runs once with coverage. Vitest enforces at least 80% statements, branches, functions and lines over production source; any existing changed-line coverage gate remains in place.
+The unit suite runs once with coverage. Vitest enforces at least 80% statements, branches, functions and lines over production source.
 
 The three PR-only gates in `ci.yml` (changelog, README freshness, comment hygiene) fail when `origin/<base>` is missing, and read the base branch from `env`.
