@@ -217,7 +217,7 @@ comments	test/lib/vendor-sync.test.ts	6
 comments	test/lib/vendor.test.ts	1
 comments	test/setup.ts	1
 comments	vitest.config.ts	1
-deadcode	package.json	2
+deadcode	package.json	1
 deadcode	scripts/check-comments.mjs	1
 deadcode	scripts/demo/compose.mjs	2
 deadcode	scripts/demo/harness.mjs	10
