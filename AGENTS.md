@@ -103,7 +103,7 @@ Hook scripts live in `.claude/hooks/` (not inlined in `settings.json`); the mani
 - `permissions.deny` covers secret reads/edits and irreversible ops (`rm -rf`, force push, `git reset --hard`, `git clean -fd/-fx`, `git filter-branch`, ref-delete). `permissions.ask` gates edits to AGENTS.md / CLAUDE.md / settings.json / harness.json.
 - `regen-harness.sh` is human-run only; an agent must not re-bless its own baseline.
 - Git hooks (lefthook): pre-commit format/lint/lockfile/docs/secret checks; commit-msg enforces Conventional Commits; pre-push runs the harness check, merge gates and affected tests.
-- CI (`ci.yml`): `test`, `build`, `e2e`, `e2e-admin`, `changelog`, `readme-freshness`, `comment-hygiene`, `db`; `test` runs every gate in `.claude/gates.txt`. `security.yml` runs gitleaks + the fail-closed deps gate `.claude/deps-gate.sh` (expiring suppressions only in `.claude/dep-audit-allow.txt`; no CodeQL). Actions are pinned to commit SHAs.
+- CI (`ci.yml`): `test`, `build`, `e2e`, `e2e-admin`, `changelog`, `readme-freshness`, `comment-hygiene`, `db`; `test` runs every gate in `.claude/gates.txt`. `security.yml` runs gitleaks + the fail-closed deps gate `bash .claude/ci-gates.sh deps` (expiring suppressions only in `.claude/dep-audit-allow.txt`; no CodeQL). Actions are pinned to commit SHAs.
 
 > Note: unlike the QKit reference, `settings.json` here omits the broad
 > `permissions.allow` list (each session grants tools interactively). Add an
