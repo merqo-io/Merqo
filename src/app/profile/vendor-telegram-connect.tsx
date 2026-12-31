@@ -15,7 +15,7 @@ const TEST_RESULTS = {
   sent: "Test message sent. Check Telegram.",
   not_linked: "Telegram is not connected, so no test message was sent.",
   rejected:
-    "Telegram did not accept the message. If you blocked the bot, unblock it, or disconnect and connect again.",
+    "Could not confirm the test message was sent. Check Telegram. If you blocked the bot, unblock it, or disconnect and connect again.",
   failed:
     "Could not confirm the test message was sent. Check Telegram before trying again.",
 } as const;

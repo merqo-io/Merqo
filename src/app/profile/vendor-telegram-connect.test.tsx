@@ -224,7 +224,7 @@ describe("send test", () => {
     );
   });
 
-  it("says how to recover when Telegram refuses the message", async () => {
+  it("says how to recover when a send is rejected", async () => {
     sendVendorTelegramTest.mockResolvedValue({
       success: true,
       result: "rejected",
@@ -235,7 +235,7 @@ describe("send test", () => {
 
     await waitFor(() =>
       expect(screen.getByRole("status")).toHaveTextContent(
-        "Telegram did not accept the message. If you blocked the bot, unblock it, or disconnect and connect again.",
+        "Could not confirm the test message was sent. Check Telegram. If you blocked the bot, unblock it, or disconnect and connect again.",
       ),
     );
   });
