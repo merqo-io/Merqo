@@ -17,6 +17,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Fixed: pressing Start in Telegram with an expired connect code no longer gets silence. The bot says it has expired and where to get a new one.
 - Fixed: the Activity log and a vendor's Recent activity no longer show a billing open date or event pass start one day early. Timestamps are now printed as Singapore days, including in rows already logged. No stored data changes.
+- The Telegram alerts card on the profile page matches the other profile cards, with the connection status and buttons in a row at the bottom. Bumped `@merqo/ui` from 0.90.0 to 0.91.0.
 - Connect Telegram on the profile page opens a pop-up with the QR code. It says the code works once, for 30 minutes, offers "Get a new code" after it expires, and checks the connection when you come back from Telegram. Bumped `@merqo/ui` from 0.89.0 to 0.90.0.
 - The Telegram alerts card on the profile page is one compact card: after opening the link, "Check connection" confirms it without a page reload. Bumped `@merqo/ui` from 0.88.0 to 0.89.0.
 - Each Remove button on the team page is now named for its member to screen readers. A team change that fails refreshes the page, since it may still have been saved. Bumped `@merqo/ui` from 0.87.0 to 0.88.0.

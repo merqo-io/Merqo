@@ -1,5 +1,5 @@
 allowBuilds:
-  "@merqo/ui@https://codeload.github.com/merqo-io/merqo-ui/tar.gz/fed80909f080907ca34aafb7b5f31a6c016077f0": true
+  "@merqo/ui@https://codeload.github.com/merqo-io/merqo-ui/tar.gz/ccc9f9e2a3b14e0cf91c5660793eada8df1f67e3": true
   esbuild: true
   sharp: true
   unrs-resolver: true
