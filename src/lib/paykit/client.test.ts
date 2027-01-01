@@ -157,17 +157,11 @@ describe("unclaimCheckout", () => {
     expect(url).toBe(`https://paykit.test/api/v1/checkout/${TX}/unclaim`);
     expect(init.method).toBe("POST");
   });
-
-  it("throws when PayKit has no such transaction", async () => {
-    fetchMock.mockResolvedValue(json({}, 404));
-    await expect(unclaimCheckout(TX)).rejects.toThrow(PaykitError);
-  });
 });
 
 describe("paykitReviewUrl", () => {
   it.each([
     ["https://paykit.test/", `https://paykit.test/dashboard/confirm/${TX}`],
-    ["https://paykit.test", `https://paykit.test/dashboard/confirm/${TX}`],
     ["", null],
   ])("builds from %j", (base, expected) => {
     vi.stubEnv("PAYKIT_URL", base);

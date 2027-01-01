@@ -434,10 +434,9 @@ export async function cancelOrder(id: string): Promise<boolean> {
 
 export type RejectOutcome = "rejected" | "not_rejectable" | "confirmed";
 
-/** Admin asserts a claimed payment never arrived. The claim is withdrawn in
- *  PayKit before the order is cancelled, so a PayKit failure leaves the order
- *  as it was. A callback may move the order back to pending in between, hence
- *  both statuses. */
+/** Admin rejects a claimed payment that never arrived. PayKit goes first, so
+ *  its failure leaves the order as it was; a callback may move the order back
+ *  to pending in between, hence both statuses. */
 export async function rejectOrder(id: string): Promise<RejectOutcome> {
   const order = await getOrder(id);
   if (order?.status !== "paid_claimed" || isClosing(order.problem)) {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 
 const m = vi.hoisted(() => ({
   loadPlanCatalog: vi.fn(),
@@ -161,21 +161,16 @@ describe("PlanOrdersSection plan rows", () => {
     expect(screen.getByText("Pro: Waiting for your payment")).toBeTruthy();
   });
 
-  it("reads a rejected order as payment not found until a newer one", async () => {
-    const rejected = order({
-      planSlug: "qkit",
-      status: "cancelled",
-      problem: "payment not found, rejected by staff",
-      grantRef: null,
-    });
-    m.listOwnOrders.mockResolvedValue([rejected]);
+  it.each([
+    ["the latest", [], "Pro: Payment not found"],
+    ["an older one", [order({ planSlug: "qkit", status: "pending" })], null],
+  ])("shows a rejected order only while %s", async (_name, newer, line) => {
+    const problem = "payment not found, rejected by staff";
+    const old = { planSlug: "qkit", status: "cancelled", problem };
+    m.listOwnOrders.mockResolvedValue([...newer, order(old)]);
     await renderSection();
-    expect(screen.getByText("Pro: Payment not found")).toBeTruthy();
-    cleanup();
-    const newer = order({ planSlug: "qkit", status: "pending" });
-    m.listOwnOrders.mockResolvedValue([newer, rejected]);
-    await renderSection();
-    expect(screen.queryByText("Pro: Payment not found")).toBeNull();
+    const shown = screen.queryByText("Pro: Payment not found");
+    expect(shown?.textContent ?? null).toBe(line);
   });
 });
 

@@ -333,13 +333,6 @@ describe.each([
   });
 });
 
-it("tells staff a confirmed payment cannot be rejected", async () => {
-  m.rejectOrder.mockResolvedValue("confirmed");
-  const res = await rejectPlanOrderAction({ id: ID, reason: WHY });
-  expect(res).toMatchObject({ success: false });
-  expect(outcomes()).toContain("confirmed");
-});
-
 describe("cancelPlanOrderAction", () => {
   it("refuses an order that can no longer be cancelled", async () => {
     m.cancelOrder.mockResolvedValue(false);

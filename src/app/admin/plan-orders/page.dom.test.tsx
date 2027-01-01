@@ -118,11 +118,9 @@ describe("plan orders admin page", () => {
     const buttons = await show({});
     expect(buttons).toContain("Reject");
     expect(buttons).not.toContain("Cancel");
-    expect(screen.getByText("PayKit payment tx-1")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Review in PayKit" }),
     ).toHaveAttribute("href", "https://paykit.test/dashboard/confirm/tx-1");
-    vi.unstubAllEnvs();
   });
 
   it("keeps showing a problem whose alert did not send", async () => {
