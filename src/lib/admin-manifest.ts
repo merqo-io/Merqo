@@ -90,6 +90,7 @@ export const admin = defineAdmin({
       strictAudit: true,
     },
     "merqo.plan-order.cancel": { label: "Cancel plan order", risk: "high" },
+    "merqo.plan-order.reject": { label: "Reject plan order", risk: "high" },
     "merqo.plan-order.close-refunded": {
       label: "Close plan order as refunded",
       risk: "high",

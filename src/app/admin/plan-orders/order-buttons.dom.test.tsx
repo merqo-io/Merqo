@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   confirm: vi.fn(),
   retry: vi.fn(),
   cancel: vi.fn(),
+  reject: vi.fn(),
   close: vi.fn(),
 }));
 vi.mock("./actions", () => ({
@@ -16,6 +17,7 @@ vi.mock("./actions", () => ({
   confirmPlanOrderAction: m.confirm,
   retryPlanOrderGrantAction: m.retry,
   cancelPlanOrderAction: m.cancel,
+  rejectPlanOrderAction: m.reject,
   closeRefundedPlanOrderAction: m.close,
 }));
 
@@ -30,6 +32,7 @@ beforeEach(() => {
   m.confirm.mockResolvedValue({ success: true });
   m.retry.mockResolvedValue({ success: true });
   m.cancel.mockResolvedValue({ success: true });
+  m.reject.mockResolvedValue({ success: true });
   m.close.mockResolvedValue({ success: true });
 });
 
@@ -105,6 +108,15 @@ const DIALOGS = [
     accept: "Cancel order",
     back: "Keep order",
     action: m.cancel,
+    reason: true,
+  },
+  {
+    trigger: "Reject",
+    props: { rejectable: true },
+    says: /claim is withdrawn in PayKit.*order is cancelled.*not sent to the vendor/i,
+    accept: "Reject payment",
+    back: "Keep order",
+    action: m.reject,
     reason: true,
   },
   {

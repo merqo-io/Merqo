@@ -9,6 +9,7 @@ import {
   checkPlanOrderAction,
   closeRefundedPlanOrderAction,
   confirmPlanOrderAction,
+  rejectPlanOrderAction,
   retryPlanOrderGrantAction,
 } from "./actions";
 
@@ -21,6 +22,7 @@ export function OrderButtons({
   cancellable,
   stuck,
   confirmable = false,
+  rejectable = false,
   closable = false,
   closeOnly = false,
 }: {
@@ -31,6 +33,7 @@ export function OrderButtons({
   cancellable: boolean;
   stuck: boolean;
   confirmable?: boolean;
+  rejectable?: boolean;
   closable?: boolean;
   /** Hides every action but closing, for an order part way through one. */
   closeOnly?: boolean;
@@ -82,6 +85,23 @@ export function OrderButtons({
           cancelLabel="Not yet"
           pendingLabel="Confirming…"
           onAction={() => run(() => confirmPlanOrderAction({ id }))}
+        />
+      )}
+      {rejectable && (
+        <AdminActionDialog
+          capability={admin.capabilities["merqo.plan-order.reject"]}
+          triggerLabel="Reject"
+          triggerVariant="ghost"
+          className={TOUCH}
+          disabled={pending}
+          title="Reject this payment?"
+          description={`${order}. Only reject if the money is not in your bank app. The claim is withdrawn in PayKit and the order is cancelled, so the vendor can order again. Your reason stays in the activity log and is not sent to the vendor.`}
+          confirmLabel="Reject payment"
+          cancelLabel="Keep order"
+          pendingLabel="Rejecting…"
+          onAction={({ reason }) =>
+            run(() => rejectPlanOrderAction({ id, reason }))
+          }
         />
       )}
       {stuck && (

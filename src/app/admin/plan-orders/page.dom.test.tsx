@@ -113,6 +113,18 @@ describe("plan orders admin page", () => {
     expect(buttons).not.toContain("Close as refunded");
   });
 
+  it("offers reject and the PayKit review link on a claimed order", async () => {
+    vi.stubEnv("PAYKIT_URL", "https://paykit.test");
+    const buttons = await show({});
+    expect(buttons).toContain("Reject");
+    expect(buttons).not.toContain("Cancel");
+    expect(screen.getByText("PayKit payment tx-1")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Review in PayKit" }),
+    ).toHaveAttribute("href", "https://paykit.test/dashboard/confirm/tx-1");
+    vi.unstubAllEnvs();
+  });
+
   it("keeps showing a problem whose alert did not send", async () => {
     await show({ problem: "not granted: held (alert not sent)" });
     expect(screen.getByText(/held \(alert not sent\)/)).toBeInTheDocument();

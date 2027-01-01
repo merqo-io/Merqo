@@ -6,6 +6,7 @@ import {
   confirmCheckout,
   createCheckout,
   lookupCheckout,
+  unclaimCheckout,
   type PaykitLookup,
 } from "@/lib/paykit/client";
 import {
@@ -39,6 +40,7 @@ import {
   NOT_GRANTED,
   PAID_AFTER_CANCEL,
   PAYKIT_MISMATCH,
+  PAYMENT_REJECTED,
 } from "./problems";
 import { returnToPending } from "./pending-store";
 import { flagCancelledOrder } from "./stuck-store";
@@ -428,6 +430,29 @@ export async function cancelOrder(id: string): Promise<boolean> {
   const remote = await lookupCheckout(id);
   if (remote && remote.status !== "pending") return false;
   return transition(id, ["pending", "paid_claimed"], { status: "cancelled" });
+}
+
+export type RejectOutcome = "rejected" | "not_rejectable" | "confirmed";
+
+/** Admin asserts a claimed payment never arrived. The claim is withdrawn in
+ *  PayKit before the order is cancelled, so a PayKit failure leaves the order
+ *  as it was. A callback may move the order back to pending in between, hence
+ *  both statuses. */
+export async function rejectOrder(id: string): Promise<RejectOutcome> {
+  const order = await getOrder(id);
+  if (order?.status !== "paid_claimed" || isClosing(order.problem)) {
+    return "not_rejectable";
+  }
+  let remote = await lookupCheckout(id);
+  if (remote?.status === "claimed") {
+    remote = await unclaimCheckout(remote.transaction_id);
+  }
+  if (remote?.status === "confirmed") return "confirmed";
+  const rejected = await transition(id, ["paid_claimed", "pending"], {
+    status: "cancelled",
+    problem: PAYMENT_REJECTED,
+  });
+  return rejected ? "rejected" : "not_rejectable";
 }
 
 export interface SweepResult {

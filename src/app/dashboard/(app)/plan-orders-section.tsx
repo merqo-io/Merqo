@@ -13,6 +13,7 @@ import {
   type SubscriptionRow,
 } from "@/lib/entitlements/store";
 import { orderAmountCents } from "@/lib/plan-orders/service";
+import { PAYMENT_REJECTED } from "@/lib/plan-orders/problems";
 import {
   earlyRenewalCopy,
   renewalState,
@@ -36,6 +37,22 @@ const STATUS_COPY: Record<PlanOrder["status"], string> = {
   cancelled: "Cancelled",
   expired: "Expired",
 };
+
+/** Open orders, plus a rejected one while it is the latest for its plan. */
+function listedOrders(orders: PlanOrder[]): PlanOrder[] {
+  return orders.filter(
+    (o, i) =>
+      ["pending", "paid_claimed", "confirmed"].includes(o.status) ||
+      (o.problem === PAYMENT_REJECTED &&
+        orders.findIndex((other) => other.planSlug === o.planSlug) === i),
+  );
+}
+
+function statusCopy(order: PlanOrder): string {
+  return order.problem === PAYMENT_REJECTED
+    ? "Payment not found"
+    : STATUS_COPY[order.status];
+}
 
 // Display names the catalog uses; raw slugs are internal ("qkit" is sold as Pro).
 const PLAN_NAMES: Record<string, string> = {
@@ -196,9 +213,7 @@ export async function PlanOrdersSection({ vendorId }: { vendorId: string }) {
     return null;
   }
   if (plans.length === 0) return null;
-  const open = orders.filter((o) =>
-    ["pending", "paid_claimed", "confirmed"].includes(o.status),
-  );
+  const listed = listedOrders(orders);
   // Renewals reuse the subscription row, so several orders can share one grant
   // reference. Orders arrive newest first and only the newest is shown.
   const byGrant = new Map<string, PlanOrder>();
@@ -285,7 +300,7 @@ export async function PlanOrdersSection({ vendorId }: { vendorId: string }) {
           </ElevatedCard>
         ))}
       </ul>
-      {(open.length > 0 || active.length > 0) && (
+      {(listed.length > 0 || active.length > 0) && (
         <ShowMoreList
           as="ul"
           limit={5}
@@ -294,10 +309,8 @@ export async function PlanOrdersSection({ vendorId }: { vendorId: string }) {
           {active.map(({ id, line }) => (
             <li key={id}>{line}</li>
           ))}
-          {open.map((o) => (
-            <li key={o.id}>
-              {`${planLabel(o.planSlug)}: ${STATUS_COPY[o.status]}`}
-            </li>
+          {listed.map((o) => (
+            <li key={o.id}>{`${planLabel(o.planSlug)}: ${statusCopy(o)}`}</li>
           ))}
         </ShowMoreList>
       )}

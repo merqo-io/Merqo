@@ -12,6 +12,7 @@ import {
   confirmAndGrantOrder,
   isStuckGrant,
   reconcileOrder,
+  rejectOrder,
 } from "@/lib/plan-orders/service";
 import { closeAsRefunded } from "@/lib/plan-orders/close";
 import { getOrder } from "@/lib/plan-orders/store";
@@ -228,6 +229,37 @@ export async function cancelPlanOrderAction(
         return { success: true };
       } catch (err) {
         return failure("cancelPlanOrderAction", err);
+      }
+    },
+  );
+}
+
+const REJECT_REFUSALS = {
+  not_rejectable: "Only an order the vendor marked as paid can be rejected.",
+  confirmed: "PayKit shows that payment as confirmed. Use Check payment.",
+};
+
+export async function rejectPlanOrderAction(
+  input: z.input<typeof reasonSchema>,
+): Promise<ActionResult> {
+  await requireMerqoTeam();
+  const parsed = reasonSchema.safeParse(input);
+  if (!planOrdersEnabled() || !parsed.success) {
+    return { success: false, error: GENERIC_ERROR };
+  }
+  const { id, reason } = parsed.data;
+  return runAdminAction(
+    "merqo.plan-order.reject",
+    { targetId: id, reason },
+    async ({ actorId }) => {
+      try {
+        const outcome = await rejectOrder(id);
+        refresh();
+        if (outcome === "rejected") return { success: true };
+        await noteResult(actorId, "merqo.plan-order.reject", id, { outcome });
+        return { success: false, error: REJECT_REFUSALS[outcome] };
+      } catch (err) {
+        return failure("rejectPlanOrderAction", err);
       }
     },
   );

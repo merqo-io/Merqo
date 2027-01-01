@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   confirmCheckout: vi.fn(),
   createCheckout: vi.fn(),
   lookupCheckout: vi.fn(),
+  unclaimCheckout: vi.fn(),
   claimGrant: vi.fn(),
   findPendingOrder: vi.fn(),
   getOrder: vi.fn(),
@@ -68,6 +69,7 @@ vi.mock("@/lib/paykit/client", () => ({
   confirmCheckout: m.confirmCheckout,
   createCheckout: m.createCheckout,
   lookupCheckout: m.lookupCheckout,
+  unclaimCheckout: m.unclaimCheckout,
 }));
 vi.mock("./stuck-store", () => ({
   raiseStuckProblem: m.raiseStuckProblem,
@@ -115,10 +117,16 @@ import {
   reconcileFromCallback,
   reconcileOpenOrders,
   reconcileOrder,
+  rejectOrder,
   startPlanOrder,
 } from "./service";
 import { closeAsRefunded } from "./close";
-import { CLOSED_AS_REFUNDED, NOT_GRANTED, PAID_AFTER_CANCEL } from "./problems";
+import {
+  CLOSED_AS_REFUNDED,
+  NOT_GRANTED,
+  PAID_AFTER_CANCEL,
+  PAYMENT_REJECTED,
+} from "./problems";
 
 const plan = (over: object = {}) => ({
   slug: "tier-a",
@@ -729,6 +737,70 @@ describe("cancelOrder", () => {
       cancelled
         ? [["order-1", ["pending", "paid_claimed"], { status: "cancelled" }]]
         : [],
+    );
+  });
+});
+
+describe("rejectOrder", () => {
+  const claimed = () =>
+    order({ status: "paid_claimed", paykitTransactionId: "tx-1" });
+
+  beforeEach(() => {
+    m.getOrder.mockResolvedValue(claimed());
+    m.transition.mockResolvedValue(true);
+  });
+
+  it.each([
+    ["a claim", "claimed", "pending", "rejected"],
+    ["a claim already withdrawn", "pending", "pending", "rejected"],
+    ["a confirmed lookup", "confirmed", "pending", "confirmed"],
+    ["a confirmation at unclaim", "claimed", "confirmed", "confirmed"],
+  ])("handles %s", async (_name, seen, after, outcome) => {
+    m.lookupCheckout.mockResolvedValue(remote(seen));
+    m.unclaimCheckout.mockResolvedValue(remote(after));
+    expect(await rejectOrder("order-1")).toBe(outcome);
+    expect(m.unclaimCheckout).toHaveBeenCalledTimes(seen === "claimed" ? 1 : 0);
+    expect(m.transition.mock.calls).toEqual(
+      outcome === "rejected"
+        ? [
+            [
+              "order-1",
+              ["paid_claimed", "pending"],
+              { status: "cancelled", problem: PAYMENT_REJECTED },
+            ],
+          ]
+        : [],
+    );
+  });
+
+  it.each([
+    ["lookup", m.lookupCheckout],
+    ["unclaim", m.unclaimCheckout],
+  ])("leaves the order alone when the %s fails", async (_name, failing) => {
+    m.lookupCheckout.mockResolvedValue(remote("claimed"));
+    failing.mockRejectedValueOnce(new Error("down"));
+    await expect(rejectOrder("order-1")).rejects.toThrow("down");
+    expect(m.transition).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["pending", null],
+    ["paid_claimed", "closing as refunded [0a1b]"],
+  ] as const)("refuses a %s order (%s)", async (status, problem) => {
+    m.getOrder.mockResolvedValue(order({ status, problem }));
+    expect(await rejectOrder("order-1")).toBe("not_rejectable");
+    expect(m.lookupCheckout).not.toHaveBeenCalled();
+  });
+
+  it("flags a payment that still arrives on the rejected order", async () => {
+    m.listCancelledCheckouts.mockResolvedValueOnce([
+      order({ status: "cancelled", problem: PAYMENT_REJECTED }),
+    ]);
+    m.lookupCheckout.mockResolvedValue(remote("claimed"));
+    await reconcileOpenOrders(CRON);
+    expect(m.flagCancelledOrder).toHaveBeenCalledWith(
+      "order-1",
+      PAID_AFTER_CANCEL,
     );
   });
 });

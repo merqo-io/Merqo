@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   reconcileOrder: vi.fn(),
   confirmAndGrantOrder: vi.fn(),
   cancelOrder: vi.fn(),
+  rejectOrder: vi.fn(),
   closeAsRefunded: vi.fn(),
   getOrder: vi.fn(),
   isStuckGrant: vi.fn(),
@@ -20,6 +21,7 @@ vi.mock("@/lib/plan-orders/service", () => ({
   reconcileOrder: m.reconcileOrder,
   confirmAndGrantOrder: m.confirmAndGrantOrder,
   cancelOrder: m.cancelOrder,
+  rejectOrder: m.rejectOrder,
   isStuckGrant: m.isStuckGrant,
 }));
 vi.mock("@/lib/plan-orders/close", () => ({
@@ -33,6 +35,7 @@ import {
   checkPlanOrderAction,
   closeRefundedPlanOrderAction,
   confirmPlanOrderAction,
+  rejectPlanOrderAction,
   retryPlanOrderGrantAction,
 } from "./actions";
 
@@ -85,6 +88,13 @@ const ACTIONS = [
     service: m.cancelOrder,
   },
   {
+    name: "reject",
+    capability: "merqo.plan-order.reject",
+    run: () => rejectPlanOrderAction({ id: ID, reason: WHY }),
+    bad: () => rejectPlanOrderAction({ id: "nope", reason: WHY }),
+    service: m.rejectOrder,
+  },
+  {
     name: "close",
     capability: "merqo.plan-order.close-refunded",
     run: () => closeRefundedPlanOrderAction({ id: ID, reason: WHY }),
@@ -104,6 +114,7 @@ beforeEach(() => {
   m.getOrder.mockResolvedValue({ status: "granted", grantRef: "sub-1" });
   m.confirmAndGrantOrder.mockResolvedValue("granted");
   m.cancelOrder.mockResolvedValue(true);
+  m.rejectOrder.mockResolvedValue("rejected");
   m.isStuckGrant.mockReturnValue(true);
   m.closeAsRefunded.mockResolvedValue("closed");
 });
@@ -320,6 +331,13 @@ describe.each([
     await action({ id: ID, reason: WHY });
     expect(rows().map((r) => r.detail.reason)).toEqual([WHY, WHY]);
   });
+});
+
+it("tells staff a confirmed payment cannot be rejected", async () => {
+  m.rejectOrder.mockResolvedValue("confirmed");
+  const res = await rejectPlanOrderAction({ id: ID, reason: WHY });
+  expect(res).toMatchObject({ success: false });
+  expect(outcomes()).toContain("confirmed");
 });
 
 describe("cancelPlanOrderAction", () => {

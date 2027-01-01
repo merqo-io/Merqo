@@ -4,6 +4,8 @@ import {
   confirmCheckout,
   createCheckout,
   lookupCheckout,
+  paykitReviewUrl,
+  unclaimCheckout,
 } from "./client";
 
 const TX = "11111111-1111-4111-8111-111111111111";
@@ -137,5 +139,38 @@ describe("lookupCheckout", () => {
   it("throws when the network fails", async () => {
     fetchMock.mockRejectedValue(new Error("down"));
     await expect(lookupCheckout("o")).rejects.toBeInstanceOf(PaykitError);
+  });
+});
+
+describe("unclaimCheckout", () => {
+  it("posts to the transaction's unclaim route", async () => {
+    const body = {
+      transaction_id: TX,
+      status: "pending",
+      amount_cents: 1200,
+      order_ref: "order-1",
+      confirmed_at: null,
+    };
+    fetchMock.mockResolvedValue(json(body));
+    expect(await unclaimCheckout(TX)).toEqual(body);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`https://paykit.test/api/v1/checkout/${TX}/unclaim`);
+    expect(init.method).toBe("POST");
+  });
+
+  it("throws when PayKit has no such transaction", async () => {
+    fetchMock.mockResolvedValue(json({}, 404));
+    await expect(unclaimCheckout(TX)).rejects.toThrow(PaykitError);
+  });
+});
+
+describe("paykitReviewUrl", () => {
+  it.each([
+    ["https://paykit.test/", `https://paykit.test/dashboard/confirm/${TX}`],
+    ["https://paykit.test", `https://paykit.test/dashboard/confirm/${TX}`],
+    ["", null],
+  ])("builds from %j", (base, expected) => {
+    vi.stubEnv("PAYKIT_URL", base);
+    expect(paykitReviewUrl(TX)).toBe(expected);
   });
 });
