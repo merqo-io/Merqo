@@ -1663,44 +1663,15 @@ describe("a claim PayKit no longer shows", () => {
     m.lookupCheckout.mockResolvedValue(remote("pending"));
   });
 
-  // `second` is the recheck's answer, `moves` the later status changes.
+  // The recheck's answer, returnToPending's, the outcome, later status moves.
   it.each([
-    [
-      "claimed again",
-      {
-        second: "claimed",
-        returned: "moved",
-        outcome: "claimed",
-        moves: ["paid_claimed"],
-      },
-    ],
-    [
-      "still pending",
-      { second: "pending", returned: "moved", outcome: "waiting", moves: [] },
-    ],
-    [
-      "unanswered",
-      { second: null, returned: "moved", outcome: "waiting", moves: [] },
-    ],
-    [
-      "unreachable",
-      { second: "down", returned: "moved", outcome: "waiting", moves: [] },
-    ],
-    [
-      "moved by another run",
-      { second: null, returned: "lost", outcome: "unchanged", moves: [] },
-    ],
-    [
-      "replaced by a newer order",
-      {
-        second: null,
-        returned: "blocked",
-        outcome: "unchanged",
-        moves: ["cancelled"],
-      },
-    ],
-  ])("handles one %s", async (_name, row) => {
-    const { second, returned, outcome, moves } = row;
+    ["claimed", "moved", "claimed", ["paid_claimed"]],
+    ["pending", "moved", "waiting", []],
+    [null, "moved", "waiting", []],
+    ["down", "moved", "waiting", []],
+    [null, "lost", "unchanged", []],
+    [null, "blocked", "unchanged", ["cancelled"]],
+  ])("rechecks %s after %s: %s", async (second, returned, outcome, moves) => {
     m.returnToPending.mockResolvedValue(returned);
     m.lookupCheckout
       .mockResolvedValueOnce(remote("pending"))
