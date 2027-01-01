@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A public `GET /api/health` route that answers 200 with a status and timestamp, for the CI smoke check and uptime monitors.
 - A "Send test" button on the profile page's Telegram alerts card, shown while connected, sends a test message so you can check that alerts reach your phone.
 - A vendor's page links to the Activity log scoped to that vendor, which now also finds rows recorded only against their subscriptions, event passes, plan orders, plan requests or support messages.
 - The staff admin follows the shared `@merqo/ui` admin standard: one manifest, one tab bar (Overview, Vendors, Requests, Products, Print jobs, Billing, Plan orders while on, Feedback, Team, Activity) and a lint rule requiring the team check on every admin page and action.
@@ -82,6 +83,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The landing page footer shows the current year.
 - You could get past the check that stops you removing yourself from the team by sending your own id in upper case. The id is now validated and lower-cased before the check.
 - The admin overview no longer shows healthy kits as lagging: kit metrics are now fetched before the per-vendor health checks, which had been slowing the metrics calls past the 2 second lagging limit, so the banner now agrees with /admin/products. The overview also gets a PrintKit card, and the order trend percentages are labelled "vs prior 7d".
 - Admin lists no longer render every row at once: vendors, payments, requests, plan orders, team, feedback comments, activity, print jobs, vendor health and the overview waitlist and support cards are paged. Where a load cap can be hit the page says so. Admin cards, section headings, pills and empty states use `@merqo/ui`, all admin pages share one width, print-jobs and plan-orders rows read in plain words, Activity can hide "Viewed vendor" events, Clear date and Clear cap ask first, and page titles say "Merqo".
