@@ -25,6 +25,7 @@ import {
   type GrantActor,
   type PlanOrder,
 } from "./store";
+import { returnToPending } from "./claim-store";
 import {
   alertFounder,
   coveredByOtherPlan,
@@ -34,6 +35,7 @@ import {
   STALE_CLAIM_MS,
 } from "./grant";
 import {
+  CLOSED_AS_REFUNDED,
   isClosing,
   NOT_GRANTED,
   PAID_AFTER_CANCEL,
@@ -41,6 +43,8 @@ import {
 } from "./problems";
 import { flagCancelledOrder } from "./stuck-store";
 import { earlyRenewalCopy, renewalState } from "./renewal";
+import { planOrdersOrigin } from "./site-origin";
+import { notifyFounder, planOrderClaimedAlertText } from "@/lib/founder-alert";
 
 export { STALE_CLAIM_MS } from "./grant";
 
@@ -316,6 +320,47 @@ function isSettled(order: PlanOrder): boolean {
   );
 }
 
+/** Move an order PayKit has not confirmed: claimed, claim withdrawn, or past
+ *  its deadline. */
+async function followUnconfirmed(
+  order: PlanOrder,
+  remote: PaykitLookup | null,
+  now: Date,
+): Promise<ReconcileOutcome> {
+  if (remote?.status === "claimed") {
+    // An expired order can still be claimed: a late payer has to be seen.
+    const moved = await transition(order.id, ["pending", "expired"], {
+      status: "paid_claimed",
+    });
+    if (!moved) return "unchanged";
+    await notifyFounder(planOrderClaimedAlertText(order, planOrdersOrigin()));
+    return "claimed";
+  }
+  if (order.status === "expired") return "unchanged";
+
+  const age = now.getTime() - new Date(order.createdAt).getTime();
+  const overdue = age > ORDER_TTL_DAYS * DAY_MS;
+  // PayKit answers pending once a claim is declined or undone.
+  if (
+    remote?.status === "pending" &&
+    order.status === "paid_claimed" &&
+    !overdue
+  ) {
+    const moved = await returnToPending(order.id);
+    if (moved === "blocked") {
+      await transition(order.id, ["paid_claimed"], { status: "cancelled" });
+    }
+    return moved === "moved" ? "waiting" : "unchanged";
+  }
+  if (overdue && order.status !== "confirmed") {
+    const expired = await transition(order.id, ["pending", "paid_claimed"], {
+      status: "expired",
+    });
+    return expired ? "expired" : "unchanged";
+  }
+  return "waiting";
+}
+
 /** Bring one order in line with paykit and grant it once confirmed. Safe to
  *  run concurrently and repeatedly: every state change is a conditional
  *  update, and only the run that wins the claim grants. Expired orders are
@@ -335,23 +380,7 @@ export async function reconcileOrder(
   if (remote?.status === "confirmed") {
     return grantConfirmed(order, remote, opts, now);
   }
-  if (order.status === "expired") return "unchanged";
-
-  if (remote?.status === "claimed") {
-    const moved = await transition(order.id, ["pending"], {
-      status: "paid_claimed",
-    });
-    return moved ? "claimed" : "unchanged";
-  }
-
-  const age = now.getTime() - new Date(order.createdAt).getTime();
-  if (age > ORDER_TTL_DAYS * DAY_MS && order.status !== "confirmed") {
-    const expired = await transition(order.id, ["pending", "paid_claimed"], {
-      status: "expired",
-    });
-    return expired ? "expired" : "unchanged";
-  }
-  return "waiting";
+  return followUnconfirmed(order, remote, now);
 }
 
 export type ConfirmRefusal =
@@ -412,6 +441,25 @@ async function flagIfPaid(order: PlanOrder): Promise<void> {
       `Plan order ${order.id}: ${PAID_AFTER_CANCEL}`,
     );
   }
+}
+
+/** Act on PayKit's notice that an order's payment moved. The notice is only a
+ *  hint, so the status is looked up. A cancelled order gets the paid-after-cancel
+ *  check unless it was refunded. */
+export async function reconcileFromCallback(
+  id: string,
+): Promise<"handled" | "not_found"> {
+  const order = await getOrder(id);
+  if (!order) return "not_found";
+  if (order.status !== "cancelled") {
+    await reconcileOrder(id, { actor: { by: "callback" } });
+  } else if (
+    order.problem !== CLOSED_AS_REFUNDED &&
+    !isClosing(order.problem)
+  ) {
+    await flagIfPaid(order);
+  }
+  return "handled";
 }
 
 /** The cancelled orders to check: all of them in pages for the sweep, only the

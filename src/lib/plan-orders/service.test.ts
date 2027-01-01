@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlanOrder } from "./store";
 
 const m = vi.hoisted(() => ({
@@ -30,6 +30,7 @@ const m = vi.hoisted(() => ({
   reservePeriodStart: vi.fn(),
   unfinishedGrant: vi.fn(),
   replacePeriodStart: vi.fn(),
+  returnToPending: vi.fn(),
   listCancelledCheckouts: vi.fn(),
   flagCancelledOrder: vi.fn(),
   notifyFounder: vi.fn(),
@@ -56,7 +57,10 @@ vi.mock("@/lib/entitlements/store", () => ({
   loadVendorSubscriptions: m.loadVendorSubscriptions,
   mintEventPass: m.mintEventPass,
 }));
-vi.mock("@/lib/founder-alert", () => ({ notifyFounder: m.notifyFounder }));
+vi.mock("@/lib/founder-alert", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/founder-alert")>()),
+  notifyFounder: m.notifyFounder,
+}));
 vi.mock("@/lib/entitlements/push", () => ({
   syncVendorEntitlements: m.syncVendorEntitlements,
 }));
@@ -74,6 +78,9 @@ vi.mock("./stuck-store", () => ({
   markAlertUnsent: m.markAlertUnsent,
   markClosing: m.markClosing,
   removeClosingMarker: m.removeClosingMarker,
+}));
+vi.mock("./claim-store", () => ({
+  returnToPending: m.returnToPending,
 }));
 vi.mock("./store", () => ({
   claimGrant: m.claimGrant,
@@ -105,6 +112,7 @@ import {
   confirmAndGrantOrder,
   isStuckGrant,
   orderAmountCents,
+  reconcileFromCallback,
   reconcileOpenOrders,
   reconcileOrder,
   startPlanOrder,
@@ -195,6 +203,7 @@ beforeEach(() => {
   m.removeClosingMarker.mockResolvedValue(undefined);
   m.flagCancelledOrder.mockResolvedValue(true);
   m.transition.mockResolvedValue(true);
+  m.returnToPending.mockResolvedValue("moved");
   m.grantSubscription.mockResolvedValue("sub-1");
   m.vendorEmail.mockResolvedValue("v@test.sg");
   m.createCheckout.mockResolvedValue({
@@ -386,9 +395,11 @@ describe("reconcileOrder", () => {
   it("marks a claimed payment as paid_claimed", async () => {
     m.lookupCheckout.mockResolvedValue(remote("claimed", null));
     expect(await reconcileOrder("order-1", run())).toBe("claimed");
-    expect(m.transition).toHaveBeenCalledWith("order-1", ["pending"], {
-      status: "paid_claimed",
-    });
+    expect(m.transition).toHaveBeenCalledWith(
+      "order-1",
+      ["pending", "expired"],
+      { status: "paid_claimed" },
+    );
   });
 
   it("expires an unpaid order after 7 days", async () => {
@@ -1678,5 +1689,144 @@ describe("the daily order limit", () => {
     m.findPendingOrder.mockResolvedValue(null);
     m.insertOrder.mockResolvedValue(order());
     expect((await startPlanOrder(input)).ok).toBe(true);
+  });
+});
+
+describe("the claim alert", () => {
+  beforeEach(() => {
+    vi.stubEnv("PLAN_ORDERS_RETURN_ORIGIN", "https://merqo.test/x");
+    m.lookupCheckout.mockResolvedValue(remote("claimed"));
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("is sent once, by the run that wins the move", async () => {
+    m.transition.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    expect(await reconcileOrder("order-1", run())).toBe("claimed");
+    expect(await reconcileOrder("order-1", run())).toBe("unchanged");
+    expect(m.notifyFounder).toHaveBeenCalledTimes(1);
+    const text = m.notifyFounder.mock.calls[0][0] as string;
+    expect(text).toContain("(monthly), S$15.00, order order-1.");
+    expect(text).toContain("https://merqo.test/admin/plan-orders");
+    expect(text).not.toContain("v@test.sg");
+  });
+
+  it("names no billing interval for an event pass and no link without an origin", async () => {
+    vi.stubEnv("PLAN_ORDERS_RETURN_ORIGIN", "");
+    m.getOrder.mockResolvedValue(order({ planSlug: "event_pass" }));
+    await reconcileOrder("order-1", run());
+    const text = m.notifyFounder.mock.calls[0][0] as string;
+    expect(text).toContain("Event Pass, S$15.00");
+    expect(text).not.toContain("monthly");
+    expect(text).not.toContain("/admin/plan-orders");
+  });
+
+  it("does not fail the reconcile when it cannot be sent", async () => {
+    m.notifyFounder.mockResolvedValue(false);
+    expect(await reconcileOrder("order-1", run())).toBe("claimed");
+  });
+
+  it("covers a claim on an expired order", async () => {
+    m.getOrder.mockResolvedValue(order({ status: "expired" }));
+    expect(await reconcileOrder("order-1", run())).toBe("claimed");
+    expect(m.notifyFounder).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not sent when the order goes straight to granted", async () => {
+    m.lookupCheckout.mockResolvedValue(remote("confirmed"));
+    expect(await reconcileOrder("order-1", run())).toBe("granted");
+    expect(m.notifyFounder).not.toHaveBeenCalled();
+  });
+});
+
+describe("a claim PayKit no longer shows", () => {
+  const claimed = (over: Partial<PlanOrder> = {}) =>
+    order({ status: "paid_claimed", createdAt: NOW.toISOString(), ...over });
+
+  beforeEach(() => {
+    m.getOrder.mockResolvedValue(claimed());
+    m.lookupCheckout.mockResolvedValue(remote("pending"));
+  });
+
+  it("puts the order back to pending", async () => {
+    expect(await reconcileOrder("order-1", run())).toBe("waiting");
+    expect(m.returnToPending).toHaveBeenCalledWith("order-1");
+    expect(m.transition).not.toHaveBeenCalled();
+  });
+
+  it("cancels it when a newer pending order holds the place", async () => {
+    m.returnToPending.mockResolvedValue("blocked");
+    expect(await reconcileOrder("order-1", run())).toBe("unchanged");
+    expect(m.transition).toHaveBeenCalledWith("order-1", ["paid_claimed"], {
+      status: "cancelled",
+    });
+  });
+
+  it("leaves it alone when another run moved it first", async () => {
+    m.returnToPending.mockResolvedValue("lost");
+    expect(await reconcileOrder("order-1", run())).toBe("unchanged");
+    expect(m.transition).not.toHaveBeenCalled();
+  });
+
+  it("changes nothing when PayKit has no answer", async () => {
+    m.lookupCheckout.mockResolvedValue(null);
+    expect(await reconcileOrder("order-1", run())).toBe("waiting");
+    expect(m.returnToPending).not.toHaveBeenCalled();
+    expect(m.transition).not.toHaveBeenCalled();
+  });
+
+  it("expires it past the deadline", async () => {
+    m.getOrder.mockResolvedValue(
+      claimed({ createdAt: "2026-11-01T00:00:00Z" }),
+    );
+    expect(await reconcileOrder("order-1", run())).toBe("expired");
+    expect(m.returnToPending).not.toHaveBeenCalled();
+  });
+});
+
+describe("reconcileFromCallback", () => {
+  const cancelled = (problem: string | null = null) =>
+    order({ status: "cancelled", problem });
+
+  it("reports an unknown order", async () => {
+    m.getOrder.mockResolvedValue(null);
+    expect(await reconcileFromCallback("order-1")).toBe("not_found");
+    expect(m.lookupCheckout).not.toHaveBeenCalled();
+  });
+
+  it("grants a confirmed order as the callback", async () => {
+    m.lookupCheckout.mockResolvedValue(remote("confirmed"));
+    expect(await reconcileFromCallback("order-1")).toBe("handled");
+    expect(m.claimGrant).toHaveBeenCalledWith("order-1", expect.any(String), {
+      by: "callback",
+    });
+    expect(m.markGranted).toHaveBeenCalled();
+  });
+
+  it("flags a payment on a cancelled order", async () => {
+    m.getOrder.mockResolvedValue(cancelled());
+    m.lookupCheckout.mockResolvedValue(remote("claimed"));
+    expect(await reconcileFromCallback("order-1")).toBe("handled");
+    expect(m.flagCancelledOrder).toHaveBeenCalledWith(
+      "order-1",
+      PAID_AFTER_CANCEL,
+    );
+    expect(m.claimGrant).not.toHaveBeenCalled();
+  });
+
+  it("leaves an order closed as refunded alone", async () => {
+    m.getOrder.mockResolvedValue(cancelled(CLOSED_AS_REFUNDED));
+    m.lookupCheckout.mockResolvedValue(remote("confirmed"));
+    expect(await reconcileFromCallback("order-1")).toBe("handled");
+    expect(m.lookupCheckout).not.toHaveBeenCalled();
+    expect(m.flagCancelledOrder).not.toHaveBeenCalled();
+  });
+
+  it("passes a PayKit failure to the caller", async () => {
+    m.lookupCheckout.mockRejectedValue(new Error("unreachable"));
+    await expect(reconcileFromCallback("order-1")).rejects.toThrow(
+      "unreachable",
+    );
   });
 });

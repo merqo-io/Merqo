@@ -33,6 +33,7 @@ import {
   transition,
   vendorEmail,
 } from "./store";
+import { listClaimedOrders, returnToPending } from "./claim-store";
 import {
   clearGrantedMarker,
   clearStuckProblem,
@@ -317,6 +318,8 @@ describe("store reads and writes", () => {
       "plan order reserve: boom",
     ],
     ["eventPassExists", () => eventPassExists("p1"), "event pass read: boom"],
+    ["listClaimedOrders", () => listClaimedOrders(), "plan orders read: boom"],
+    ["returnToPending", () => returnToPending("o1"), "plan order update: boom"],
   ];
 
   it.each(cases)("%s throws on a database error", async (_n, call, message) => {
@@ -755,5 +758,35 @@ describe("stuck orders", () => {
       "gte",
       ["created_at", "2026-12-23T00:00:00Z"],
     ]);
+  });
+});
+
+describe("listClaimedOrders", () => {
+  it("reads paid-claimed orders oldest first", async () => {
+    const { client, calls } = builder({ data: [ROW], error: null });
+    m.createServiceClient.mockResolvedValue(client);
+    expect(await listClaimedOrders()).toHaveLength(1);
+    expect(calls).toContainEqual(["eq", ["status", "paid_claimed"]]);
+    expect(calls).toContainEqual([
+      "order",
+      ["created_at", { ascending: true }],
+    ]);
+  });
+});
+
+describe("returnToPending", () => {
+  it("moves only a paid-claimed order", async () => {
+    const { client, calls } = builder({ data: [{ id: "o1" }], error: null });
+    m.createServiceClient.mockResolvedValue(client);
+    expect(await returnToPending("o1")).toBe("moved");
+    expect(calls).toContainEqual(["eq", ["status", "paid_claimed"]]);
+  });
+
+  it.each([
+    ["lost", { data: [], error: null }],
+    ["blocked", { data: null, error: { code: "23505", message: "dup" } }],
+  ])("reports %s", async (outcome, result) => {
+    m.createServiceClient.mockResolvedValue(builder(result).client);
+    expect(await returnToPending("o1")).toBe(outcome);
   });
 });

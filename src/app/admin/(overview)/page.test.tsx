@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const {
   requireMerqoTeamMock,
@@ -11,6 +11,8 @@ const {
   fetchProductMetricsMock,
   getTenantHealthMock,
   vendorIdsByEmailMock,
+  listClaimedOrdersMock,
+  vendorEmailMock,
 } = vi.hoisted(() => ({
   requireMerqoTeamMock: vi.fn(),
   listLiveProductsMock: vi.fn(),
@@ -20,6 +22,14 @@ const {
   fetchProductMetricsMock: vi.fn(),
   getTenantHealthMock: vi.fn(),
   vendorIdsByEmailMock: vi.fn(),
+  listClaimedOrdersMock: vi.fn(),
+  vendorEmailMock: vi.fn(),
+}));
+vi.mock("@/lib/plan-orders/claim-store", () => ({
+  listClaimedOrders: listClaimedOrdersMock,
+}));
+vi.mock("@/lib/plan-orders/store", () => ({
+  vendorEmail: vendorEmailMock,
 }));
 
 vi.mock("@/lib/team", () => ({ requireMerqoTeam: requireMerqoTeamMock }));
@@ -116,6 +126,11 @@ beforeEach(() => {
   fetchProductMetricsMock.mockResolvedValue(reporting());
   getTenantHealthMock.mockResolvedValue([]);
   vendorIdsByEmailMock.mockResolvedValue({});
+  listClaimedOrdersMock.mockResolvedValue([]);
+  vendorEmailMock.mockResolvedValue("payer@x.sg");
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("needs attention", () => {
@@ -739,5 +754,70 @@ describe("status banner", () => {
 
     expect(fetchProductMetricsMock).toHaveBeenCalledWith(CONNECTED_PRINTKIT);
     expect(screen.getByText("All 2 products reporting")).toBeInTheDocument();
+  });
+});
+
+describe("plan payments marked as paid", () => {
+  const claimed = (i: number) => ({
+    id: `o${i}`,
+    vendorId: `v${i}`,
+    planSlug: "event_pass",
+    amountCents: 1400,
+  });
+
+  beforeEach(() => {
+    vi.stubEnv("PLAN_ORDERS_ENABLED", "true");
+  });
+
+  it("lists them first, linked to the plan orders page", async () => {
+    listClaimedOrdersMock.mockResolvedValue([claimed(1)]);
+    listOpenSupportMessagesMock.mockResolvedValue([message(1)]);
+
+    await show();
+
+    const link = screen.getByRole("link", { name: "payer@x.sg" });
+    expect(link).toHaveAttribute("href", "/admin/plan-orders");
+    expect(
+      screen.getByText("Event Pass, S$14.00, marked as paid."),
+    ).toBeInTheDocument();
+    expect(
+      link.compareDocumentPosition(screen.getByText("help1@x.sg")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("names an unreadable vendor Unknown and counts the rest", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vendorEmailMock.mockRejectedValue(new Error("boom"));
+    listClaimedOrdersMock.mockResolvedValue([1, 2, 3, 4, 5, 6, 7].map(claimed));
+
+    await show();
+
+    expect(screen.getAllByRole("link", { name: "Unknown" })).toHaveLength(5);
+    expect(
+      screen.getByRole("link", { name: "2 more plan payments" }),
+    ).toHaveAttribute("href", "/admin/plan-orders");
+    expect(vendorEmailMock).toHaveBeenCalledTimes(5);
+  });
+
+  it("says when they could not be loaded", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    listClaimedOrdersMock.mockRejectedValue(new Error("boom"));
+
+    await show();
+
+    expect(
+      screen.getByRole("link", { name: "Plan orders could not be loaded" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Nothing needs attention."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not read them while plan orders are off", async () => {
+    vi.stubEnv("PLAN_ORDERS_ENABLED", "");
+    await show();
+    expect(listClaimedOrdersMock).not.toHaveBeenCalled();
+    expect(screen.getByText("Nothing needs attention.")).toBeInTheDocument();
   });
 });
