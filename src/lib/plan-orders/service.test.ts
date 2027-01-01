@@ -1733,6 +1733,61 @@ describe("the claim alert", () => {
     expect(m.notifyFounder).toHaveBeenCalledTimes(1);
   });
 
+  describe("when the claim is undone", () => {
+    beforeEach(() => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      m.getOrder.mockResolvedValue(order({ status: "paid_claimed" }));
+      m.returnToPending.mockResolvedValue("moved");
+      m.lookupCheckout.mockResolvedValueOnce(remote("pending"));
+    });
+
+    it("alerts when the vendor claimed again meanwhile", async () => {
+      expect(await reconcileOrder("order-1", run())).toBe("claimed");
+      expect(m.transition).toHaveBeenCalledWith(
+        "order-1",
+        ["pending", "expired"],
+        { status: "paid_claimed" },
+      );
+      expect(m.notifyFounder).toHaveBeenCalledTimes(1);
+    });
+
+    it("stays quiet when another run made that move", async () => {
+      m.transition.mockResolvedValue(false);
+      expect(await reconcileOrder("order-1", run())).toBe("unchanged");
+      expect(m.notifyFounder).not.toHaveBeenCalled();
+    });
+
+    it("waits when paykit still shows pending, looking up once more", async () => {
+      m.lookupCheckout.mockResolvedValue(remote("pending"));
+      expect(await reconcileOrder("order-1", run())).toBe("waiting");
+      expect(m.lookupCheckout).toHaveBeenCalledTimes(2);
+      expect(m.notifyFounder).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["fails", () => Promise.reject(new Error("paykit down"))],
+      ["finds nothing", () => Promise.resolve(null)],
+    ])("waits when the second lookup %s", async (_name, answer) => {
+      m.lookupCheckout.mockImplementationOnce(answer);
+      expect(await reconcileOrder("order-1", run())).toBe("waiting");
+      expect(m.transition).not.toHaveBeenCalled();
+      expect(m.notifyFounder).not.toHaveBeenCalled();
+    });
+  });
+
+  it("flags a payment on an order cancelled mid-callback", async () => {
+    m.getOrder
+      .mockResolvedValueOnce(order())
+      .mockResolvedValueOnce(order())
+      .mockResolvedValue(order({ status: "cancelled" }));
+    m.transition.mockResolvedValue(false);
+    expect(await reconcileFromCallback("order-1")).toBe("handled");
+    expect(m.flagCancelledOrder).toHaveBeenCalledWith(
+      "order-1",
+      PAID_AFTER_CANCEL,
+    );
+  });
+
   it("is not sent when the order goes straight to granted", async () => {
     m.lookupCheckout.mockResolvedValue(remote("confirmed"));
     expect(await reconcileOrder("order-1", run())).toBe("granted");

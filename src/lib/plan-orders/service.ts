@@ -320,6 +320,17 @@ function isSettled(order: PlanOrder): boolean {
   );
 }
 
+/** Only the run that wins the move alerts the founder. */
+async function markClaimed(order: PlanOrder): Promise<ReconcileOutcome> {
+  // An expired order can still be claimed: a late payer has to be seen.
+  const moved = await transition(order.id, ["pending", "expired"], {
+    status: "paid_claimed",
+  });
+  if (!moved) return "unchanged";
+  await notifyFounder(planOrderClaimedAlertText(order, planOrdersOrigin()));
+  return "claimed";
+}
+
 /** Move an order PayKit has not confirmed: claimed, claim withdrawn, or past
  *  its deadline. */
 async function followUnconfirmed(
@@ -327,15 +338,7 @@ async function followUnconfirmed(
   remote: PaykitLookup | null,
   now: Date,
 ): Promise<ReconcileOutcome> {
-  if (remote?.status === "claimed") {
-    // An expired order can still be claimed: a late payer has to be seen.
-    const moved = await transition(order.id, ["pending", "expired"], {
-      status: "paid_claimed",
-    });
-    if (!moved) return "unchanged";
-    await notifyFounder(planOrderClaimedAlertText(order, planOrdersOrigin()));
-    return "claimed";
-  }
+  if (remote?.status === "claimed") return markClaimed(order);
   if (order.status === "expired") return "unchanged";
 
   const age = now.getTime() - new Date(order.createdAt).getTime();
@@ -350,7 +353,13 @@ async function followUnconfirmed(
     if (moved === "blocked") {
       await transition(order.id, ["paid_claimed"], { status: "cancelled" });
     }
-    return moved === "moved" ? "waiting" : "unchanged";
+    if (moved !== "moved") return "unchanged";
+    // The vendor may have claimed again since PayKit answered.
+    const again = await lookupCheckout(order.id).catch((err: unknown) => {
+      console.error("claim recheck failed", order.id, err);
+      return null;
+    });
+    return again?.status === "claimed" ? markClaimed(order) : "waiting";
   }
   if (overdue && order.status !== "confirmed") {
     const expired = await transition(order.id, ["pending", "paid_claimed"], {
@@ -449,11 +458,16 @@ async function flagIfPaid(order: PlanOrder): Promise<void> {
 export async function reconcileFromCallback(
   id: string,
 ): Promise<"handled" | "not_found"> {
-  const order = await getOrder(id);
+  let order = await getOrder(id);
   if (!order) return "not_found";
   if (order.status !== "cancelled") {
-    await reconcileOrder(id, { actor: { by: "callback" } });
-  } else if (
+    const outcome = await reconcileOrder(id, { actor: { by: "callback" } });
+    // A cancel landing mid-reconcile makes every conditional update lose.
+    if (outcome !== "unchanged") return "handled";
+    order = await getOrder(id);
+  }
+  if (
+    order?.status === "cancelled" &&
     order.problem !== CLOSED_AS_REFUNDED &&
     !isClosing(order.problem)
   ) {

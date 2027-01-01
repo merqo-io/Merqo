@@ -100,7 +100,9 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   not refunded). `reconcileOrder` moves a claimed order, expired ones included,
   to `paid_claimed` and alerts the founder once; a `paid_claimed` order PayKit
   shows as `pending` again returns to `pending` within the 7 days, or is
-  cancelled when a newer pending order holds the plan,
+  cancelled when a newer pending order holds the plan (after the return it is
+  looked up once more, so a fresh claim is not missed). The callback also runs
+  the paid-after-cancel check on an order cancelled while it was reconciling,
   `cancelOrder` (asks PayKit first and refuses a paid or claimed order),
   `closeAsRefunded` (admin; for a confirmed order, or one carrying a PayKit
   mismatch, expired ones included. It writes its own closing marker (a retry
