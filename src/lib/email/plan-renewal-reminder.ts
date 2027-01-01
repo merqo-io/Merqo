@@ -1,10 +1,10 @@
 import { GRACE_DAYS } from "@/lib/entitlements/lifecycle";
 import { sgDate } from "@/lib/plan-orders/renewal";
 
-const CONTACT_EMAIL = "team@merqo.io";
+export const CONTACT_EMAIL = "team@merqo.io";
 const DAY_MS = 86_400_000;
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")

@@ -32,6 +32,7 @@ const m = vi.hoisted(() => ({
   unfinishedGrant: vi.fn(),
   replacePeriodStart: vi.fn(),
   returnToPending: vi.fn(),
+  emailVendor: vi.fn(),
   listCancelledCheckouts: vi.fn(),
   flagCancelledOrder: vi.fn(),
   notifyFounder: vi.fn(),
@@ -81,6 +82,7 @@ vi.mock("./stuck-store", () => ({
   markClosing: m.markClosing,
   removeClosingMarker: m.removeClosingMarker,
 }));
+vi.mock("./vendor-email", () => ({ emailVendor: m.emailVendor }));
 vi.mock("./pending-store", () => ({
   returnToPending: m.returnToPending,
 }));
@@ -357,6 +359,10 @@ describe("reconcileOrder", () => {
     expect(out.sort()).toEqual(["granted", "unchanged"]);
     expect(m.grantSubscription).toHaveBeenCalledTimes(1);
     expect(m.markGranted).toHaveBeenCalledTimes(1);
+    expect(m.emailVendor).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: "order-1" }),
+      "started",
+    );
   });
 
   it("releases the claim when the grant fails so a later run retries", async () => {
@@ -803,6 +809,16 @@ describe("rejectOrder", () => {
           ]
         : [],
     );
+    expect(m.emailVendor.mock.calls).toEqual(
+      outcome === "rejected" ? [[claimed(), "payment_not_found"]] : [],
+    );
+  });
+
+  it("sends no email when another run moved the order first", async () => {
+    m.lookupCheckout.mockResolvedValue(remote("pending"));
+    m.transition.mockResolvedValue(false);
+    expect(await rejectOrder("order-1")).toBe("not_rejectable");
+    expect(m.emailVendor).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -1564,6 +1580,7 @@ describe("a paid order that is not granted", () => {
       expect.stringContaining("order-1 (tier-a) was granted but is no longer"),
     );
     expect(m.setProblem).not.toHaveBeenCalled();
+    expect(m.emailVendor).not.toHaveBeenCalled();
     expect(m.clearStuckProblem).not.toHaveBeenCalled();
     expect(m.releaseGrant).not.toHaveBeenCalled();
   });

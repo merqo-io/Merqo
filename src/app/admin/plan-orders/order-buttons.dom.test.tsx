@@ -113,7 +113,7 @@ const DIALOGS = [
   {
     trigger: "Reject",
     props: { rejectable: true },
-    says: /claim is withdrawn in PayKit.*order is cancelled.*not sent to the vendor/i,
+    says: /withdrawn in PayKit.*order is cancelled.*gets an email.*is not sent/i,
     accept: "Reject payment",
     back: "Keep order",
     action: m.reject,
