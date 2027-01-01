@@ -5,7 +5,6 @@ type Email = { subject: string; text: string; html: string };
 
 interface Input {
   planSlug: string;
-  /** Null when this site's origin is not configured; the email has no link. */
   dashboardUrl: string | null;
 }
 
