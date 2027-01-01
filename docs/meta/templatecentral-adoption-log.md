@@ -2,6 +2,32 @@
 
 Rehomed from AGENTS.md (the "templateCentral 6.0.4 review" and "Project-Specific Notes" sections). History, not current rules.
 
+## Protostar 9.0.2 review (2026-12-31)
+
+templateCentral is now Protostar. `harness.json` moved 7.2.2 to 9.0.2 with
+`harness-refresh.sh --route adopt`. Seeded files are adopted as shipped unless
+listed below.
+
+Kept local or merged:
+
+- `settings.json`: hand-merged. Template deny and ask rules and hooks added. Hooks
+  stay shell strings, because a bare `bash` in exec form resolves to the WSL
+  launcher on Windows.
+- `block-no-verify.sh`: local parser kept; the `LEFTHOOK` and `GIT_CONFIG_*`
+  blocks ported.
+- `protect-files.sh`: local guard kept (blocks reads, resolves symlinks); the new
+  gate files added to the ask list.
+- `user-prompt-guard.cjs`, `session-context.sh`, `dependabot.yml`: local
+  (`--keep`; dependabot gains the cooldown).
+- `stop-checks.sh`: template, with the limit raised to fit this suite.
+- `ci.yml`: keeps the kit's jobs and required check names and runs every gate in
+  `gates.txt`.
+- `pnpm-workspace.yaml`: `minimumReleaseAge` 1440, not 10080, while security
+  overrides are younger than a week.
+
+Not adopted: removing `.husky/` and `.claude/deps-gate.sh` (a follow-up change),
+test sharding, Node 26, pnpm 12.
+
 ## templateCentral 7.2.2 review (2026-11-04)
 
 `harness.json` moved 6.0.4 → 7.2.2 by 3-way merge (6.0.4 upstream → 7.2.2

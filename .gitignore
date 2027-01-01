@@ -66,3 +66,9 @@ supabase/.temp
 
 # Demo recorder output (webm, steps.json, composed mp4)
 scripts/demo/out/
+# Added by Protostar: files the harness gates write
+.agents
+diff-cover.txt
+sbom.json
+/dist/
+/report/

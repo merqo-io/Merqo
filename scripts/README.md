@@ -2,9 +2,16 @@
 
 ## Purpose
 
-Founder-run maintenance scripts, invoked manually.
+Repo tooling run outside the app: merge-gate scripts and founder-run maintenance scripts.
 
 ## Contents
+
+- `check-route-logging.mjs`: fails `pnpm check` when an App Router handler under `src/app/api` is not wrapped in `withLogging()`.
+- `check-*.sh`, `check-comments.{mjs,py}`, `duplicate-tests-ts.mjs`, `scan-secrets.sh`, `test-budget.sh`, `smoke.sh`, `generate-sbom.sh`: one merge gate each, run by `lefthook.yml` and `.claude/ci-gates.sh` (`docs/harness.md`).
+- `gate-baseline.sh`, `gate-baselined.sh`: record findings that predate a gate and fail only new ones.
+- `gate-ratchet.sh`: refuses a change that weakens a gate compared with the base branch.
+- `lib.sh`, `seeded-files.sh`, `seeded-diff.sh`, `run-verify.sh`: shared helpers for the gates and git hooks.
+- `set-coverage-floor.sh`, `remove-harness.sh`: run by hand.
 
 - `check-legal-version-skew.mjs` compares the terms, privacy and pilot legal
   versions at each app's exact locked `@merqo/ui` Git commit. Different UI

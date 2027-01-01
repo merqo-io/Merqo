@@ -64,7 +64,7 @@ jobs:
           node-version: 24.22.1
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Hard gate on PRODUCTION deps (what actually ships): fails closed on high/critical advisories,
-      # tool or network failure and unparseable output. Only .claude/dep-audit-allow.txt (expiring
-      # entries) suppresses an advisory.
-      - run: bash .claude/deps-gate.sh
+      # Hard gate on prod and dev deps: fails closed on an advisory of any severity, tool or network
+      # failure and unparseable output. Only .claude/dep-audit-allow.txt (expiring entries)
+      # suppresses an advisory.
+      - run: bash .claude/ci-gates.sh deps
