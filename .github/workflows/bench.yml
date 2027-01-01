@@ -1,0 +1,422 @@
+name: bench
+
+# Throwaway CI speed benchmark; this branch is never merged.
+on:
+  push:
+    branches: [bench/ci-speed-run]
+
+permissions:
+  contents: read
+
+env:
+  # A "[shards]" commit message runs only the shard phase, with the pool picked from the test results.
+  SHARD_POOL: forks
+  SHARD_WORKERS: "4"
+
+jobs:
+  tests:
+    if: ${{ !contains(github.event.head_commit.message, '[shards]') }}
+    name: tests ${{ matrix.v.id }} r${{ matrix.rep }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        rep: [1, 2, 3]
+        v:
+          - { id: a-forks2, pool: forks, workers: 2 }
+          - { id: b-forks4, pool: forks, workers: 4 }
+          - { id: c-threads2, pool: threads, workers: 2 }
+          - { id: d-threads4, pool: threads, workers: 4 }
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@a15d269cd4658e1107c09f1fabf4cbd7bd1f308a # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Machine
+        run: nproc && free -m
+      - name: bench tests
+        run: >-
+          pnpm test:ci --reporter=default --reporter=json --outputFile.json=report/merged.json
+          --pool=${{ matrix.v.pool }} --maxWorkers=${{ matrix.v.workers }}
+          --coverage.reporter=text --coverage.reporter=lcov --coverage.reporter=cobertura --coverage.reporter=json-summary
+      - name: Result
+        if: always()
+        env:
+          ID: tests-${{ matrix.v.id }}-${{ matrix.rep }}
+        run: |
+          mkdir -p out
+          node -e '
+            const fs = require("fs");
+            const r = JSON.parse(fs.readFileSync("report/merged.json"));
+            let cov;
+            try { cov = JSON.parse(fs.readFileSync("coverage/coverage-summary.json")).total; } catch {}
+            const failed = r.testResults.flatMap((f) => {
+              const t = f.assertionResults.filter((a) => a.status === "failed").map((a) => f.name.split("/Merqo/").pop() + " > " + a.fullName);
+              return t.length || f.status !== "failed" ? t : [f.name + ": " + f.message.slice(0, 300)];
+            });
+            const out = { id: process.env.ID, files: r.testResults.length, passed: r.numPassedTests, skipped: r.numPendingTests + r.numTodoTests, failedCount: r.numFailedTests, failed,
+              coverage: cov && [cov.statements.pct, cov.branches.pct, cov.functions.pct, cov.lines.pct].join("/") };
+            fs.writeFileSync("out/" + process.env.ID + ".json", JSON.stringify(out));
+            console.log("BENCH " + JSON.stringify(out));
+          '
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: result-tests-${{ matrix.v.id }}-${{ matrix.rep }}
+          path: out/
+
+  static:
+    needs: tests
+    if: ${{ always() && !contains(github.event.head_commit.message, '[shards]') }}
+    name: static ${{ matrix.kind }} r${{ matrix.rep }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        rep: [1, 2, 3]
+        kind: [serial, parallel, cache]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@a15d269cd4658e1107c09f1fabf4cbd7bd1f308a # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: bench prettier
+        if: matrix.kind == 'serial'
+        run: prettier --check .
+      - name: bench eslint
+        if: ${{ !cancelled() && matrix.kind == 'serial' }}
+        run: bash scripts/gate-baselined.sh lint -- eslint --max-warnings=0 .
+      - name: bench tsc
+        if: ${{ !cancelled() && matrix.kind == 'serial' }}
+        run: bash scripts/gate-baselined.sh types -- tsc --noEmit
+      - name: bench route-logging
+        if: ${{ !cancelled() && matrix.kind == 'serial' }}
+        run: bash scripts/gate-baselined.sh route-logging -- node scripts/check-route-logging.mjs
+      - name: bench all four in parallel
+        if: matrix.kind == 'parallel'
+        run: |
+          pids=()
+          prettier --check . & pids+=($!)
+          bash scripts/gate-baselined.sh lint -- eslint --max-warnings=0 . & pids+=($!)
+          bash scripts/gate-baselined.sh types -- tsc --noEmit & pids+=($!)
+          bash scripts/gate-baselined.sh route-logging -- node scripts/check-route-logging.mjs & pids+=($!)
+          rc=0
+          for p in "${pids[@]}"; do wait "$p" || rc=1; done
+          exit "$rc"
+      - name: bench eslint cache cold
+        if: matrix.kind == 'cache'
+        run: bash scripts/gate-baselined.sh lint -- eslint --max-warnings=0 --cache --cache-strategy content --cache-location "$RUNNER_TEMP/eslintcache" .
+      - name: bench eslint cache warm
+        if: ${{ !cancelled() && matrix.kind == 'cache' }}
+        run: bash scripts/gate-baselined.sh lint -- eslint --max-warnings=0 --cache --cache-strategy content --cache-location "$RUNNER_TEMP/eslintcache" .
+      - name: bench tsc incremental cold
+        if: ${{ !cancelled() && matrix.kind == 'cache' }}
+        run: bash scripts/gate-baselined.sh types -- tsc --noEmit --incremental --tsBuildInfoFile "$RUNNER_TEMP/tsbuildinfo"
+      - name: bench tsc incremental warm
+        if: ${{ !cancelled() && matrix.kind == 'cache' }}
+        run: bash scripts/gate-baselined.sh types -- tsc --noEmit --incremental --tsBuildInfoFile "$RUNNER_TEMP/tsbuildinfo"
+
+  db:
+    needs: tests
+    if: ${{ always() && !contains(github.event.head_commit.message, '[shards]') }}
+    name: db ${{ matrix.variant }} r${{ matrix.rep }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        rep: [1, 2, 3]
+        variant: [a-start, b-db-start]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@ab058987d8d6c725971f6cf9d0b5c98467e30bd1 # v1.7.1
+        with:
+          version: 2.109.0
+      - name: bench supabase start
+        run: supabase ${{ matrix.variant == 'a-start' && 'start' || 'db start' }}
+      - name: bench supabase test db
+        run: |
+          set -o pipefail
+          supabase test db 2>&1 | tee test.log
+      - name: Result
+        if: always()
+        env:
+          ID: db-${{ matrix.variant }}-${{ matrix.rep }}
+        run: |
+          mkdir -p out
+          applied=$(docker exec supabase_db_merqo psql -U postgres -tAc 'select count(*) from supabase_migrations.schema_migrations' || echo error)
+          summary=$(grep -E '^(Files=|Result:)' test.log | tr '\n' ' ' || true)
+          failed=$(grep -E '^not ok|Failed test' test.log | head -20 || true)
+          docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}'
+          jq -nc --arg id "$ID" --arg a "$applied" --arg f "$(ls supabase/migrations/*.sql | wc -l)" --arg s "$summary" --arg x "$failed" \
+            --arg images "$(docker images -q | wc -l)" '{id:$id,applied:$a,migrationFiles:$f,pgtap:$s,failed:$x,images:$images}' | tee "out/$ID.json"
+      - name: bench supabase stop
+        if: always()
+        run: supabase stop
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: result-db-${{ matrix.variant }}-${{ matrix.rep }}
+          path: out/
+
+  e2e-admin:
+    needs: [static, db]
+    if: ${{ always() && !contains(github.event.head_commit.message, '[shards]') }}
+    name: admin ${{ matrix.variant }} r${{ matrix.rep }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        rep: [1, 2, 3]
+        variant: [a-full, b-exclude]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@a15d269cd4658e1107c09f1fabf4cbd7bd1f308a # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: supabase/setup-cli@ab058987d8d6c725971f6cf9d0b5c98467e30bd1 # v1.7.1
+        with:
+          version: 2.109.0
+      - run: supabase start --help
+      - name: bench supabase start
+        run: >-
+          supabase start ${{ matrix.variant == 'b-exclude' && '-x studio,imgproxy,edge-runtime,logflare,vector,realtime,storage-api,postgres-meta,mailpit,supavisor' || '' }}
+      - name: Capture local Supabase env
+        run: |
+          status=$(supabase status -o json)
+          echo "$status" | jq -c '{API_URL: (.API_URL != null), PUBLISHABLE_KEY: (.PUBLISHABLE_KEY != null), SECRET_KEY: (.SECRET_KEY != null)}' | tee status-keys.json
+          docker ps --format '{{.Names}}'
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$(echo "$status" | jq -r .API_URL)"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$(echo "$status" | jq -r .PUBLISHABLE_KEY)"
+            echo "SUPABASE_SECRET_KEY=$(echo "$status" | jq -r .SECRET_KEY)"
+          } >> "$GITHUB_ENV"
+      - name: Seed e2e fixtures
+        env:
+          MERQO_E2E_TEAM_EMAIL: e2e-team@merqo.test
+          MERQO_E2E_TEAM_PASSWORD: e2e-test-pass-123
+          MERQO_E2E_ADDABLE_EMAIL: e2e-addable@merqo.test
+          MERQO_E2E_TEST_KIT_SLUG: e2e-testkit
+          MERQO_E2E_TEST_KIT_NAME: E2E Test Kit
+        run: |
+          api="$NEXT_PUBLIC_SUPABASE_URL"
+          key="$SUPABASE_SECRET_KEY"
+          auth() { curl -sf -H "apikey: $key" -H "Authorization: Bearer $key" "$@"; }
+          team_id=$(auth -X POST "$api/auth/v1/admin/users" \
+            -H "Content-Type: application/json" \
+            -d "{\"email\":\"$MERQO_E2E_TEAM_EMAIL\",\"password\":\"$MERQO_E2E_TEAM_PASSWORD\",\"email_confirm\":true}" \
+            | jq -r .id)
+          auth -X POST "$api/auth/v1/admin/users" \
+            -H "Content-Type: application/json" \
+            -d "{\"email\":\"$MERQO_E2E_ADDABLE_EMAIL\",\"password\":\"$MERQO_E2E_TEAM_PASSWORD\",\"email_confirm\":true}" \
+            > /dev/null
+          auth -X POST "$api/rest/v1/merqo_team" \
+            -H "Content-Profile: merqo" -H "Content-Type: application/json" \
+            -d "{\"user_id\":\"$team_id\"}" > /dev/null
+          auth -X POST "$api/rest/v1/products" \
+            -H "Content-Profile: merqo" -H "Content-Type: application/json" \
+            -d "{\"slug\":\"$MERQO_E2E_TEST_KIT_SLUG\",\"name\":\"$MERQO_E2E_TEST_KIT_NAME\",\"status\":\"live\"}" \
+            > /dev/null
+      - name: bench playwright install
+        run: pnpm exec playwright install --with-deps chromium
+      - name: bench e2e
+        env:
+          MERQO_E2E_AUTH: "1"
+          MERQO_E2E_TEAM_EMAIL: e2e-team@merqo.test
+          MERQO_E2E_TEAM_PASSWORD: e2e-test-pass-123
+          MERQO_E2E_ADDABLE_EMAIL: e2e-addable@merqo.test
+          MERQO_E2E_TEST_KIT_SLUG: e2e-testkit
+          MERQO_E2E_TEST_KIT_NAME: E2E Test Kit
+          PLAYWRIGHT_JSON_OUTPUT_NAME: report/pw.json
+        run: pnpm exec playwright test --reporter=list,json
+      - name: Result
+        if: always()
+        env:
+          ID: admin-${{ matrix.variant }}-${{ matrix.rep }}
+        run: bash -c "$RESULT_PW"
+      - name: bench supabase stop
+        if: always()
+        run: supabase stop
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: result-admin-${{ matrix.variant }}-${{ matrix.rep }}
+          path: out/
+    env:
+      RESULT_PW: &result_pw |
+        mkdir -p out
+        node -e '
+          const fs = require("fs");
+          const r = JSON.parse(fs.readFileSync("report/pw.json"));
+          const bad = [];
+          const walk = (s, p) => {
+            for (const spec of s.specs || []) for (const t of spec.tests) if (t.status === "unexpected" || t.status === "flaky") bad.push(t.status + ": " + spec.file + " > " + p + spec.title);
+            for (const c of s.suites || []) walk(c, p + c.title + " > ");
+          };
+          for (const s of r.suites) walk(s, "");
+          let status;
+          try { status = JSON.parse(fs.readFileSync("status-keys.json")); } catch {}
+          const out = { id: process.env.ID, passed: r.stats.expected, skipped: r.stats.skipped, failed: r.stats.unexpected, flaky: r.stats.flaky, bad, errors: r.errors.map((e) => e.message.slice(0, 300)), status };
+          fs.writeFileSync("out/" + process.env.ID + ".json", JSON.stringify(out));
+          console.log("BENCH " + JSON.stringify(out));
+        '
+
+  playwright:
+    needs: [static, db]
+    if: ${{ always() && !contains(github.event.head_commit.message, '[shards]') }}
+    name: pw ${{ matrix.v.id }} r${{ matrix.rep }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        rep: [1, 2, 3]
+        v:
+          - { id: a-with-deps, args: "--with-deps chromium" }
+          - { id: b-no-deps, args: chromium }
+          - { id: c-only-shell, args: "--only-shell chromium" }
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_dummy
+      SUPABASE_SECRET_KEY: sb_secret_ci_dummy
+      RESULT_PW: *result_pw
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@a15d269cd4658e1107c09f1fabf4cbd7bd1f308a # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: bench playwright install
+        run: pnpm exec playwright install ${{ matrix.v.args }}
+      - name: bench e2e
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: report/pw.json
+        run: pnpm exec playwright test --reporter=list,json
+      - name: Result
+        if: always()
+        env:
+          ID: pw-${{ matrix.v.id }}-${{ matrix.rep }}
+        run: bash -c "$RESULT_PW"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: result-pw-${{ matrix.v.id }}-${{ matrix.rep }}
+          path: out/
+
+  shard:
+    if: ${{ contains(github.event.head_commit.message, '[shards]') }}
+    name: shard ${{ matrix.shard }} r${{ matrix.rep }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        rep: [1, 2, 3]
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@a15d269cd4658e1107c09f1fabf4cbd7bd1f308a # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: bench shard tests
+        run: >-
+          pnpm test:ci --shard=${{ matrix.shard }}/2 --reporter=default --reporter=blob
+          --pool="$SHARD_POOL" --maxWorkers="$SHARD_WORKERS"
+          --coverage.thresholds.statements=0 --coverage.thresholds.branches=0 --coverage.thresholds.functions=0 --coverage.thresholds.lines=0
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: blob-${{ matrix.rep }}-${{ matrix.shard }}
+          path: .vitest-reports/
+          include-hidden-files: true
+
+  merge:
+    needs: shard
+    if: ${{ always() && contains(github.event.head_commit.message, '[shards]') }}
+    name: merge r${{ matrix.rep }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        rep: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@a15d269cd4658e1107c09f1fabf4cbd7bd1f308a # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: blob-${{ matrix.rep }}-*
+          path: .vitest-reports
+          merge-multiple: true
+      - name: bench merge reports
+        run: >-
+          pnpm exec vitest run --merge-reports --coverage --reporter=default --reporter=json --outputFile.json=report/merged.json
+          --coverage.reporter=text --coverage.reporter=lcov --coverage.reporter=cobertura --coverage.reporter=json-summary
+      - name: Result
+        if: always()
+        env:
+          ID: shards-merged-${{ matrix.rep }}
+        run: |
+          mkdir -p out
+          node -e '
+            const fs = require("fs");
+            const r = JSON.parse(fs.readFileSync("report/merged.json"));
+            let cov;
+            try { cov = JSON.parse(fs.readFileSync("coverage/coverage-summary.json")).total; } catch {}
+            const failed = r.testResults.flatMap((f) => f.assertionResults.filter((a) => a.status === "failed").map((a) => a.fullName));
+            const out = { id: process.env.ID, files: r.testResults.length, passed: r.numPassedTests, skipped: r.numPendingTests + r.numTodoTests, failedCount: r.numFailedTests, failed,
+              coverage: cov && [cov.statements.pct, cov.branches.pct, cov.functions.pct, cov.lines.pct].join("/") };
+            fs.writeFileSync("out/" + process.env.ID + ".json", JSON.stringify(out));
+            console.log("BENCH " + JSON.stringify(out));
+          '
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: result-shards-merged-${{ matrix.rep }}
+          path: out/
