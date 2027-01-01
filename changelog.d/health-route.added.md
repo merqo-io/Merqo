@@ -1,1 +1,0 @@
-- A public `GET /api/health` route that answers 200 with a status and timestamp, for the CI smoke check and uptime monitors.

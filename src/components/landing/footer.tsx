@@ -22,7 +22,7 @@ export function Footer({
       kitName="merqo"
       layout="compact"
       tagline={"Simple tools for Singapore’s small sellers."}
-      copyright="© 2026 merqo"
+      copyright={`© ${new Date().getFullYear()} merqo`}
       signInLabel="Sign in →"
       showSignIn={showSignIn}
       reserveBackToTop={reserveBackToTop}
