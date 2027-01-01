@@ -53,46 +53,31 @@ describe("POST /api/paykit/payment-status", () => {
     expect(m.reconcileFromCallback).toHaveBeenCalledWith(ID);
   });
 
-  it("is not there while plan orders are off", async () => {
-    vi.stubEnv("PLAN_ORDERS_ENABLED", "");
-    expect((await call()).status).toBe(404);
-    expect(m.reconcileFromCallback).not.toHaveBeenCalled();
+  it.each([
+    [404, 0, () => vi.stubEnv("PLAN_ORDERS_ENABLED", "")],
+    [429, 0, () => m.rateLimit.mockResolvedValue(false)],
+    [404, 1, () => m.reconcileFromCallback.mockResolvedValue("not_found")],
+    [503, 1, () => m.reconcileFromCallback.mockRejectedValue(new Error("x"))],
+  ])("answers %i (%#)", async (status, reconciled, arrange) => {
+    arrange();
+    expect((await call()).status).toBe(status);
+    expect(m.reconcileFromCallback).toHaveBeenCalledTimes(reconciled);
   });
 
-  it("refuses a caller over the limit", async () => {
-    m.rateLimit.mockResolvedValue(false);
-    expect((await call()).status).toBe(429);
+  it.each([
+    [401, { order_ref: ID }, null],
+    [401, { order_ref: ID }, "Bearer wrong!"],
+    [401, { order_ref: ID }, "s3cret"],
+    [400, "not json"],
+    [400, {}],
+    [400, { order_ref: "order-1" }],
+  ])("refuses with %i (%#)", async (status, body, auth?: string | null) => {
+    expect((await call(body, auth)).status).toBe(status);
     expect(m.reconcileFromCallback).not.toHaveBeenCalled();
   });
-
-  it.each([null, "Bearer wrong!", "s3cret"])(
-    "refuses the authorization %s",
-    async (auth) => {
-      expect((await call({ order_ref: ID }, auth)).status).toBe(401);
-      expect(m.reconcileFromCallback).not.toHaveBeenCalled();
-    },
-  );
 
   it("rejects everything while the secret is unset", async () => {
     vi.stubEnv("PAYKIT_CALLBACK_SECRET", "");
     expect((await call({ order_ref: ID }, "Bearer ")).status).toBe(401);
-  });
-
-  it.each(["not json", {}, { order_ref: "order-1" }])(
-    "rejects the body %s",
-    async (body) => {
-      expect((await call(body)).status).toBe(400);
-      expect(m.reconcileFromCallback).not.toHaveBeenCalled();
-    },
-  );
-
-  it("answers 404 for an order it does not have", async () => {
-    m.reconcileFromCallback.mockResolvedValue("not_found");
-    expect((await call()).status).toBe(404);
-  });
-
-  it("asks for a retry when PayKit or the database fails", async () => {
-    m.reconcileFromCallback.mockRejectedValue(new Error("down"));
-    expect((await call()).status).toBe(503);
   });
 });

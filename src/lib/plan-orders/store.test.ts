@@ -761,7 +761,7 @@ describe("stuck orders", () => {
   });
 });
 
-describe("listClaimedOrders", () => {
+describe("claim store", () => {
   it("reads paid-claimed orders oldest first", async () => {
     const { client, calls } = builder({ data: [ROW], error: null });
     m.createServiceClient.mockResolvedValue(client);
@@ -772,21 +772,15 @@ describe("listClaimedOrders", () => {
       ["created_at", { ascending: true }],
     ]);
   });
-});
-
-describe("returnToPending", () => {
-  it("moves only a paid-claimed order", async () => {
-    const { client, calls } = builder({ data: [{ id: "o1" }], error: null });
-    m.createServiceClient.mockResolvedValue(client);
-    expect(await returnToPending("o1")).toBe("moved");
-    expect(calls).toContainEqual(["eq", ["status", "paid_claimed"]]);
-  });
 
   it.each([
+    ["moved", { data: [{ id: "o1" }], error: null }],
     ["lost", { data: [], error: null }],
     ["blocked", { data: null, error: { code: "23505", message: "dup" } }],
-  ])("reports %s", async (outcome, result) => {
-    m.createServiceClient.mockResolvedValue(builder(result).client);
+  ])("returnToPending reports %s", async (outcome, result) => {
+    const { client, calls } = builder(result);
+    m.createServiceClient.mockResolvedValue(client);
     expect(await returnToPending("o1")).toBe(outcome);
+    expect(calls).toContainEqual(["eq", ["status", "paid_claimed"]]);
   });
 });
