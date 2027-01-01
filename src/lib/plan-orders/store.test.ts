@@ -33,7 +33,6 @@ import {
   transition,
   vendorEmail,
 } from "./store";
-import { returnToPending } from "./pending-store";
 import {
   clearGrantedMarker,
   clearStuckProblem,
@@ -44,6 +43,7 @@ import {
   raiseStuckProblem,
   removeClosingMarker,
 } from "./stuck-store";
+import { returnToPending } from "./pending-store";
 
 /** A thenable query builder that records every call made on it. */
 function builder(result: { data: unknown; error: unknown }) {
@@ -265,6 +265,7 @@ describe("store reads and writes", () => {
 
   const cases: [string, () => Promise<unknown>, string][] = [
     ["listOwnOrders", () => listOwnOrders(), "plan orders read: boom"],
+    ["returnToPending", () => returnToPending("o1"), "plan order update: boom"],
     ["listRecentOrders", () => listRecentOrders(5), "plan orders read: boom"],
     ["listOpenOrders", () => listOpenOrders("v1"), "plan orders read: boom"],
     ["getOrder", () => getOrder("o1"), "plan order read: boom"],
@@ -318,7 +319,6 @@ describe("store reads and writes", () => {
       "plan order reserve: boom",
     ],
     ["eventPassExists", () => eventPassExists("p1"), "event pass read: boom"],
-    ["returnToPending", () => returnToPending("o1"), "plan order update: boom"],
   ];
 
   it.each(cases)("%s throws on a database error", async (_n, call, message) => {
