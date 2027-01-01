@@ -23,9 +23,6 @@ import {
   formatMoney,
   type AdminOverviewProps,
 } from "@merqo/ui";
-import { planOrdersEnabled } from "@/lib/plan-orders/flag";
-import { listClaimedOrders } from "@/lib/plan-orders/claim-store";
-import type { PlanOrder } from "@/lib/plan-orders/store";
 import { ATTENTION_PREVIEW, attentionItems } from "../attention-items";
 import { PagedList } from "../paged-list";
 import { onboardingShortcuts } from "../onboarding-funnel";
@@ -188,14 +185,12 @@ async function readTenantHealth(
 
 /** `null` when any source failed: a partial list would read as the whole one. */
 async function readAttention({
-  claimedOrders,
   products,
   grants,
   support,
   tenantHealth,
   results,
 }: {
-  claimedOrders: PlanOrder[] | null;
   products: RegistryRow[] | null;
   grants: VendorGrant[] | null;
   support: OpenSupportMessage[] | null;
@@ -203,14 +198,7 @@ async function readAttention({
   results: MetricsResult[];
 }) {
   if (!products || !grants || !support || !tenantHealth) return null;
-  return attentionItems({
-    claimedOrders,
-    products,
-    results,
-    grants,
-    support,
-    tenantHealth,
-  });
+  return attentionItems({ products, results, grants, support, tenantHealth });
 }
 
 export default async function AdminOverviewPage() {
@@ -235,9 +223,6 @@ export default async function AdminOverviewPage() {
     ),
   ]);
   const tenantHealth = await readTenantHealth(products, grants);
-  const claimedOrders = planOrdersEnabled()
-    ? await orNull("plan orders", listClaimedOrders())
-    : [];
   const totals = summarizeOverview(results);
 
   const reported =
@@ -253,7 +238,6 @@ export default async function AdminOverviewPage() {
   if (reported) metrics = products.length === 0 ? [] : keyNumbers(totals);
 
   const attention = await readAttention({
-    claimedOrders,
     products,
     results,
     grants,

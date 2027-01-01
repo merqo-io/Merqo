@@ -79,7 +79,7 @@ vi.mock("./stuck-store", () => ({
   markClosing: m.markClosing,
   removeClosingMarker: m.removeClosingMarker,
 }));
-vi.mock("./claim-store", () => ({
+vi.mock("./pending-store", () => ({
   returnToPending: m.returnToPending,
 }));
 vi.mock("./store", () => ({
@@ -1663,7 +1663,6 @@ describe("a claim PayKit no longer shows", () => {
     m.lookupCheckout.mockResolvedValue(remote("pending"));
   });
 
-  // The recheck's answer, returnToPending's, the outcome, later status moves.
   it.each([
     ["claimed", "moved", "claimed", ["paid_claimed"]],
     ["pending", "moved", "waiting", []],

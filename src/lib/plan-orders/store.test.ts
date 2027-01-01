@@ -33,7 +33,7 @@ import {
   transition,
   vendorEmail,
 } from "./store";
-import { listClaimedOrders, returnToPending } from "./claim-store";
+import { returnToPending } from "./pending-store";
 import {
   clearGrantedMarker,
   clearStuckProblem,
@@ -318,7 +318,6 @@ describe("store reads and writes", () => {
       "plan order reserve: boom",
     ],
     ["eventPassExists", () => eventPassExists("p1"), "event pass read: boom"],
-    ["listClaimedOrders", () => listClaimedOrders(), "plan orders read: boom"],
     ["returnToPending", () => returnToPending("o1"), "plan order update: boom"],
   ];
 
@@ -513,6 +512,19 @@ describe("period start", () => {
     await expect(replacePeriodStart("o1", "claim", "x")).rejects.toThrow(
       "claim no longer held",
     );
+  });
+});
+
+describe("returnToPending", () => {
+  it.each([
+    ["moved", { data: [{ id: "o1" }], error: null }],
+    ["lost", { data: [], error: null }],
+    ["blocked", { data: null, error: { code: "23505", message: "dup" } }],
+  ])("reports %s", async (outcome, result) => {
+    const { client, calls } = builder(result);
+    m.createServiceClient.mockResolvedValue(client);
+    expect(await returnToPending("o1")).toBe(outcome);
+    expect(calls).toContainEqual(["eq", ["status", "paid_claimed"]]);
   });
 });
 
@@ -758,29 +770,5 @@ describe("stuck orders", () => {
       "gte",
       ["created_at", "2026-12-23T00:00:00Z"],
     ]);
-  });
-});
-
-describe("claim store", () => {
-  it("reads paid-claimed orders oldest first", async () => {
-    const { client, calls } = builder({ data: [ROW], error: null });
-    m.createServiceClient.mockResolvedValue(client);
-    expect(await listClaimedOrders()).toHaveLength(1);
-    expect(calls).toContainEqual(["eq", ["status", "paid_claimed"]]);
-    expect(calls).toContainEqual([
-      "order",
-      ["created_at", { ascending: true }],
-    ]);
-  });
-
-  it.each([
-    ["moved", { data: [{ id: "o1" }], error: null }],
-    ["lost", { data: [], error: null }],
-    ["blocked", { data: null, error: { code: "23505", message: "dup" } }],
-  ])("returnToPending reports %s", async (outcome, result) => {
-    const { client, calls } = builder(result);
-    m.createServiceClient.mockResolvedValue(client);
-    expect(await returnToPending("o1")).toBe(outcome);
-    expect(calls).toContainEqual(["eq", ["status", "paid_claimed"]]);
   });
 });

@@ -17,13 +17,12 @@ function reply(status: number, body: object): Response {
   });
 }
 
-/** PayKit calls this when a payment is claimed, undone, declined or confirmed,
- *  and retries on 429 and 5xx. The answer carries nothing about the order. */
+/** PayKit's payment notice, retried on 429 and 5xx; the answer says nothing of
+ *  the order. The limit runs before the secret check to bound guesses, and is
+ *  open on a counter outage because the secret is the gate. */
 export const POST = withLogging(async (request) => {
   if (!planOrdersEnabled()) return reply(404, { error: "Not found" });
   const ip = clientIp(request.headers);
-  // Counted before the secret check so guesses are bounded; open on a counter
-  // outage because the secret is the gate.
   const allowed = await rateLimit({
     bucket: "bearer:paykit-payment-status",
     key: ip,

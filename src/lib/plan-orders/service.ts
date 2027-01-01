@@ -25,7 +25,6 @@ import {
   type GrantActor,
   type PlanOrder,
 } from "./store";
-import { returnToPending } from "./claim-store";
 import {
   alertFounder,
   coveredByOtherPlan,
@@ -41,6 +40,7 @@ import {
   PAID_AFTER_CANCEL,
   PAYKIT_MISMATCH,
 } from "./problems";
+import { returnToPending } from "./pending-store";
 import { flagCancelledOrder } from "./stuck-store";
 import { earlyRenewalCopy, renewalState } from "./renewal";
 import { planOrdersOrigin } from "./site-origin";
@@ -320,9 +320,9 @@ function isSettled(order: PlanOrder): boolean {
   );
 }
 
-/** Only the run that wins the move alerts the founder. */
+/** Only the run that wins the move alerts the founder. An expired order counts:
+ *  a late payer has to be seen. */
 async function markClaimed(order: PlanOrder): Promise<ReconcileOutcome> {
-  // An expired order can still be claimed: a late payer has to be seen.
   const moved = await transition(order.id, ["pending", "expired"], {
     status: "paid_claimed",
   });
@@ -332,7 +332,8 @@ async function markClaimed(order: PlanOrder): Promise<ReconcileOutcome> {
 }
 
 /** Move an order PayKit has not confirmed: claimed, claim withdrawn, or past
- *  its deadline. */
+ *  its deadline. PayKit answers pending once a claim is declined or undone, and
+ *  the vendor may claim again right after, hence the second lookup. */
 async function followUnconfirmed(
   order: PlanOrder,
   remote: PaykitLookup | null,
@@ -343,7 +344,6 @@ async function followUnconfirmed(
 
   const age = now.getTime() - new Date(order.createdAt).getTime();
   const overdue = age > ORDER_TTL_DAYS * DAY_MS;
-  // PayKit answers pending once a claim is declined or undone.
   if (
     remote?.status === "pending" &&
     order.status === "paid_claimed" &&
@@ -354,7 +354,6 @@ async function followUnconfirmed(
       await transition(order.id, ["paid_claimed"], { status: "cancelled" });
     }
     if (moved !== "moved") return "unchanged";
-    // The vendor may have claimed again since PayKit answered.
     const again = await lookupCheckout(order.id).catch((err: unknown) => {
       console.error("claim recheck failed", order.id, err);
       return null;
@@ -452,9 +451,9 @@ async function flagIfPaid(order: PlanOrder): Promise<void> {
   }
 }
 
-/** Act on PayKit's notice that an order's payment moved. The notice is only a
- *  hint, so the status is looked up. A cancelled order gets the paid-after-cancel
- *  check unless it was refunded. */
+/** PayKit's payment notice is only a hint, so the status is looked up. An order
+ *  cancelled before or during the reconcile gets the paid-after-cancel check
+ *  unless refunded. */
 export async function reconcileFromCallback(
   id: string,
 ): Promise<"handled" | "not_found"> {
@@ -462,7 +461,6 @@ export async function reconcileFromCallback(
   if (!order) return "not_found";
   if (order.status !== "cancelled") {
     const outcome = await reconcileOrder(id, { actor: { by: "callback" } });
-    // A cancel landing mid-reconcile makes every conditional update lose.
     if (outcome !== "unchanged") return "handled";
     order = await getOrder(id);
   }
