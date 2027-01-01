@@ -72,6 +72,9 @@ Singapore date keys come from `sgDayKey` in `@merqo/ui` (invalid input gives an 
 and client-action call sites exist; failed writes/navigation can still prevent
 persistence, and tour status is never authorization.
 
+`with-logging.ts` wraps a route handler and logs method, path, status, duration
+and request id to the console, never query strings, headers or bodies.
+
 ## Shared UI and Storage
 
 Redirect validation and image resizing come from `@merqo/ui`; local

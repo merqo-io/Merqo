@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A public `GET /api/health` route that answers 200 with a status and timestamp, for the CI smoke check and uptime monitors.
 - A "Send test" button on the profile page's Telegram alerts card, shown while connected, sends a test message so you can check that alerts reach your phone.
 - A vendor's page links to the Activity log scoped to that vendor, which now also finds rows recorded only against their subscriptions, event passes, plan orders, plan requests or support messages.
 - The staff admin follows the shared `@merqo/ui` admin standard: one manifest, one tab bar (Overview, Vendors, Requests, Products, Print jobs, Billing, Plan orders while on, Feedback, Team, Activity) and a lint rule requiring the team check on every admin page and action.

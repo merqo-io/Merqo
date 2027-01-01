@@ -12,6 +12,7 @@ merqo's own pages.
   to run the customer Telegram-connect flow. The first kit → merqo HTTP
   direction in this codebase — every other cross-kit call (metrics pull,
   vendor-provision) flows merqo → kit; see its own README.
+- `health/` — public `GET /api/health` liveness probe; no data access.
 - `cron/trials/` — Vercel cron `GET /api/cron/trials`, gated by
   `Authorization: Bearer ${CRON_SECRET}`; runs the daily free-trial sweep.
 - `cron/plan-orders/` — Vercel cron `GET /api/cron/plan-orders` (same bearer),
