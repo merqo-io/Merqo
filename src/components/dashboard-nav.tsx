@@ -155,7 +155,7 @@ export function DashboardNav({
           <Link
             href={homeHref}
             aria-label={homeLabel}
-            className="flex items-center gap-2 rounded-sm outline-none transition-opacity hover:opacity-80 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="flex items-center gap-2 rounded-sm outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <Wordmark className="text-3xl" />
             {badge ? (

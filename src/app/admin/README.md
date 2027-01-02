@@ -17,7 +17,8 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
   sign-in link) to `AdminFrame`.
 - `admin-frame.tsx` — client wrapper over `@merqo/ui`'s `AdminShell`: the tabs
   are `adminTabs(admin)` from `@/lib/admin-manifest` (Plan orders only while the
-  flag is on) and the account slot holds the shared `AccountMenu`, wired by
+  flag is on), the wordmark slot holds the link home with a 2px offset focus
+  ring, and the account slot holds the shared `AccountMenu`, wired by
   `accountMenuProps` from `@/components/dashboard-nav`. It hides the header,
   tab bar and footer when printing.
 - `contract.test.ts` — holds the folder to the shared admin standard

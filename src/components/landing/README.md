@@ -13,7 +13,7 @@ per file. Presentational only — no data fetching, no client state beyond the
   (`Sign in` when signed out, `Dashboard` when signed in, both linking to
   `/post-login` — the single role-routing funnel — never straight to
   `/admin`) as the end slot. The signed-in end is `@merqo/ui`'s `LandingAccountNav` (Dashboard link, account menu with Switch products, help and feedback), fed by `toNavUser`, with no `LinkComponent` (`next/link` is not serializable from a Server Component; `AppLinkProvider` in the root layout supplies it); `Nav` takes `user` (a `NavUser`) rather than the old `authed`/`account` pair. Header padding/logo size (`px-5 py-4`,
-  `text-3xl`) matches QKit's landing nav exactly.
+  `text-3xl`) matches QKit's landing nav exactly. The wordmark link has a 2px full-colour focus ring with an offset.
 - `hero.tsx` — headline, paragraph and CTAs (same `/post-login` routing as `nav.tsx`). The product object is `kit-switcher.tsx`.
 - `kit-switcher.tsx` — client group of `aria-pressed` toggle buttons over `KITS` (each 44px tall). Server-renders QKit; every other kit shows its `KIT_STATUS_LABEL` and `KIT_STATUS_EXPLAINER`, so early-access kits never read as live.
 - `kit-journey.tsx` — client three-step `Journey` (`id="kits"`) on the shared `@merqo/ui` pieces. Watch builds QKit into the stack from scroll position (`useScrollPlay`, rewinds on scroll up). Tap adds early-access kits with `PressButton`, each block linking to its waitlist, plus Reset; reduced motion rests on the full stack. Manage lists every kit.

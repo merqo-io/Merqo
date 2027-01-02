@@ -89,6 +89,8 @@ describe("DashboardNav", () => {
     const home = screen.getByRole("link", { name: "merqo admin home" });
     expect(home).toHaveAttribute("href", "/admin");
     expect(home).toHaveTextContent("Admin");
+    expect(home).toHaveClass("focus-visible:ring-2", "focus-visible:ring-ring");
+    expect(home.className).not.toMatch(/ring-\[3px\]|ring-ring\/50/);
   });
 
   it("switches to the inline links at the collapseBelow breakpoint", () => {

@@ -38,7 +38,7 @@ export function AdminFrame({
           <Link
             href="/admin"
             aria-label="Merqo admin home"
-            className="flex min-h-11 items-center rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="flex min-h-11 items-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <Wordmark className="text-3xl" />
           </Link>

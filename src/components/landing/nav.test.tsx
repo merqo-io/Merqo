@@ -38,6 +38,9 @@ describe("Nav", () => {
     expect(header).toHaveClass("py-3", "sticky", "before:backdrop-blur-md");
     expect(header.querySelector("nav")).toHaveClass("px-5");
     expect(screen.getByText("merqo home")).toBeInTheDocument();
+    const home = screen.getByText("merqo home").closest("a")!;
+    expect(home).toHaveClass("focus-visible:ring-2", "focus-visible:ring-ring");
+    expect(home.className).not.toMatch(/ring-\[3px\]|ring-ring\/50/);
   });
 
   it("links to the About page", () => {
