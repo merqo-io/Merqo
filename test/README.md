@@ -11,7 +11,8 @@ with their source (mirrored by name/path under `app/`, `components/`,
 - `setup.ts` — global Vitest setup (`vitest.config.ts`'s `setupFiles`):
   loads `@testing-library/jest-dom/vitest` matchers and raises
   `@testing-library/react`'s `waitFor`/`findBy*` default timeout
-  (`asyncUtilTimeout`) to 10s, matching `testTimeout`, so async assertions
+  (`asyncUtilTimeout`) to 10s, matching `testTimeout`, only in DOM (jsdom)
+  test files, so node-environment files skip the import, and async assertions
   don't flake under CI's parallel load. It also stubs `ResizeObserver`,
   `hasPointerCapture` and `scrollIntoView` (absent in jsdom) so Radix
   Select and Switch controls can be driven in component tests.
