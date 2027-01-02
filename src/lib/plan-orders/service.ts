@@ -43,6 +43,7 @@ import { returnToPending } from "./pending-store";
 import { flagIfPaid, flagIfRejected, withdrawClaim } from "./late-payment";
 import { earlyRenewalCopy, renewalState } from "./renewal";
 import { planOrdersOrigin } from "./site-origin";
+import { emailVendor } from "./vendor-email";
 import { notifyFounder, planOrderClaimedAlertText } from "@/lib/founder-alert";
 
 export { STALE_CLAIM_MS } from "./grant";
@@ -464,7 +465,9 @@ export async function rejectOrder(id: string): Promise<RejectOutcome> {
     console.error("rejected order not checked", id, err);
     return false;
   });
-  return paid ? "paid_after_cancel" : "rejected";
+  if (paid) return "paid_after_cancel";
+  await emailVendor(order, "payment_not_found");
+  return "rejected";
 }
 
 export interface SweepResult {

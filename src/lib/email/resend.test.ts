@@ -22,9 +22,12 @@ describe("resend", () => {
   it("posts to Resend with the bearer key", async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal("fetch", fetchMock);
+    const timeout = vi.spyOn(AbortSignal, "timeout");
     await sendEmail(mail);
+    expect(timeout).toHaveBeenCalledWith(5000);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("https://api.resend.com/emails");
+    expect(init.signal).toBe(timeout.mock.results[0].value);
     expect(init.headers.Authorization).toBe("Bearer re_key");
     expect(JSON.parse(init.body).to).toEqual(["a@b.sg"]);
   });

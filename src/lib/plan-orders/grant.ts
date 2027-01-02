@@ -32,6 +32,7 @@ import {
 } from "./stuck-store";
 import { NOT_GRANTED } from "./problems";
 import { renewalStart } from "./renewal";
+import { emailVendor } from "./vendor-email";
 
 const DAY_MS = 86_400_000;
 /** A claim with no recorded grant this old is taken to be a dead run. */
@@ -288,6 +289,7 @@ export async function grantClaimed(
     await tidyProblem(order.id, note).catch((err: unknown) => {
       console.error("plan order problem update failed", order.id, err);
     });
+    await emailVendor(order, "started");
   } else {
     // Not thrown: a retry cannot record it either, and the vendor may already
     // hold what was written.

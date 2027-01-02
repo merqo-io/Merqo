@@ -95,7 +95,7 @@ export function OrderButtons({
           className={TOUCH}
           disabled={pending}
           title="Reject this payment?"
-          description={`${order}. Only reject if the money is not in your bank app. The claim is withdrawn in PayKit and the order is cancelled, so the vendor can order again. Your reason stays in the activity log and is not sent to the vendor.`}
+          description={`${order}. Only reject if the money is not in your bank app. The claim is withdrawn in PayKit and the order is cancelled, so the vendor can order again. The vendor gets an email. Your reason stays in the activity log and is not sent.`}
           confirmLabel="Reject payment"
           cancelLabel="Keep order"
           pendingLabel="Rejecting…"
