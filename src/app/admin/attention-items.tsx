@@ -1,10 +1,12 @@
-import type { AdminOverviewProps } from "@merqo/ui";
+import { formatMoney, type AdminOverviewProps } from "@merqo/ui";
 import { vendorIdsByEmail } from "@/lib/admin";
 import type { VendorGrant } from "@/lib/vendor-grants";
 import type { OpenSupportMessage } from "@/lib/support";
 import type { TenantHealthRow } from "@/lib/tenant-health";
 import type { MetricsResult } from "@/lib/metrics-client";
 import type { RegistryRow } from "@/lib/products";
+import { vendorEmail, type PlanOrder } from "@/lib/plan-orders/store";
+import { planLabel } from "./plan-orders/order-label";
 import { SupportMessageRow } from "./support-message-row";
 
 type Item = NonNullable<AdminOverviewProps["attention"]>[number];
@@ -64,13 +66,58 @@ function flaggedItem(
   };
 }
 
+/** `null` marks a failed read, which is said rather than shown as none. */
+async function claimedItems(orders: PlanOrder[] | null): Promise<Item[]> {
+  const href = "/admin/plan-orders";
+  if (!orders) {
+    return [
+      {
+        id: "plan-orders-unread",
+        title: "Plan orders could not be loaded",
+        href,
+      },
+    ];
+  }
+  const rows = await Promise.all(
+    orders.map(async (order, i) => ({
+      order,
+      email:
+        i < ATTENTION_PREVIEW
+          ? await vendorEmail(order.vendorId).catch((err: unknown) => {
+              console.error(
+                "admin overview: plan order vendor read failed",
+                err instanceof Error ? err.message : "unknown",
+              );
+              return null;
+            })
+          : null,
+    })),
+  );
+  return preview(
+    rows,
+    ({ order, email }) => ({
+      id: `plan-order-${order.id}`,
+      title: email ?? "Unknown",
+      href,
+      detail: `${planLabel(order.planSlug)}, ${formatMoney(order.amountCents)}, marked as paid.`,
+    }),
+    (n) => ({
+      id: "plan-orders-more",
+      title: plural(n, "more plan payment"),
+      href,
+    }),
+  );
+}
+
 export async function attentionItems({
+  claimedOrders,
   products,
   results,
   grants,
   support,
   tenantHealth,
 }: {
+  claimedOrders: PlanOrder[] | null;
   products: RegistryRow[];
   results: MetricsResult[];
   grants: VendorGrant[];
@@ -95,6 +142,7 @@ export async function attentionItems({
   ]);
 
   return [
+    ...(await claimedItems(claimedOrders)),
     ...preview(
       flagged,
       (row) => flaggedItem(row, (slug) => names.get(slug) ?? slug, vendorHref),

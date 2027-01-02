@@ -33,6 +33,7 @@ import {
   transition,
   vendorEmail,
 } from "./store";
+import { listClaimedOrders } from "./claim-store";
 import {
   clearGrantedMarker,
   clearStuckProblem,
@@ -317,6 +318,7 @@ describe("store reads and writes", () => {
       "plan order reserve: boom",
     ],
     ["eventPassExists", () => eventPassExists("p1"), "event pass read: boom"],
+    ["listClaimedOrders", () => listClaimedOrders(), "plan orders read: boom"],
   ];
 
   it.each(cases)("%s throws on a database error", async (_n, call, message) => {
@@ -413,6 +415,17 @@ describe("store reads and writes", () => {
       admin({ data: { user: null }, error: { message: "boom" } }),
     );
     await expect(vendorEmail("v1")).rejects.toThrow("vendor email: boom");
+  });
+
+  it("reads paid-claimed orders oldest first", async () => {
+    const { client, calls } = builder({ data: [ROW], error: null });
+    m.createServiceClient.mockResolvedValue(client);
+    expect(await listClaimedOrders()).toHaveLength(1);
+    expect(calls).toContainEqual(["eq", ["status", "paid_claimed"]]);
+    expect(calls).toContainEqual([
+      "order",
+      ["created_at", { ascending: true }],
+    ]);
   });
 });
 
