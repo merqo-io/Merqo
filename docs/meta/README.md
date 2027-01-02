@@ -14,7 +14,7 @@ individual feature specs, with nothing tying them together.
 - [Competitor gaps 2026-11-30](2026-11-30-competitor-gaps.md): competitor gap findings for the hub, shopkit and reachkit, updated 2026-12-01 with Hawker POS, Rewardly and EPOS, then corrected after a source sweep (unverified claims flagged); record only under the kit freeze.
 - [Hub gaps recommendation 2026-12-01](2026-12-01-hub-gaps-recommendation.md): research and recommendation on shopkit, reachkit, the kit split and kit status; decisions for the owner.
 - [AI harness reference](ai-harness-reference.md): full hook, permission, git-hook and CI description moved out of AGENTS.md.
-- [templateCentral adoption log](templatecentral-adoption-log.md): 6.0.4, 7.2.2 and Protostar 9.0.2 reviews and project adoption history moved out of AGENTS.md.
+- [templateCentral adoption log](templatecentral-adoption-log.md): 6.0.4, 7.2.2 and Protostar 9.0.2 reviews, the 9.0.3 refresh and project adoption history moved out of AGENTS.md.
 
 - `2026-08-15-merqo-hub-task-registry.md`: refresh of the 07-17 registry
   against current code/git history: the domain-placeholder item shipped
