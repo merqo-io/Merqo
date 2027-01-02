@@ -7,7 +7,7 @@ Repo tooling run outside the app: merge-gate scripts and founder-run maintenance
 ## Contents
 
 - `check-route-logging.mjs`: fails `pnpm check` when an App Router handler under `src/app/api` is not wrapped in `withLogging()`.
-- `check-*.sh`, `check-comments.{mjs,py}`, `duplicate-tests-ts.mjs`, `scan-secrets.sh`, `test-budget.sh`, `smoke.sh`, `generate-sbom.sh`: one merge gate each, run by `lefthook.yml` and `.claude/ci-gates.sh` (`docs/harness.md`).
+- `check-*.sh`, `check-comments.{mjs,py}`, `duplicate-tests-ts.mjs`, `scan-secrets.sh`, `test-budget.sh`, `smoke.sh`, `generate-sbom.sh`: one merge gate each, run by `lefthook.yml` and `.claude/ci-gates.sh` (`docs/harness.md`). `check-docs.sh` takes project-relative file arguments, on Windows too.
 - `gate-baseline.sh`, `gate-baselined.sh`: record findings that predate a gate and fail only new ones.
 - `gate-ratchet.sh`: refuses a change that weakens a gate compared with the base branch.
 - `lib.sh`, `seeded-files.sh`, `seeded-diff.sh`, `run-verify.sh`: shared helpers for the gates and git hooks.

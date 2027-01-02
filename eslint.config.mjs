@@ -106,8 +106,7 @@ const eslintConfig = defineConfig([
     "coverage/**",
     "next-env.d.ts",
     // Enforcement-layer scripts, not app code — integrity is hash-checked via
-    // .claude/harness.json, not style-checked here (mirrors .husky/pre-commit's
-    // format-lint exclude for the same directory).
+    // .claude/harness.json, not style-checked here.
     ".claude/hooks/**",
     // Agent worktrees are independent checkouts (their own node_modules,
     // .next, etc.) — not app code, and .gitignore's mismatch (see that file)

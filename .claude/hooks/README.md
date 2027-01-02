@@ -20,7 +20,6 @@ behavioral description of each hook and the events they're wired to.
 - `stop-checks.sh`: Stop: typechecks and runs the tests of uncommitted changes within `STOP_GATE_LIMIT` seconds; exit 2 forces a fix, at most three times, then it reports `UNVERIFIED:`.
 - `session-context.sh`: SessionStart: re-injects the always-on invariants.
 - `lib-stdin.sh`, `lib-json.sh`: bounded stdin read and JSON parsing shared by the hooks.
-- `verify.sh`: manual `pnpm build && pnpm check && pnpm test`, not wired to any event.
 
 ## Parent
 

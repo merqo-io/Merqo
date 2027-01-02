@@ -29,8 +29,9 @@ irreversible operations (`rm -rf`, force push, `git reset --hard`,
 Git hooks (lefthook, `lefthook.yml`): pre-commit formats and lints staged files,
 checks the lockfile, docs and `.env.example`, and scans for secrets when gitleaks
 is installed; commit-msg enforces Conventional Commits; pre-push runs the
-harness check, the merge gates and the tests related to the change. The `.husky/`
-scripts run only on a clone whose `core.hooksPath` still points there.
+harness check, the merge gates and the tests related to the change. A clone
+with `core.hooksPath` set runs none of these until it is unset (`pnpm install`
+prints how).
 
 CI (`ci.yml`) runs every gate in `.claude/gates.txt`; job list in
 `.github/workflows/README.md`. Actions are pinned to commit SHAs.
