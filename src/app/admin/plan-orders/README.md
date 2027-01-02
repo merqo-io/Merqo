@@ -8,17 +8,21 @@ Team-only list of vendor PayNow plan orders. Gated by the admin layout's
 ## Contents
 
 - `page.tsx`: `PlanOrdersPage` (`revalidate = 0`), the latest 200 orders, one column below `xl` and two from it, with
-  vendor email, plan, interval (omitted for the one-off Event Pass), amount, a Founder badge, status, grant reference and who granted it.
+  vendor email, the PayKit payment reference (paid-claimed orders add a "Review in PayKit" link), plan, interval (omitted for the one-off Event Pass), amount, a Founder badge, status, grant reference and who granted it.
   Shows orders that are paid but whose grant did not finish (confirmed, claim
   set, no grant reference) and orders PayKit disagreed on (`problem`).
 - `order-buttons.tsx`: "Check payment" (runs at once), "Confirm payment" (paid-claimed orders),
-  "Retry grant" (stuck orders), "Cancel" for open orders and "Close as refunded" (confirmed orders
+  "Reject" (paid-claimed orders), "Retry grant" (stuck orders), "Cancel" (pending orders) and "Close as refunded" (confirmed orders
   with no live claim and orders with a PayKit mismatch, expired ones included). All but the check
-  open a shared `AdminActionDialog` that names the order; cancelling and closing also need a reason.
+  open a shared `AdminActionDialog` that names the order; rejecting, cancelling and closing also need a reason.
   An order part way through a close is labelled and offers only the close button.
 - `actions.ts`: `checkPlanOrderAction` (reconcile with PayKit, grants once
   confirmed), `confirmPlanOrderAction` (confirms the claimed payment in PayKit,
   then grants; the only way a vendor PayNow order completes; see below), `retryPlanOrderGrantAction` (only once the claim is past the 10 minute stale window),
+  `rejectPlanOrderAction` (high, reason required, the vendor is emailed and the
+  reason is not sent; see `rejectOrder`. When the cancelled order turns out
+  paid, `paid_after_cancel` is shown as an error, no plan is started and no
+  email is sent),
   `cancelPlanOrderAction` (unpaid orders only; refused when PayKit shows
   the order paid or claimed) and `closeRefundedPlanOrderAction` (refused while a
   grant is running or once the vendor has what the order paid for; a failure
@@ -65,6 +69,9 @@ if the grant fails. A lost row does not stop the grant. What the admin sees:
   or Retry grant once it is offered."
 - `paykit_not_found`: "PayKit has no record of that payment. Check the
   order." Also recorded as `outcome: paykit_not_found`.
+- `cancelled`: "The payment is confirmed in PayKit, but the order was
+  cancelled, so no plan was started. Refund it or grant the plan by hand." Also
+  recorded as `outcome: cancelled`, and the page revalidates.
 - `mismatch`: not a refusal message. The action succeeds and the order shows its
   `problem` on the page. See Audit above for what may already have happened.
 - Any other outcome: success, and the page revalidates.

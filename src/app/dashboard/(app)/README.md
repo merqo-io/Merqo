@@ -72,7 +72,8 @@ bookings and the kit cards.
   `ConfirmDialog`, which shows a failed request inside the dialog. These controls intentionally retain their own inline feedback rather than the destructive admin confirmation contract.
 - `plan-orders-section.tsx` / `pay-by-paynow-button.tsx` — `PlanOrdersSection`
   (server) lists the plans a vendor can pay for by catalog name ("Pro", "Event Pass") with "Pay monthly" and "Pay yearly" buttons (founder prices while the vendor is founder-eligible or renewing a founder plan; the "Limited spots" line, no count, only for a new claim) or the per-event amount, and
-  the vendor's open orders and what their granted orders still give them
+  the vendor's open orders (a rejected one reads "Payment not found" until a newer
+  order for that plan) and what their granted orders still give them
   (one line per grant: "Event Pass active until <date>", "Pro, yearly, active until <date>",
   or renewal due, paused or ended by phase; ended passes drop
   out. A plan the vendor holds shows its renewal state, with no pay buttons more than 7 days
