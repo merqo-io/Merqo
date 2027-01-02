@@ -34,9 +34,9 @@ function email(
 export function buildPlanStarted({ planSlug, dashboardUrl }: Input): Email {
   const name = planName(planSlug);
   return email(
-    `Your Merqo ${name} has started`,
+    `Payment confirmed for your Merqo ${name}`,
     [
-      `Your payment is confirmed and your Merqo ${name} has started.`,
+      `Your payment for the Merqo ${name} is confirmed. Your dashboard shows the date it is active until.`,
       `Questions? Contact us at ${CONTACT_EMAIL}.`,
     ],
     dashboardUrl,

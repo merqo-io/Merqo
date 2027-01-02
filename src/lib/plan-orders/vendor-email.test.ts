@@ -26,7 +26,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("emailVendor", () => {
   it.each([
-    ["started", "qkit", "Your Merqo Pro plan has started"],
+    ["started", "qkit", "Payment confirmed for your Merqo Pro plan"],
     [
       "payment_not_found",
       "event_pass",

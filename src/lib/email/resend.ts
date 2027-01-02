@@ -28,6 +28,7 @@ export async function sendEmail(email: Email): Promise<void> {
       text: email.text,
       html: email.html,
     }),
+    signal: AbortSignal.timeout(5000),
   });
   if (!res.ok) throw new Error(`resend ${res.status}`);
 }

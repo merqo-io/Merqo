@@ -243,7 +243,7 @@ const REJECT_REFUSALS = {
   not_rejectable: "Only an order the vendor marked as paid can be rejected.",
   confirmed: "PayKit shows that payment as confirmed. Use Check payment.",
   paid_after_cancel:
-    "The order is cancelled, but PayKit now shows the payment as made. No plan was started. Check your bank app, then refund it or grant the plan by hand.",
+    "The order is cancelled, but PayKit now shows the payment as made. No plan was started and the vendor was not emailed. Check your bank app, then refund it or grant the plan by hand.",
 };
 
 export async function rejectPlanOrderAction(
