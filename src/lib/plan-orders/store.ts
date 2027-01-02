@@ -49,10 +49,10 @@ const CANCELLED_PAGE_SIZE = 100;
 /** A return visit looks each one up in paykit inside a redirect. */
 const VENDOR_CANCELLED_CHECK_LIMIT = 5;
 
-const COLUMNS =
+export const COLUMNS =
   "id, vendor_id, plan_slug, amount_cents, interval, founder, status, paykit_transaction_id, pay_url, grant_ref, created_at, confirmed_at, granted_at, granted_by, granted_by_admin_id, problem";
 
-interface Row {
+export interface Row {
   id: string;
   vendor_id: string;
   plan_slug: string;
@@ -71,7 +71,7 @@ interface Row {
   problem: string | null;
 }
 
-function toOrder(r: Row): PlanOrder {
+export function toOrder(r: Row): PlanOrder {
   return {
     id: r.id,
     vendorId: r.vendor_id,
