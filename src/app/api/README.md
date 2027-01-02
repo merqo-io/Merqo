@@ -21,6 +21,8 @@ merqo's own pages.
   re-sends failed, changed and never-sent kit entitlements.
 - `plan-orders/return/` — where PayKit's pay page sends a vendor back; checks
   that vendor's open orders, then redirects to `/dashboard`. 404 when the flag is off.
+- `paykit/payment-status/` — where PayKit reports that a plan payment was
+  claimed, undone, declined or confirmed; see its own README.
 - `plans/` — bearer-gated `GET /api/plans` plan catalog for kit
   plan pages; see its own README.
 - `telegram/` — merqo's shared Telegram bot webhook (`webhook/route.ts`),

@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A Telegram alert to the founder when a vendor marks a plan payment as paid, and a row for it at the top of the admin Overview. A granted plan order is recorded as income automatically. Apply migration `0061`, then set `PAYKIT_CALLBACK_SECRET` and PayKit's callback URL (see `docs/DEPLOY.md`).
 - A public `GET /api/health` route that answers 200 with a status and timestamp, for the CI smoke check and uptime monitors.
 - A "Send test" button on the profile page's Telegram alerts card, shown while connected, sends a test message so you can check that alerts reach your phone.
 - A vendor's page links to the Activity log scoped to that vendor, which now also finds rows recorded only against their subscriptions, event passes, plan orders, plan requests or support messages.
@@ -17,6 +18,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Fixed: a payment marked after its plan order expired is now picked up, and one that is declined or undone in PayKit returns the order to waiting.
 - Internal: the AI harness follows Protostar 9.0.3, which fixes the docs check on Windows, and the unused `.husky/` hooks are gone. CI skips the staging-sync repeat run, starts less in each job and runs 4 test workers.
 - Fixed: pressing Start in Telegram with an expired connect code no longer gets silence. The bot says it has expired and where to get a new one.
 - Fixed: the Activity log and a vendor's Recent activity no longer show a billing open date or event pass start one day early. Timestamps are now printed as Singapore days, including in rows already logged. No stored data changes.

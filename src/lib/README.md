@@ -45,7 +45,7 @@ throttle, then re-sends the vendor's failed entitlements after the response. `ve
 
 `customer-notify-auth.ts` verifies the shared bearer secret for inbound Telegram
 and legal endpoints. It authenticates a participating server, not an end user.
-`founder-alert.ts` sends best-effort founder alerts for new feedback and help requests to `MERQO_FOUNDER_TELEGRAM_CHAT_ID` through `telegram.ts`; it never throws. Its alert builders also serve the `notify-founder` route, so kit alerts carry the kit slug. `printFailureAlertText` and `PRINT_FAILURE_REASONS` back that route's `print_failure` kind, which takes no free text.
+`founder-alert.ts` sends best-effort founder alerts for new feedback and help requests to `MERQO_FOUNDER_TELEGRAM_CHAT_ID` through `telegram.ts`; it never throws. Its alert builders also serve the `notify-founder` route, so kit alerts carry the kit slug. `printFailureAlertText` and `PRINT_FAILURE_REASONS` back that route's `print_failure` kind, which takes no free text. `planOrderClaimedAlertText` is the alert for a plan payment a vendor marked as paid; it names the order, not the vendor.
 
 `email/` sends transactional email through Resend (`RESEND_API_KEY`, `RESEND_FROM`); today only the trial-end reminder uses it.
 

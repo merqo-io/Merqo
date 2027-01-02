@@ -1,5 +1,13 @@
 # merqo — Deploy & Attach Runbook
 
+**PayKit payment callbacks for plan orders: apply migration 0061 first, then set the callback secret.** PayKit calls `POST /api/paykit/payment-status` when a vendor marks a payment, undoes it, or it is declined or confirmed. A grant made by that call stores `granted_by = 'callback'`, which only `0061` allows, and `0061` also records each granted order in `merqo.payments`. In this order:
+
+1. Apply `0061_plan_order_income.sql`.
+2. Set `PAYKIT_CALLBACK_SECRET` in merqo's Vercel env and redeploy. Every callback is rejected while it is unset.
+3. In PayKit's database, on the `kit_api_keys` row with `kit_slug = 'merqo'`, set `callback_url` to the hub's https URL followed by `/api/paykit/payment-status`, and `callback_secret` to the same value.
+
+Without the callback, claims and payments are still picked up when the vendor returns and by the daily cron.
+
 **Apply migration 0052 before deploying the plan-orders interval and founder code**: the code selects `plan_orders.interval` and `plan_orders.founder` everywhere, so deploying first breaks every plan order read.
 
 The initial attach steps and default domains below record the original bootstrap. For an existing installation, do not repeat the registry INSERT or merge step. Apply every pending numbered migration before deploying dependent application code, and verify current domains and environment scopes in the deployment dashboard. The kit-local Phase A bots were retired in favor of merqo's shared bot; existing installations reuse that bot rather than registering another one.
