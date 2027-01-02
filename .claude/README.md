@@ -1,9 +1,9 @@
 # .claude
 
 Claude Code project configuration for merqo — hooks, skills, and the
-Protostar harness manifest. See `AGENTS.md`'s "AI Harness" section for
-the full behavioral description of every hook and gate; this file is just a
-map of what lives where.
+Protostar harness manifest. See `docs/harness.md` for the full
+behavioral description of every hook and gate; this file is just a map of what
+lives where.
 
 ## Contents
 
@@ -15,8 +15,7 @@ map of what lives where.
 - `allowed-licences.txt`, `licence-exceptions.txt`, `registry-hosts.txt`, `release-age-exclude.txt`, `change-size-exclude.txt`, `bundle-budget.txt`, `test-count.txt`: the gates' allow-lists and budgets.
 - `review-checklist.txt`, `review-checklist-stack.txt`, `agents/`: the pre-merge review.
 - `harness-reviewed.txt`, `seeded-paths.txt`: which seeded files are kept local, and what the refresh seeded.
-- `deps-gate.sh`: production-only, high/critical audit; no workflow runs it.
-- `comment-hygiene-patterns.txt`: the change-narration pattern list read by `hooks/post-edit-comment-check.sh`, `.husky/lib/comment-hygiene.sh`, `scripts/check-comments.sh` and CI's `comment-hygiene` job.
+- `comment-hygiene-patterns.txt`: the change-narration pattern list read by `hooks/post-edit-comment-check.sh`, `scripts/check-comments.sh` and CI's `comment-hygiene` job.
 - `settings.json`: wires each hook to a Claude Code event and sets `permissions`.
 - `hooks/`: the lifecycle scripts (`hooks/README.md`).
 - `skills/`: project skills (`next-verify`, `skill-audit`, `supabase-migrate`, `test-consolidate`).

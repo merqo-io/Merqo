@@ -15,6 +15,8 @@ concurrency:
 jobs:
   test:
     name: check + unit
+    # staging-sync fast-forwards staging to a main commit whose push run already tests it.
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/staging' && github.actor == 'merqo-staging-sync[bot]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -133,6 +135,7 @@ jobs:
 
   build:
     name: build (next build)
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/staging' && github.actor == 'merqo-staging-sync[bot]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -160,6 +163,7 @@ jobs:
 
   e2e:
     name: e2e (public smoke)
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/staging' && github.actor == 'merqo-staging-sync[bot]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -179,7 +183,7 @@ jobs:
           node-version: 24.22.1
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --only-shell chromium
       - run: pnpm exec playwright test
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
@@ -190,6 +194,7 @@ jobs:
 
   e2e-admin:
     name: e2e (admin interaction)
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/staging' && github.actor == 'merqo-staging-sync[bot]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -208,7 +213,7 @@ jobs:
       # A real local Supabase instance (not dummy creds) — the admin
       # interaction flows below make actual auth + PostgREST calls, unlike
       # the public-smoke job above.
-      - run: supabase start
+      - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,storage-api,postgres-meta,mailpit,supavisor
       - name: Capture local Supabase env
         run: |
           status=$(supabase status -o json)
@@ -243,7 +248,7 @@ jobs:
             -H "Content-Profile: merqo" -H "Content-Type: application/json" \
             -d "{\"slug\":\"$MERQO_E2E_TEST_KIT_SLUG\",\"name\":\"$MERQO_E2E_TEST_KIT_NAME\",\"status\":\"live\"}" \
             > /dev/null
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --only-shell chromium
       - name: Run e2e (including admin interaction flows)
         env:
           MERQO_E2E_AUTH: "1"
@@ -259,8 +264,6 @@ jobs:
           name: playwright-report-admin
           path: playwright-report/
           retention-days: 7
-      - if: always()
-        run: supabase stop
 
   changelog:
     if: github.event_name == 'pull_request'
@@ -373,6 +376,7 @@ jobs:
 
   db:
     name: db (migrations + pgTAP RLS)
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/staging' && github.actor == 'merqo-staging-sync[bot]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -382,11 +386,9 @@ jobs:
       - uses: supabase/setup-cli@ab058987d8d6c725971f6cf9d0b5c98467e30bd1 # v1.7.1
         with:
           version: 2.109.0
-      # `supabase start` boots the local stack and applies every migration in
-      # supabase/migrations — so a malformed migration fails here. `test db` then
+      # `supabase db start` boots only Postgres and applies every migration in
+      # supabase/migrations, so a malformed migration fails here. `test db` then
       # runs the pgTAP suite (supabase/tests/rls.test.sql), which carries its own
       # inline fixtures, so no seed or API keys are needed.
-      - run: supabase start
+      - run: supabase db start
       - run: supabase test db
-      - if: always()
-        run: supabase stop

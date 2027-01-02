@@ -27,6 +27,7 @@ die() {
 # Sets REPLY to an absolute path with . and .. resolved by text, without touching the disk.
 abs_path() {
   local p=$1 seg out=
+  case "$p" in [A-Za-z]:[/\\]*) ! command -v cygpath > /dev/null 2>&1 || p=$(cygpath -u "$p") ;; esac
   case "$p" in /*) ;; *) p=$PWD/$p ;; esac
   local IFS=/
   set -f
@@ -46,6 +47,9 @@ if [ "${1:-}" = --raw ]; then
   RAW=1
   shift
 fi
+
+# A native caller such as lefthook on Windows starts Git Bash with PWD=C:/..., which does not start with "/".
+case "$PWD" in [A-Za-z]:*) cd "$(pwd -P)" || die "cannot enter the current folder" ;; esac
 
 ABS_ARGS=()
 for arg in "$@"; do
