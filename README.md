@@ -126,7 +126,7 @@ Playwright · pnpm 11 · Node ≥24 · deploy target: Vercel
 ```bash
 pnpm dev          # dev server — http://localhost:3000
 pnpm build        # production build
-pnpm test         # run test suite (vitest)
+pnpm test         # run test suite (vitest; 2 workers locally, 4 on GitHub Actions)
 pnpm test:e2e     # playwright public smoke (admin flows wait for confirm dialogs to close)
 pnpm check        # prettier --check + eslint + tsc --noEmit
 pnpm format       # prettier --write

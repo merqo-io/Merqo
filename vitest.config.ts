@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 export default defineConfig({
   envDir: false,
   test: {
-    maxWorkers: 2,
+    // Not CI: local gate runs set that too and should stay at 2.
+    maxWorkers: process.env.GITHUB_ACTIONS ? 4 : 2,
     environment: "node",
     globals: true,
     testTimeout: 30000,
