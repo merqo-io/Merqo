@@ -5,8 +5,9 @@
 The enforcement-layer scripts `.claude/settings.json` wires up as Claude
 Code hooks — kept as standalone files (not inlined `node -e` one-liners in
 `settings.json`) so they're readable, testable, and integrity-checked via
-`.claude/harness.json`. See `AGENTS.md`'s "AI Harness" section for the full
-behavioral description of each hook and the events they're wired to.
+`.claude/harness.json`. See `docs/harness.md` and
+`docs/meta/ai-harness-reference.md` for the full behavioral description of each
+hook and the events they're wired to.
 
 ## Contents
 
@@ -20,7 +21,6 @@ behavioral description of each hook and the events they're wired to.
 - `stop-checks.sh`: Stop: typechecks and runs the tests of uncommitted changes within `STOP_GATE_LIMIT` seconds; exit 2 forces a fix, at most three times, then it reports `UNVERIFIED:`.
 - `session-context.sh`: SessionStart: re-injects the always-on invariants.
 - `lib-stdin.sh`, `lib-json.sh`: bounded stdin read and JSON parsing shared by the hooks.
-- `verify.sh`: manual `pnpm build && pnpm check && pnpm test`, not wired to any event.
 
 ## Parent
 

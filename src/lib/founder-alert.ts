@@ -1,3 +1,5 @@
+import { formatMoney } from "@merqo/ui";
+import { intervalLabel, planLabel } from "@/app/admin/plan-orders/order-label";
 import { sendTelegramMessage } from "@/lib/telegram";
 
 /**
@@ -61,6 +63,22 @@ export function printFailureAlertText(
 ): string {
   const labels = count === 1 ? "label" : "labels";
   return `Printing failed (${kitSlug}): ${count} ${labels}, vendor ${vendorId}, last reason ${reason}.`;
+}
+
+/** Names the order, never the vendor. `origin` is this site's, or null. */
+export function planOrderClaimedAlertText(
+  order: {
+    id: string;
+    planSlug: string;
+    amountCents: number;
+    interval: string;
+  },
+  origin: string | null,
+): string {
+  const billing = intervalLabel(order.planSlug, order.interval);
+  const plan = planLabel(order.planSlug) + (billing ? ` (${billing})` : "");
+  const link = origin ? `\n${origin}/admin/plan-orders` : "";
+  return `Plan payment marked as paid: ${plan}, ${formatMoney(order.amountCents)}, order ${order.id}.${link}`;
 }
 
 export function hubFeedbackAlertText(

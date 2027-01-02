@@ -12,6 +12,9 @@ Run the rollback-only pgTAP suites with `supabase test db` against local Supabas
 - `revenue-ledger.test.sql`: `0048` null cap and window by default, amount and method checks, the total and recent-payments functions, vendor erasure keeping payments, and team-only RLS and execute grants.
 - `billing-lifecycle.test.sql`: `0056` `cancel_at_period_end` column and its false default; `0047` pause that extends the period, overlap, past and empty rejections, the 92-day cap (boundary, aging out, following the vendor across a plan change), early end, founder window extension, pauses after the period end or past grace, trial candidate and `start_trial` exclusion of vendors with a subscription, and RLS/execute grants.
 - `plan-renewal-reminder.test.sql`: `0060` `plan_renewals_due` skip rules (including a pending cancel request), the column, no second reminder for one period, execute and write denied to vendors.
+- `plan-order-income.test.sql`: `0061` one income row per granted order (fields,
+  Singapore day, admin or none, no second row after a regrant), the `callback`
+  actor and execute denied on the trigger function.
 - `plan-orders.test.sql`: `0059` partial unique indexes: one pending order per vendor and plan, one confirmed order with a period start, and no shared period start.
 - `founder-numbers.test.sql`: `0045` founder numbering (lowest free, kept for good), backfill order, the close date refusing new founders while existing founder rows still renew (`0059`), `founder_spots_left()` and RLS/grants on `founder_numbers` and `billing_config`.
 - `retention-purges.test.sql`: `0037` purge functions delete or null only rows past retention and are not executable by anon or authenticated.

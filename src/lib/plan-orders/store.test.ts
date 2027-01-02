@@ -33,6 +33,7 @@ import {
   transition,
   vendorEmail,
 } from "./store";
+import { listClaimedOrders } from "./claim-store";
 import {
   clearGrantedMarker,
   clearStuckProblem,
@@ -43,6 +44,7 @@ import {
   raiseStuckProblem,
   removeClosingMarker,
 } from "./stuck-store";
+import { returnToPending } from "./pending-store";
 
 /** A thenable query builder that records every call made on it. */
 function builder(result: { data: unknown; error: unknown }) {
@@ -264,6 +266,7 @@ describe("store reads and writes", () => {
 
   const cases: [string, () => Promise<unknown>, string][] = [
     ["listOwnOrders", () => listOwnOrders(), "plan orders read: boom"],
+    ["returnToPending", () => returnToPending("o1"), "plan order update: boom"],
     ["listRecentOrders", () => listRecentOrders(5), "plan orders read: boom"],
     ["listOpenOrders", () => listOpenOrders("v1"), "plan orders read: boom"],
     ["getOrder", () => getOrder("o1"), "plan order read: boom"],
@@ -317,6 +320,7 @@ describe("store reads and writes", () => {
       "plan order reserve: boom",
     ],
     ["eventPassExists", () => eventPassExists("p1"), "event pass read: boom"],
+    ["listClaimedOrders", () => listClaimedOrders(), "plan orders read: boom"],
   ];
 
   it.each(cases)("%s throws on a database error", async (_n, call, message) => {
@@ -414,6 +418,17 @@ describe("store reads and writes", () => {
     );
     await expect(vendorEmail("v1")).rejects.toThrow("vendor email: boom");
   });
+
+  it("reads paid-claimed orders oldest first", async () => {
+    const { client, calls } = builder({ data: [ROW], error: null });
+    m.createServiceClient.mockResolvedValue(client);
+    expect(await listClaimedOrders()).toHaveLength(1);
+    expect(calls).toContainEqual(["eq", ["status", "paid_claimed"]]);
+    expect(calls).toContainEqual([
+      "order",
+      ["created_at", { ascending: true }],
+    ]);
+  });
 });
 
 describe("listActivePasses", () => {
@@ -510,6 +525,19 @@ describe("period start", () => {
     await expect(replacePeriodStart("o1", "claim", "x")).rejects.toThrow(
       "claim no longer held",
     );
+  });
+});
+
+describe("returnToPending", () => {
+  it.each([
+    ["moved", { data: [{ id: "o1" }], error: null }],
+    ["lost", { data: [], error: null }],
+    ["blocked", { data: null, error: { code: "23505", message: "dup" } }],
+  ])("reports %s", async (outcome, result) => {
+    const { client, calls } = builder(result);
+    m.createServiceClient.mockResolvedValue(client);
+    expect(await returnToPending("o1")).toBe(outcome);
+    expect(calls).toContainEqual(["eq", ["status", "paid_claimed"]]);
   });
 });
 

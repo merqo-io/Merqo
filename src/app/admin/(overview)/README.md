@@ -4,7 +4,7 @@ The `/admin` page. The route group keeps its skeleton, which is titled
 "Overview", away from the other staff pages; the URL is unchanged.
 
 - `page.tsx` — `AdminOverviewPage` (`revalidate = 0`), laid out by
-  `@merqo/ui`'s `AdminOverview`. Needs attention lists flagged vendors (with
+  `@merqo/ui`'s `AdminOverview`. Needs attention lists plan payments marked as paid first (while plan orders are on), then flagged vendors (with
   the reason per kit), a count of vendors no health check reached, waitlisted
   vendors, open support messages (with their Resolve button), pending upgrade
   requests and a row for each kit whose requests could not be read. Vendor

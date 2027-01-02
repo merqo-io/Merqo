@@ -6,14 +6,17 @@ Server-only client for PayKit's kit API, used to take a vendor's plan payment
 by the owner's PayNow. Reads `PAYKIT_URL`, `PAYKIT_KIT_SECRET` and
 `PAYKIT_OWNER_VENDOR_ID` at call time; a missing one throws `PaykitError`.
 
-## Contents
+## Behaviour
 
-- `client.ts`: `createCheckout` (POST `/api/v1/checkout`, idempotent on the
-  order reference, seller is the owner's vendor) `confirmCheckout` (POST `/api/v1/checkout/{id}/confirm`, idempotent, `null` on 404) and `lookupCheckout` (GET by
-  order reference, `null` on 404; the answer carries `amount_cents` and
-  `order_ref` so callers can cross-check them). Responses are Zod-checked; a timeout or bad
-  shape raises `PaykitError`. There is no webhook, callers poll.
-- `client.test.ts`: request shape, auth header, 404 and error handling.
+Creating a checkout is idempotent on the order reference and names the owner's
+vendor as seller; confirming one is idempotent too. A missing checkout reads as
+`null`, not an error. A lookup carries `amount_cents` and `order_ref` so callers
+can cross-check them. Responses are Zod-checked; a timeout or bad shape raises
+`PaykitError`.
+
+A callback from PayKit is only a hint, so callers look the status up here.
+`paykitCallbackAuthorized` checks its `PAYKIT_CALLBACK_SECRET` bearer in
+constant time and is false while the secret is unset.
 
 ## Parent
 

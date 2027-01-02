@@ -16,7 +16,9 @@ superseded run, but push runs on `main`/`staging` never cancel.
 
 ## Contents
 
-- `ci.yml`: triggers on push to `main`/`staging` and on every PR. Jobs: `test`
+- `ci.yml`: triggers on push to `main`/`staging` and on every PR; every job is
+  skipped for the `staging-sync` push to `staging`, which repeats a commit also
+  tested on `main`. Jobs: `test`
   ("check + unit": harness integrity, base-branch gate ratchet, the
   `.claude/ci-gates.sh` gates, `pnpm check`, unit tests with coverage and
   changed-line coverage of at least 80%; change size is skipped only for the

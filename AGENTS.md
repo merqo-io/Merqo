@@ -10,30 +10,15 @@
 
 ## What merqo is
 
-The house brand + dashboard for a modular family of small-business tools ("kits")
-for Singapore micro/small sellers. `qkit` (queue/orders), `loopkit` (stamp-card
-loyalty), `paykit` (payments) and `stockkit` (inventory). QKit: pilot completed
-Sep 2026, open for founding vendors; LoopKit, PayKit and StockKit: deployed, early
-access (see `src/lib/kits.ts`).
-This app is the public brand landing + a role-gated operator console:
-`/dashboard` (cross-product metrics overview, post-login home), `/admin/vendors`
-(grant/revoke kit access per vendor), `/admin/team` (manage merqo-team members),
-`/admin/products` (per-kit health from the metrics API), and `/admin/feedback`
-(vendor NPS + comments per kit).
-It pulls each kit's metrics over an **HTTP API** (bearer secret) — never a direct
-cross-schema query. As of the customer Telegram-connect work (2026-08-16), merqo
-is also the **receiving** side of a kit → merqo HTTP call for the first time: it
-hosts its own Telegram bot (`/api/telegram/webhook`) plus bearer-secret endpoints
-(`/api/merqo/customer-connect-token`, `/api/merqo/notify-customer`) that QKit and
-LoopKit call so a customer can connect once and get transactional order/reward
-notifications across every kit they interact with. As of Phase A2 (also
-2026-08-16), that same bot ALSO serves each vendor's own activity alerts —
-`/api/merqo/vendor-connect-token`/`/api/merqo/notify-vendor` — superseding
-QKit's and LoopKit's own separate per-kit vendor-alert bots (now retired on
-their side); a vendor connects once from merqo's own `/profile` page. See
-"Data model" below,
-`docs/superpowers/specs/2026-08-16-customer-telegram-connect-design.md`, and
-`docs/superpowers/specs/2026-08-16-vendor-telegram-connect-design.md`.
+The house brand and dashboard for a modular family of small-business tools
+("kits") for Singapore micro/small sellers. Kits and their status: `src/lib/kits.ts`.
+This app is the public landing, the vendor dashboard (`/dashboard`) and the
+merqo-team console (`/admin`); page list in `README.md`.
+
+- merqo pulls each kit's metrics over an **HTTP API** (bearer secret).
+- Kits call merqo for Telegram alerts, founder alerts and legal acceptance:
+  `src/app/api/merqo/README.md`. merqo hosts the one shared Telegram bot for
+  customers and vendors (`docs/TELEGRAM.md`).
 
 ## Stack
 
@@ -54,11 +39,10 @@ pnpm format       # prettier --write
 
 ## File layout and data model
 
-- File layout: see `docs/FILE-LAYOUT.md` (app router, `src/lib/*`, components, migrations).
-- One shared Supabase project, schema per kit; merqo owns `merqo.*` (`merqo_team`, `products`, `vendor_links`, `vendor_sync_state`, Telegram identity/link tables). RLS default-deny; team membership via `merqo.is_merqo_team()`.
+- File layout: `docs/FILE-LAYOUT.md`. Schema, RPCs and specs: `docs/DATA-MODEL.md`.
+- One shared Supabase project, schema per kit; merqo owns `merqo.*`. RLS default-deny; team membership via `merqo.is_merqo_team()`.
 - `products` + `vendor_links` are read/written via the **service-role client** (server-only) so `metrics_secret` never reaches a browser.
-- kit → merqo HTTP calls (customer/vendor Telegram connect) are gated by the bearer-secret guard `customerNotifySecretOk` (`MERQO_CUSTOMER_SECRET`); every other cross-kit call flows merqo → kit. Kits also call `/api/merqo/notify-founder` (same `customerNotifySecretOk` bearer guard) after their `submit_support_message` / `submit_vendor_feedback` RPC succeeds, so the founder's Telegram alert (always sent to `MERQO_FOUNDER_TELEGRAM_CHAT_ID`) survives the removal of the pg_net triggers.
-- Full schema, RPCs, Telegram phases and specs: `docs/DATA-MODEL.md`.
+- Every kit → merqo route (`/api/merqo/*`) is gated by the bearer-secret guard `customerNotifySecretOk` (`MERQO_CUSTOMER_SECRET`).
 
 ## Rules (always)
 
@@ -70,56 +54,26 @@ pnpm format       # prettier --write
 - Cross-kit data goes over the **HTTP metrics API** (bearer secret), never a direct
   cross-schema query. Never touch QKit's `public.*` from merqo.
 - After editing the schema, add a new numbered migration in `supabase/migrations/`.
-- **Comments (tc 5.8):** explain WHY not what; prefer own-line, trailing sparingly
+- **Comments:** explain WHY not what; prefer own-line, trailing sparingly
   (`no-inline-comments: warn`); no commented-out code; no change-narration
-  (`was X`, `added`, dates, ticket refs — that lives in the commit); JSDoc on
-  exports documents the contract, not the implementation.
-
-## Skills
-
-### Project skills — check here first (`.claude/skills/`)
-
-| Skill               | What it does                              |
-| ------------------- | ----------------------------------------- |
-| `/next-verify`      | typecheck + lint + test in one pass       |
-| `/supabase-migrate` | apply `supabase/migrations` (safety gate) |
-
-### Protostar plugin skills
-
-Protostar has **no Supabase support**. Use only the stack-agnostic ones:
-`protostar:standards` (naming/validation drift). Do **not** run
-`protostar:add (auth)` or `(database)` — they install better-auth / Drizzle
-and will break RLS.
-The Protostar (formerly templateCentral) reviews and earlier adoption history live in
-`docs/meta/templatecentral-adoption-log.md`.
+  (`was X`, `added`, dates, ticket refs); JSDoc on exports documents the contract,
+  not the implementation.
+- Protostar has **no Supabase support**. Do **not** run `protostar:add (auth)` or
+  `(database)` — they install better-auth / Drizzle and will break RLS.
 
 ## AI Harness
 
-Hook scripts live in `.claude/hooks/` (not inlined in `settings.json`); the manifest is `.claude/harness.json`. Full reference: `docs/harness.md`; project notes: `docs/meta/ai-harness-reference.md`. Binding invariants: `docs/CONSTITUTION.md`.
+Binding invariants and protected files: `docs/CONSTITUTION.md`. Hooks, permissions,
+git hooks and skill security: `docs/harness.md`; project notes:
+`docs/meta/ai-harness-reference.md`; CI jobs: `.github/workflows/README.md`.
 
-- PreToolUse(Read|Edit|Write) hard-blocks secret-file reads and writes (env files except blank templates, secret directories, certificate/credential files). Governance and CI/CD writes require human approval; their reads are allowed. The Bash guard blocks hook bypasses, protected-branch force pushes, destructive guard edits and env-file reads.
-- UserPromptSubmit blocks credential-shaped input; injection-phrase matches only add advisory context.
-- PostToolUse comment-hygiene feedback. `Stop` typechecks and tests uncommitted changes. `SessionStart` prints the always-on invariants only (this file is loaded through the `CLAUDE.md` import).
-- `permissions.deny` covers secret reads/edits and irreversible ops (`rm -rf`, force push, `git reset --hard`, `git clean -fd/-fx`, `git filter-branch`, ref-delete). `permissions.ask` gates edits to AGENTS.md / CLAUDE.md / settings.json / harness.json.
+- Never read or write secret files. Edits to governance files and CI/CD need human approval.
 - `regen-harness.sh` is human-run only; an agent must not re-bless its own baseline.
-- Git hooks (lefthook): pre-commit format/lint/lockfile/docs/secret checks; commit-msg enforces Conventional Commits; pre-push runs the harness check, merge gates and affected tests.
-- CI (`ci.yml`): `test`, `build`, `e2e`, `e2e-admin`, `changelog`, `readme-freshness`, `comment-hygiene`, `db`; `test` runs every gate in `.claude/gates.txt`. `security.yml` runs gitleaks + the fail-closed deps gate `bash .claude/ci-gates.sh deps` (expiring suppressions only in `.claude/dep-audit-allow.txt`; no CodeQL). Actions are pinned to commit SHAs.
+- Dependency-audit suppressions expire and go only in `.claude/dep-audit-allow.txt`.
 
-> Note: unlike the QKit reference, `settings.json` here omits the broad
-> `permissions.allow` list (each session grants tools interactively). Add an
-> allow-list if you want fewer prompts.
+## Runbooks
 
-## Skills Security
-
-- Review `SKILL.md` before installing any third-party skill — treat skills like packages.
-- Scope `allowed-tools:` to the minimum (e.g. `Bash(git *)` not `Bash`).
-- Never install skills that hardcode secrets or make unlisted outbound calls.
-
-## Project-specific notes
-
-- Adoption history (templateCentral 5.8 / 5.15 / 6.0.4 reviews, husky migration, Telegram phases): `docs/meta/templatecentral-adoption-log.md`.
-- Landing design spec: `docs/superpowers/specs/2026-07-06-merqo-home-landing-design.md`.
-- Deploy runbook: `docs/DEPLOY.md`. Telegram bot runbook: `docs/TELEGRAM.md`.
-- Telegram connect must be merged and deployed (env vars set, `setWebhook` called, see `docs/DEPLOY.md`) before QKit and LoopKit can run against real endpoints.
+Deploy: `docs/DEPLOY.md`. Staging: `docs/STAGING.md`. Adoption history:
+`docs/meta/templatecentral-adoption-log.md`.
 
 <!-- [[post-harness]] — reserved for trace capture and meta-harness integration -->

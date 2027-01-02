@@ -18,6 +18,8 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   order part way through a close (`closingMarker`, `isClosing`,
   `problemBeforeClosing`); it keeps the problem it replaced and holds a token
   unique to the attempt, which the admin is not shown.
+- `site-origin.ts`: `planOrdersOrigin()`, this site's origin from
+  `PLAN_ORDERS_RETURN_ORIGIN`, for the link in the claim alert.
 - `renewal.ts`: `renewalState(subs, planSlug, nowMs)` says whether a vendor can
   pay again for a plan (`none` for a first purchase, `contact` when paused or
   scheduled to change, `early` more than `RENEW_WINDOW_DAYS` before the end,
@@ -30,6 +32,8 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   (`raiseStuckProblem`, `clearStuckProblem`, `markAlertUnsent`, `markClosing`,
   `removeClosingMarker`, `clearGrantedMarker`, `closeAsRefundedOrder`,
   `flagCancelledOrder`).
+- `claim-store.ts`: `listClaimedOrders` (`paid_claimed` orders, oldest first)
+  and `returnToPending`, which says when the one-pending index blocks the move.
 - `store.ts`: `merqo.plan_orders` reads and writes (migrations `0049`, `0059`).
   `listOwnOrders` uses the session client so RLS scopes it to the vendor; the
   rest use the service client. `transition` and `claimGrant` are conditional
@@ -91,6 +95,14 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   mismatched or whose grant throws is marked `not granted: ` and alerts the
   founder once; a founder order whose offer filled or closed before the grant is granted as a non-founder at the paid amount and flagged in `problem`), `confirmAndGrantOrder` (admin; see below),
   `reconcileOpenOrders` (cron, return URL),
+  `reconcileFromCallback` (PayKit's callback: reconciles one order as
+  `callback`, or runs the paid-after-cancel check on a cancelled order that was
+  not refunded). `reconcileOrder` moves a claimed order, expired ones included,
+  to `paid_claimed` and alerts the founder once; a `paid_claimed` order PayKit
+  shows as `pending` again returns to `pending` within the 7 days, or is
+  cancelled when a newer pending order holds the plan (after the return it is
+  looked up once more, so a fresh claim is not missed). The callback also runs
+  the paid-after-cancel check on an order cancelled while it was reconciling,
   `cancelOrder` (asks PayKit first and refuses a paid or claimed order),
   `closeAsRefunded` (admin; for a confirmed order, or one carrying a PayKit
   mismatch, expired ones included. It writes its own closing marker (a retry
@@ -134,8 +146,8 @@ the caller can audit the confirmation even if the grant then fails or throws.
 It does not run for any refusal or `mismatch`.
 
 Every grant records its actor on the order row (`granted_by` of `cron`,
-`return` or `admin`, plus `granted_by_admin_id`). `admin_audit` needs an auth
-user, so cron and return grants have no row there; admin Check, Confirm payment, Retry grant
+`return`, `callback` or `admin`, plus `granted_by_admin_id`). `admin_audit` needs an auth
+user, so cron, return and callback grants have no row there; admin Check, Confirm payment, Retry grant
 Cancel and Close as refunded are audited.
 
 Orders for the retired `starter` plan no longer exist: `0050` moves them to `qkit`, and `orderAmountCents` and `planKits` have no starter branch.
