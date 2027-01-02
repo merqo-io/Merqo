@@ -24,7 +24,8 @@ folder is gated by `requireMerqoTeam()` (via `layout.tsx`).
   (`checkAdminContract`); `health/` is the one folder with no tab.
 - `(overview)/` — the `/admin` page and its skeleton; see its README.
 - `attention-items.tsx` — `attentionItems()`, the loaded data mapped to the
-  attention rows.
+  attention rows. Plan payments marked as paid come first; a failed read of
+  them shows as its own row.
 - `support-message-row.tsx` — `SupportMessageRow`, a message's kit, category,
   body and Resolve button.
 - `paged-list.tsx` — client pager over keyed children.

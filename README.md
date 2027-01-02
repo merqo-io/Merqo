@@ -18,7 +18,7 @@ This app is the public brand landing plus a role-gated operator console:
 - `/admin/products` — per-kit health from the metrics API
 - `/admin/feedback` — vendor NPS + comments per kit
 - `/admin/activity` — the admin-audit trail, filtered by action, date and vendor
-- `/admin/plan-orders` — PayNow plan orders (monthly or yearly, founder price when eligible) paid through PayKit, with Check payment, Confirm payment, Retry grant and Cancel; the whole feature is off unless `PLAN_ORDERS_ENABLED=true` (env: `PLAN_ORDERS_ENABLED`, `PLAN_ORDERS_RETURN_ORIGIN`, `PAYKIT_URL`, `PAYKIT_KIT_SECRET`, `PAYKIT_OWNER_VENDOR_ID`)
+- `/admin/plan-orders` — PayNow plan orders (monthly or yearly, founder price when eligible) paid through PayKit, with Check payment, Confirm payment, Retry grant and Cancel, with a founder Telegram alert and an Overview row when a vendor marks a payment and the income recorded on grant; the whole feature is off unless `PLAN_ORDERS_ENABLED=true` (env: `PLAN_ORDERS_ENABLED`, `PLAN_ORDERS_RETURN_ORIGIN`, `PAYKIT_URL`, `PAYKIT_KIT_SECRET`, `PAYKIT_OWNER_VENDOR_ID`, `PAYKIT_CALLBACK_SECRET`)
 - `/about` — public "Why merqo" page: the QKit origin story and a
   founder/business-name line matching `/legal/terms`'s phrasing
 - `/faq` — public FAQ page on the shared `FaqPage` from `@merqo/ui`

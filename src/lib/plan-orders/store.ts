@@ -34,7 +34,7 @@ export interface PlanOrder {
   problem: string | null;
 }
 
-export type GrantedBy = "cron" | "return" | "admin";
+export type GrantedBy = "cron" | "return" | "admin" | "callback";
 
 /** Who is driving a grant; the admin id is kept when an admin does. */
 export interface GrantActor {
