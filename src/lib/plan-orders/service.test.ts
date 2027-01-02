@@ -784,7 +784,7 @@ describe("rejectOrder", () => {
         ? [
             [
               "order-1",
-              ["paid_claimed", "pending"],
+              ["paid_claimed", "pending", "expired"],
               { status: "cancelled", problem: PAYMENT_REJECTED },
             ],
           ]

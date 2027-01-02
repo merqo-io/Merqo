@@ -118,7 +118,7 @@ export function paykitReviewUrl(transactionId: string): string | null {
   if (!url) return null;
   const path = `dashboard/confirm/${encodeURIComponent(transactionId)}`;
   const base = url.endsWith("/") ? url : `${url}/`;
-  return URL.canParse(base) ? new URL(path, base).toString() : null;
+  return URL.canParse(path, base) ? new URL(path, base).toString() : null;
 }
 
 /** The order's current paykit status, or null when paykit has no such order. */

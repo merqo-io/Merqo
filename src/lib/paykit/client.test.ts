@@ -164,6 +164,7 @@ describe("paykitReviewUrl", () => {
     ["https://paykit.test/", `https://paykit.test/dashboard/confirm/${TX}`],
     ["", null],
     ["paykit.test", null],
+    ["localhost:3000", null],
   ])("builds from %j", (base, expected) => {
     vi.stubEnv("PAYKIT_URL", base);
     expect(paykitReviewUrl(TX)).toBe(expected);

@@ -440,7 +440,7 @@ export type RejectOutcome =
 
 /** Admin rejects a claimed payment that never arrived. PayKit goes first, so its failure leaves the order as it was,
  *  and is asked again after the cancel because it can still confirm; the sweep covers a failure of that check.
- *  A callback may move the order back to pending in between, hence both statuses. */
+ *  A callback may move the order to pending or expired in between, hence the three statuses. */
 export async function rejectOrder(id: string): Promise<RejectOutcome> {
   const order = await getOrder(id);
   if (order?.status !== "paid_claimed" || isClosing(order.problem)) {
@@ -451,10 +451,14 @@ export async function rejectOrder(id: string): Promise<RejectOutcome> {
     remote = await withdrawClaim(id, remote.transaction_id);
   }
   if (remote?.status === "confirmed") return "confirmed";
-  const rejected = await transition(id, ["paid_claimed", "pending"], {
-    status: "cancelled",
-    problem: PAYMENT_REJECTED,
-  });
+  const rejected = await transition(
+    id,
+    ["paid_claimed", "pending", "expired"],
+    {
+      status: "cancelled",
+      problem: PAYMENT_REJECTED,
+    },
+  );
   if (!rejected) return "not_rejectable";
   const paid = await flagIfPaid(order).catch((err: unknown) => {
     console.error("rejected order not checked", id, err);
