@@ -71,7 +71,7 @@ own admin console separately.
 - `format-day.ts`: `formatDay` gives every date on the page as "17 Nov 2026" (Singapore time), with `format-day.test.ts`.
 - `subscription-controls.tsx`: client controls. `GrantSubscriptionForm` (active
   plans only; a "Grant as founder" switch (on by default when it applies, locked off otherwise) and no price field; a "Replace current plan" switch when an active plan exists, period start and "Renews on" date; the founder note and a tap tooltip explaining a locked-off switch sit with the switches),
-  `CancelSubscriptionButton` (confirm with a reason, then the plan runs to the end of the paid period), `RefundEndSubscriptionButton` (confirm with a reason, ends it now and records a refund),
+  `CancelSubscriptionButton` (confirm with a reason, then the plan runs to the end of the paid period), `RefundEndSubscriptionButton` (confirm with a reason, ends it now and records a refund; the dialog says to delete a plan order's payment in Billing),
   `MintEventPassForm`, `CancelEventPassButton`,
   `SettleEventPassButton`, `RepushButton` (confirm). All of them use the shared `AdminActionDialog` with 44px triggers; cancelling and settling a pass need a reason, and a refusal of either is also a toast, since the row can leave the page with its dialog; the grant dialog's wording comes from `grant-summary.ts`. Plan names come from `planLabel` (`qkit` shows as Pro). `subscription-controls.dom.test.tsx` covers them.
 - `subscription-actions.ts`: zod-validated, team-gated server actions

@@ -9,6 +9,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - A Telegram alert to the founder when a vendor marks a plan payment as paid, and a row for it at the top of the admin Overview. A granted plan order is recorded as income automatically. Apply migration `0061`, then set `PAYKIT_CALLBACK_SECRET` and PayKit's callback URL (see `docs/DEPLOY.md`).
+- Staff can reject a claimed plan payment that never arrived, and open it in PayKit from the Plan orders list. The vendor's dashboard then reads "Payment not found".
+- Vendors get an email when a PayNow plan order starts, and when their payment is rejected.
 - A public `GET /api/health` route that answers 200 with a status and timestamp, for the CI smoke check and uptime monitors.
 - A "Send test" button on the profile page's Telegram alerts card, shown while connected, sends a test message so you can check that alerts reach your phone.
 - A vendor's page links to the Activity log scoped to that vendor, which now also finds rows recorded only against their subscriptions, event passes, plan orders, plan requests or support messages.

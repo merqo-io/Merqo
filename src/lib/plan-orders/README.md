@@ -10,10 +10,17 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
 ## Contents
 
 - `flag.ts`: `planOrdersEnabled()`.
+- `late-payment.ts`: payments that meet a cancelled order. `flagIfPaid` flags
+  one and alerts the founder, `flagIfRejected` does so for a payment confirmed
+  while the order was being rejected, `withdrawClaim` unclaims in PayKit.
+- `vendor-email.ts`: `emailVendor(order, kind)`, best effort and never throws.
+  "started" goes once, when the grant is recorded; "payment_not_found" once,
+  from the rejection that wins and only when `rejectOrder` answers `rejected`.
 - `problems.ts`: the `problem` texts that code depends on. `NOT_GRANTED` starts
   the problem of a paid, ungranted order (`PAYKIT_MISMATCH` one that PayKit
   disagrees with); `PAID_AFTER_CANCEL` and `CLOSED_AS_REFUNDED` take a
-  cancelled order out of the payment check. `ALERT_NOT_SENT` ends a problem
+  cancelled order out of the payment check. `PAYMENT_REJECTED` marks an order
+  staff rejected, which stays in that check. `ALERT_NOT_SENT` ends a problem
   whose founder alert failed. `CLOSING_AS_REFUNDED` starts the marker of an
   order part way through a close (`closingMarker`, `isClosing`,
   `problemBeforeClosing`); it keeps the problem it replaced and holds a token
@@ -32,8 +39,9 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   (`raiseStuckProblem`, `clearStuckProblem`, `markAlertUnsent`, `markClosing`,
   `removeClosingMarker`, `clearGrantedMarker`, `closeAsRefundedOrder`,
   `flagCancelledOrder`).
-- `claim-store.ts`: `listClaimedOrders` (`paid_claimed` orders, oldest first)
-  and `returnToPending`, which says when the one-pending index blocks the move.
+- `claim-store.ts`: `listClaimedOrders` (`paid_claimed` orders, oldest first).
+- `pending-store.ts`: `returnToPending`, which puts a claimed order back to
+  `pending` and says when the one-pending index blocks the move.
 - `store.ts`: `merqo.plan_orders` reads and writes (migrations `0049`, `0059`).
   `listOwnOrders` uses the session client so RLS scopes it to the vendor; the
   rest use the service client. `transition` and `claimGrant` are conditional
@@ -104,6 +112,13 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   looked up once more, so a fresh claim is not missed). The callback also runs
   the paid-after-cancel check on an order cancelled while it was reconciling,
   `cancelOrder` (asks PayKit first and refuses a paid or claimed order),
+  `rejectOrder` (admin; a claimed payment that never arrived: refused once
+  PayKit shows it confirmed, withdraws the claim in PayKit, then cancels from
+  `paid_claimed`, `pending` or `expired`. A PayKit failure before the cancel leaves the
+  order as it was, except an unclaim whose response is lost while PayKit no
+  longer shows the claim. After the cancel it runs the paid-after-cancel check
+  and answers `paid_after_cancel` when PayKit shows the payment; if that lookup
+  fails, the payment check catches it later),
   `closeAsRefunded` (admin; for a confirmed order, or one carrying a PayKit
   mismatch, expired ones included. It writes its own closing marker (a retry
   swaps in a new one, so an earlier attempt cannot remove it), takes the grant claim, refuses and
@@ -122,7 +137,7 @@ the whole feature is off unless `PLAN_ORDERS_ENABLED` is exactly `true`.
   `renewal.test.ts`, `service.test.ts`, `store.test.ts` (including the error branch of every query).
 
 `confirmAndGrantOrder(id, { actor, onConfirmed })` returns a
-`ReconcileOutcome` or one of four `ConfirmRefusal` codes. Only a
+`ReconcileOutcome` or one of five `ConfirmRefusal` codes. Only a
 `paid_claimed` order with a PayKit transaction id qualifies. It looks the
 payment up in PayKit first and records a mismatch before anything is
 confirmed, so a disagreeing order is never confirmed. It then confirms the
@@ -138,12 +153,15 @@ payment in PayKit and reconciles to grant. Outcomes:
   is not confirmed and nothing is granted.
 - `closing` (a `ConfirmRefusal`, checked first): the order is being closed as
   refunded.
+- `cancelled` (a `ConfirmRefusal`): PayKit confirmed, but the order was
+  cancelled meanwhile. No plan starts; the order is flagged and the founder
+  alerted, for a refund or a manual grant.
 - Otherwise the reconcile outcome (`granted`, `claimed`, `waiting`,
   `expired`, `unchanged`) after PayKit confirmed.
 
 `onConfirmed` runs once, right after PayKit confirms and before the grant, so
 the caller can audit the confirmation even if the grant then fails or throws.
-It does not run for any refusal or `mismatch`.
+It does not run for `mismatch` or for any refusal but `cancelled`.
 
 Every grant records its actor on the order row (`granted_by` of `cron`,
 `return`, `callback` or `admin`, plus `granted_by_admin_id`). `admin_audit` needs an auth

@@ -28,7 +28,9 @@ PrintKit) and the brand as lowercase "merqo". Later billing settings belong here
   Both need a reason. Clear cap also saves the window start as the form holds
   it, and its dialog says so.
 - `payment-form.tsx`: `PaymentForm`, records a payment by vendor email (the
-  vendor page passes `fixedEmail`).
+  vendor page passes `fixedEmail`). Granted PayNow plan orders are recorded
+  automatically (migration `0061`), so they are not entered by hand; after a
+  refund of one, delete its payment.
 - `payment-list.tsx`, `delete-payment-button.tsx`: the ledger rows and a
   delete that needs a reason and the vendor's email (the amount when there is no
   email) typed.
