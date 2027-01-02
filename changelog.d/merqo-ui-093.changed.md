@@ -1,1 +1,0 @@
-- Cards are flat, without a drop shadow, and the keyboard focus outline is now solid and easier to see on buttons, links and fields (`@merqo/ui` 0.93.0).

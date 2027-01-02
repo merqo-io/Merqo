@@ -18,6 +18,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Cards are flat, without a drop shadow, and the keyboard focus outline is now solid and easier to see on buttons, links and fields (`@merqo/ui` 0.93.0).
 - Fixed: a payment marked after its plan order expired is now picked up, and one that is declined or undone in PayKit returns the order to waiting.
 - Internal: the AI harness follows Protostar 9.0.3, which fixes the docs check on Windows, and the unused `.husky/` hooks are gone. CI skips the staging-sync repeat run, starts less in each job and runs 4 test workers.
 - Fixed: pressing Start in Telegram with an expired connect code no longer gets silence. The bot says it has expired and where to get a new one.
