@@ -1,4 +1,4 @@
-# templatecentral gate baseline v3
+# protostar gate baseline v3
 bundle-size	.	745200
 comments	e2e/global-setup.ts	1
 comments	e2e/plan-orders-db.spec.ts	2

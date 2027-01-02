@@ -1,6 +1,5 @@
 {
-  "protostar_version": "9.0.2",
-  "templatecentral_version": "9.0.2",
+  "protostar_version": "9.0.3",
   "stack": "nextjs",
   "seeded_at": "2026-07-06",
   "reviewed_at": "2026-11-04",
@@ -69,7 +68,7 @@
     "scripts/check-contract.sh": { "origin_hash": "8f104b4043ffafe44556bbd06239943b0a1d3556a7709a2112d7b88a20c9ade7", "path": "scripts/check-contract.sh" },
     "scripts/check-dead-code.sh": { "origin_hash": "679afcd929a1d18c761bd35759a4b51b1b9b2c3f5d4509149604804a1845f5d8", "path": "scripts/check-dead-code.sh" },
     "scripts/check-dockerfile.sh": { "origin_hash": "457d89bc46af47dc811e3b83245200a5b392524071dd1c09d6d667546325abfa", "path": "scripts/check-dockerfile.sh" },
-    "scripts/check-docs.sh": { "origin_hash": "550e3f478f589a5f2e4d20d9b39655a32aacfd75befbd11a6c19b362cd79ebf2", "path": "scripts/check-docs.sh" },
+    "scripts/check-docs.sh": { "origin_hash": "06e91b118d7c20e074ab5975985152d31f6f5bb24f0e0b1aaff3129bf097d961", "path": "scripts/check-docs.sh" },
     "scripts/check-duplicate-tests.sh": { "origin_hash": "b880c8e0da089df3c549dd64ccf7bded81e3f7a2c73531db45058f5853370209", "path": "scripts/check-duplicate-tests.sh" },
     "scripts/check-env-example.sh": { "origin_hash": "1b0a802dde7d710435d064c6ff52a9f2f3b257465b461f634c9b9e05153ba0ee", "path": "scripts/check-env-example.sh" },
     "scripts/check-exclude-reasons.sh": { "origin_hash": "f18c208fab1bc5ba3be3dbaeb4a4ad086b27713b77a60cc1329516367702f34b", "path": "scripts/check-exclude-reasons.sh" },
