@@ -270,6 +270,17 @@ describe("confirmPlanOrderAction", () => {
   });
 });
 
+it.each([
+  ["not_rejectable", /marked as paid/],
+  ["confirmed", /Check payment/],
+  ["paid_after_cancel", /No plan was started/],
+])("explains a %s reject outcome and records it", async (outcome, text) => {
+  m.rejectOrder.mockResolvedValue(outcome);
+  const res = await rejectPlanOrderAction({ id: ID, reason: WHY });
+  expect(res.success === false && res.error).toMatch(text);
+  expect(outcomes()).toEqual(["started", outcome, "failed"]);
+});
+
 describe("retryPlanOrderGrantAction", () => {
   it("keeps the outcome and grant reference", async () => {
     await retryPlanOrderGrantAction({ id: ID });
