@@ -248,6 +248,7 @@ describe("confirmPlanOrderAction", () => {
     ["already_confirmed", /Check payment/],
     ["paykit_not_found", /no record/],
     ["closing", /being closed as refunded/],
+    ["cancelled", /no plan was started/],
   ])("explains a %s refusal and records it failed", async (outcome, text) => {
     m.confirmAndGrantOrder.mockResolvedValue(outcome);
     const res = await confirmPlanOrderAction({ id: ID });
@@ -256,10 +257,10 @@ describe("confirmPlanOrderAction", () => {
     expect(outcomes().at(-1)).toBe("failed");
   });
 
-  it("keeps a dangling PayKit transaction visible", async () => {
-    m.confirmAndGrantOrder.mockResolvedValue("paykit_not_found");
+  it.each(["paykit_not_found", "cancelled"])("logs %s", async (outcome) => {
+    m.confirmAndGrantOrder.mockResolvedValue(outcome);
     await confirmPlanOrderAction({ id: ID });
-    expect(outcomes()).toContain("paykit_not_found");
+    expect(outcomes()).toContain(outcome);
   });
 
   it("records a mismatch as failed while the page shows the problem", async () => {

@@ -722,6 +722,19 @@ describe("confirmAndGrantOrder", () => {
     ).rejects.toThrow("paykit down");
     expect(onConfirmed).toHaveBeenCalledTimes(1);
   });
+
+  it("flags and refuses an order rejected during the confirm", async () => {
+    m.getOrder
+      .mockResolvedValueOnce(claimed())
+      .mockResolvedValue(claimed({ status: "cancelled" }));
+    m.confirmCheckout.mockResolvedValue(remote("confirmed"));
+    expect(await confirmAndGrantOrder("order-1", run())).toBe("cancelled");
+    expect(m.flagCancelledOrder).toHaveBeenCalledWith(
+      "order-1",
+      PAID_AFTER_CANCEL,
+    );
+    expect(m.grantSubscription).not.toHaveBeenCalled();
+  });
 });
 
 describe("cancelOrder", () => {
@@ -750,18 +763,24 @@ describe("rejectOrder", () => {
     m.transition.mockResolvedValue(true);
   });
 
+  const cancelled = "paid_after_cancel";
+
   it.each([
     ["a claim", "claimed", "pending", "rejected"],
     ["a claim already withdrawn", "pending", "pending", "rejected"],
     ["a confirmed lookup", "confirmed", "pending", "confirmed"],
     ["a confirmation at unclaim", "claimed", "confirmed", "confirmed"],
+    ["a confirm after the cancel", "claimed", "pending", cancelled],
   ])("handles %s", async (_name, seen, after, outcome) => {
-    m.lookupCheckout.mockResolvedValue(remote(seen));
+    const later = outcome === cancelled ? "confirmed" : "pending";
+    m.lookupCheckout
+      .mockResolvedValueOnce(remote(seen))
+      .mockResolvedValue(remote(later));
     m.unclaimCheckout.mockResolvedValue(remote(after));
     expect(await rejectOrder("order-1")).toBe(outcome);
     expect(m.unclaimCheckout).toHaveBeenCalledTimes(seen === "claimed" ? 1 : 0);
     expect(m.transition.mock.calls).toEqual(
-      outcome === "rejected"
+      outcome !== "confirmed"
         ? [
             [
               "order-1",
@@ -781,6 +800,14 @@ describe("rejectOrder", () => {
     failing.mockRejectedValueOnce(new Error("down"));
     await expect(rejectOrder("order-1")).rejects.toThrow("down");
     expect(m.transition).not.toHaveBeenCalled();
+  });
+
+  it("carries on when only the unclaim's response is lost", async () => {
+    m.lookupCheckout
+      .mockResolvedValueOnce(remote("claimed"))
+      .mockResolvedValue(remote("pending"));
+    m.unclaimCheckout.mockRejectedValue(new Error("down"));
+    expect(await rejectOrder("order-1")).toBe("rejected");
   });
 
   it.each([

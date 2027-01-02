@@ -112,12 +112,13 @@ export async function unclaimCheckout(
 }
 
 /** PayKit's page where the seller reviews one payment; null when PayKit is not
- *  configured. */
+ *  configured or its address is malformed, so the page still renders. */
 export function paykitReviewUrl(transactionId: string): string | null {
   const url = process.env.PAYKIT_URL;
   if (!url) return null;
   const path = `dashboard/confirm/${encodeURIComponent(transactionId)}`;
-  return new URL(path, url.endsWith("/") ? url : `${url}/`).toString();
+  const base = url.endsWith("/") ? url : `${url}/`;
+  return URL.canParse(base) ? new URL(path, base).toString() : null;
 }
 
 /** The order's current paykit status, or null when paykit has no such order. */
