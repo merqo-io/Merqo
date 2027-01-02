@@ -5,8 +5,9 @@
 The enforcement-layer scripts `.claude/settings.json` wires up as Claude
 Code hooks — kept as standalone files (not inlined `node -e` one-liners in
 `settings.json`) so they're readable, testable, and integrity-checked via
-`.claude/harness.json`. See `AGENTS.md`'s "AI Harness" section for the full
-behavioral description of each hook and the events they're wired to.
+`.claude/harness.json`. See `docs/harness.md` and
+`docs/meta/ai-harness-reference.md` for the full behavioral description of each
+hook and the events they're wired to.
 
 ## Contents
 

@@ -1,9 +1,9 @@
 # .claude
 
 Claude Code project configuration for merqo — hooks, skills, and the
-Protostar harness manifest. See `AGENTS.md`'s "AI Harness" section for
-the full behavioral description of every hook and gate; this file is just a
-map of what lives where.
+Protostar harness manifest. See `docs/harness.md` for the full
+behavioral description of every hook and gate; this file is just a map of what
+lives where.
 
 ## Contents
 
