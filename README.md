@@ -266,7 +266,8 @@ secrets and administrative writes use server-only service clients, so
 - Plans/specs: `docs/superpowers/`
 - AI harness/hooks/skills map: `.claude/README.md`
 
-See `AGENTS.md` for full engineering rules, harness details, and skills.
+Engineering rules: `AGENTS.md` and `docs/CONSTITUTION.md`. Harness details:
+`docs/harness.md`. Project skills: `.claude/skills/`.
 
 ### Complete administrative reads
 
@@ -286,7 +287,7 @@ path (Windows: `C:/Program Files/Git/cmd/git.exe`; Unix: `/usr/bin/git`).
 
 The shared UI dependency is pinned to immutable commit ab2e6b1d997586ac49cd10eb9d21712463b6db69, tagged `v0.73.2`, carrying the reviewed upload lifecycle, storage URL validation and safe money parsing fixes. Since `v0.32.1`, `Section` title tooltips and default-mode `InfoTooltip`s open on a tap as well as on hover and keyboard focus. Since `v0.32.2` every info icon also takes taps through a 44px touch area on touch devices. Since `v0.32.3` a long tooltip wraps inside the viewport. Since `v0.34.2` a server action that ends in `redirect()` counts as navigation, not an error. pnpm 11.10 permits preparation only for that exact locked source URL; update the dependency and its build allowlist together.
 
-The AI harness follows Protostar 9.0.2: hook commands are anchored on the project directory, and the guard against committing to `main` reads the branch of the directory a command runs in (a strict `&&` chain only by the directories git runs in). The dependency audit is the fail-closed `bash .claude/ci-gates.sh deps`, with expiring suppressions only in `.claude/dep-audit-allow.txt`. The dated entry in `AGENTS.md` lists what was adopted.
+The AI harness follows Protostar 9.0.3: hook commands are anchored on the project directory, and the guard against committing to `main` reads the branch of the directory a command runs in (a strict `&&` chain only by the directories git runs in). The dependency audit is the fail-closed `bash .claude/ci-gates.sh deps`, with expiring suppressions only in `.claude/dep-audit-allow.txt`. The dated entries in `docs/meta/templatecentral-adoption-log.md` list what was adopted.
 
 ## Security headers and MFA
 

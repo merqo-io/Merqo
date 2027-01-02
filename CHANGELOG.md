@@ -17,6 +17,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Internal: the AI harness follows Protostar 9.0.3, which fixes the docs check on Windows, and the unused `.husky/` hooks are gone. CI skips the staging-sync repeat run, starts less in each job and runs 4 test workers.
 - Fixed: pressing Start in Telegram with an expired connect code no longer gets silence. The bot says it has expired and where to get a new one.
 - Fixed: the Activity log and a vendor's Recent activity no longer show a billing open date or event pass start one day early. Timestamps are now printed as Singapore days, including in rows already logged. No stored data changes.
 - On the profile page's Telegram alerts card, Send test sits beside Disconnect in the card footer, and both take the full width on phones. Bumped `@merqo/ui` from 0.91.0 to 0.92.0.
