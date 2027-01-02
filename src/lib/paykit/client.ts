@@ -96,6 +96,31 @@ export async function confirmCheckout(
   return parsed.data;
 }
 
+/** Withdraw a claimed payment. PayKit leaves a confirmed one as it is and
+ *  says so in the returned status. */
+export async function unclaimCheckout(
+  transactionId: string,
+): Promise<PaykitLookup> {
+  const res = await call(
+    `/api/v1/checkout/${encodeURIComponent(transactionId)}/unclaim`,
+    { method: "POST" },
+  );
+  if (!res.ok) throw new PaykitError(`PayKit unclaim ${res.status}`);
+  const parsed = lookupSchema.safeParse(await res.json().catch(() => null));
+  if (!parsed.success) throw new PaykitError("PayKit unclaim shape");
+  return parsed.data;
+}
+
+/** PayKit's page where the seller reviews one payment; null when PayKit is not
+ *  configured or its address is malformed, so the page still renders. */
+export function paykitReviewUrl(transactionId: string): string | null {
+  const url = process.env.PAYKIT_URL;
+  if (!url) return null;
+  const path = `dashboard/confirm/${encodeURIComponent(transactionId)}`;
+  const base = url.endsWith("/") ? url : `${url}/`;
+  return URL.canParse(path, base) ? new URL(path, base).toString() : null;
+}
+
 /** The order's current paykit status, or null when paykit has no such order. */
 export async function lookupCheckout(
   orderRef: string,

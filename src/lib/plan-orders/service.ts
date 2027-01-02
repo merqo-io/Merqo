@@ -26,7 +26,6 @@ import {
   type PlanOrder,
 } from "./store";
 import {
-  alertFounder,
   coveredByOtherPlan,
   grantClaimed,
   markStuck,
@@ -37,11 +36,11 @@ import {
   CLOSED_AS_REFUNDED,
   isClosing,
   NOT_GRANTED,
-  PAID_AFTER_CANCEL,
   PAYKIT_MISMATCH,
+  PAYMENT_REJECTED,
 } from "./problems";
 import { returnToPending } from "./pending-store";
-import { flagCancelledOrder } from "./stuck-store";
+import { flagIfPaid, flagIfRejected, withdrawClaim } from "./late-payment";
 import { earlyRenewalCopy, renewalState } from "./renewal";
 import { planOrdersOrigin } from "./site-origin";
 import { notifyFounder, planOrderClaimedAlertText } from "@/lib/founder-alert";
@@ -392,7 +391,11 @@ export async function reconcileOrder(
 }
 
 export type ConfirmRefusal =
-  "not_confirmable" | "already_confirmed" | "paykit_not_found" | "closing";
+  | "not_confirmable"
+  | "already_confirmed"
+  | "paykit_not_found"
+  | "closing"
+  | "cancelled";
 
 /** Admin asserts the money arrived: confirm the payment in paykit, then grant
  *  through the normal reconcile path. Only a vendor-claimed order qualifies, so
@@ -416,7 +419,9 @@ export async function confirmAndGrantOrder(
   const confirmed = await confirmCheckout(order.paykitTransactionId);
   if (!confirmed) return "paykit_not_found";
   await opts.onConfirmed?.();
-  return reconcileOrder(id, opts);
+  const outcome = await reconcileOrder(id, opts);
+  if (outcome !== "unchanged") return outcome;
+  return (await flagIfRejected(id)) ? "cancelled" : outcome;
 }
 
 /** Cancel an order nobody has paid. paykit is asked first: an order it shows
@@ -430,25 +435,43 @@ export async function cancelOrder(id: string): Promise<boolean> {
   return transition(id, ["pending", "paid_claimed"], { status: "cancelled" });
 }
 
+export type RejectOutcome =
+  "rejected" | "not_rejectable" | "confirmed" | "paid_after_cancel";
+
+/** Admin rejects a claimed payment that never arrived. PayKit goes first, so its failure leaves the order as it was,
+ *  and is asked again after the cancel because it can still confirm; the sweep covers a failure of that check.
+ *  A callback may move the order to pending or expired in between, hence the three statuses. */
+export async function rejectOrder(id: string): Promise<RejectOutcome> {
+  const order = await getOrder(id);
+  if (order?.status !== "paid_claimed" || isClosing(order.problem)) {
+    return "not_rejectable";
+  }
+  let remote = await lookupCheckout(id);
+  if (remote?.status === "claimed") {
+    remote = await withdrawClaim(id, remote.transaction_id);
+  }
+  if (remote?.status === "confirmed") return "confirmed";
+  const rejected = await transition(
+    id,
+    ["paid_claimed", "pending", "expired"],
+    {
+      status: "cancelled",
+      problem: PAYMENT_REJECTED,
+    },
+  );
+  if (!rejected) return "not_rejectable";
+  const paid = await flagIfPaid(order).catch((err: unknown) => {
+    console.error("rejected order not checked", id, err);
+    return false;
+  });
+  return paid ? "paid_after_cancel" : "rejected";
+}
+
 export interface SweepResult {
   checked: number;
   granted: number;
   expired: number;
   failed: number;
-}
-
-/** A cancelled order's PayNow page stays payable, so a payment on one is
- *  flagged for an admin. It is never granted and its status never changes. */
-async function flagIfPaid(order: PlanOrder): Promise<void> {
-  const remote = await lookupCheckout(order.id);
-  if (remote?.status !== "claimed" && remote?.status !== "confirmed") return;
-  if (await flagCancelledOrder(order.id, PAID_AFTER_CANCEL)) {
-    await alertFounder(
-      order.id,
-      PAID_AFTER_CANCEL,
-      `Plan order ${order.id}: ${PAID_AFTER_CANCEL}`,
-    );
-  }
 }
 
 /** PayKit's payment notice is only a hint, so the status is looked up. An order

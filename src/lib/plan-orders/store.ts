@@ -213,7 +213,7 @@ export async function setCheckout(
 export async function transition(
   id: string,
   from: PlanOrderStatus[],
-  patch: { status: PlanOrderStatus; confirmedAt?: string },
+  patch: { status: PlanOrderStatus; confirmedAt?: string; problem?: string },
 ): Promise<boolean> {
   const supabase = await createServiceClient();
   const { data, error } = await supabase
@@ -221,6 +221,7 @@ export async function transition(
     .update({
       status: patch.status,
       ...(patch.confirmedAt ? { confirmed_at: patch.confirmedAt } : {}),
+      ...(patch.problem ? { problem: patch.problem } : {}),
     })
     .eq("id", id)
     .in("status", from)

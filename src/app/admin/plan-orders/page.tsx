@@ -6,9 +6,10 @@ import {
   PageHeader,
   formatMoney,
 } from "@merqo/ui";
-import { Badge } from "@merqo/ui/primitives";
+import { Badge, Button } from "@merqo/ui/primitives";
 import { requireMerqoTeam } from "@/lib/team";
 import { planOrdersEnabled } from "@/lib/plan-orders/flag";
+import { paykitReviewUrl } from "@/lib/paykit/client";
 import {
   listRecentOrders,
   vendorEmail,
@@ -20,6 +21,7 @@ import {
   CLOSED_AS_REFUNDED,
   CLOSING_AS_REFUNDED,
   isClosing,
+  PAYMENT_REJECTED,
 } from "@/lib/plan-orders/problems";
 import { PagedList } from "../paged-list";
 import { OrderButtons } from "./order-buttons";
@@ -64,10 +66,41 @@ function ProblemLine({
   if (problem === CLOSED_AS_REFUNDED) {
     return <p className="text-xs text-muted-foreground">Closed as refunded.</p>;
   }
+  if (problem === PAYMENT_REJECTED) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        Rejected, payment not found.
+      </p>
+    );
+  }
   return (
     <p className="text-xs text-destructive">
       Needs attention: {isClosing(problem) ? CLOSING_AS_REFUNDED : problem}
     </p>
+  );
+}
+
+function PaymentReference({ order }: { order: PlanOrder }) {
+  const txId = order.paykitTransactionId;
+  if (!txId) return null;
+  const review = order.status === "paid_claimed" ? paykitReviewUrl(txId) : null;
+  return (
+    <div className="mt-1 text-xs text-muted-foreground">
+      <p className="break-all">PayKit payment {txId}</p>
+      {review ? (
+        <>
+          <Button asChild variant="link" className="min-h-11 px-0">
+            <a href={review} target="_blank" rel="noreferrer">
+              Review in PayKit
+            </a>
+          </Button>
+          <p>
+            Sign in to PayKit with the seller account. Declining there does not
+            tell the vendor.
+          </p>
+        </>
+      ) : null}
+    </div>
   );
 }
 
@@ -84,7 +117,8 @@ function orderActions(o: PlanOrder) {
     stuck,
     closeOnly: closing || expired,
     confirmable: !closing && o.status === "paid_claimed",
-    cancellable: !closing && ["pending", "paid_claimed"].includes(o.status),
+    rejectable: !closing && o.status === "paid_claimed",
+    cancellable: !closing && o.status === "pending",
     // A live claim means a grant is running, except on an order part way
     // through a close, whose button must stay reachable.
     closable:
@@ -157,6 +191,7 @@ export default async function PlanOrdersPage() {
                     </p>
                   ) : null}
                   <ProblemLine problem={o.problem} open={actions.open} />
+                  <PaymentReference order={o} />
                 </div>
                 <OrderButtons
                   id={o.id}

@@ -160,6 +160,18 @@ describe("PlanOrdersSection plan rows", () => {
     await renderSection();
     expect(screen.getByText("Pro: Waiting for your payment")).toBeTruthy();
   });
+
+  it.each([
+    ["the latest", [], "Pro: Payment not found"],
+    ["an older one", [order({ planSlug: "qkit", status: "pending" })], null],
+  ])("shows a rejected order only while %s", async (_name, newer, line) => {
+    const problem = "payment not found, rejected by staff";
+    const old = { planSlug: "qkit", status: "cancelled", problem };
+    m.listOwnOrders.mockResolvedValue([...newer, order(old)]);
+    await renderSection();
+    const shown = screen.queryByText("Pro: Payment not found");
+    expect(shown?.textContent ?? null).toBe(line);
+  });
 });
 
 describe("PlanOrdersSection granted orders", () => {

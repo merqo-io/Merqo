@@ -14,6 +14,7 @@ vi.mock("./actions", () => ({}));
 
 import { ADMIN_MAIN } from "@merqo/ui";
 import PlanOrdersPage from "./page";
+import { PAYMENT_REJECTED } from "@/lib/plan-orders/problems";
 
 const order = (over: Partial<PlanOrder>): PlanOrder => ({
   id: "order-1",
@@ -111,6 +112,24 @@ describe("plan orders admin page", () => {
     const buttons = await show({ problem: null });
     expect(buttons).toContain("Confirm payment");
     expect(buttons).not.toContain("Close as refunded");
+  });
+
+  it("offers reject and the PayKit review link on a claimed order", async () => {
+    vi.stubEnv("PAYKIT_URL", "https://paykit.test");
+    const buttons = await show({});
+    expect(buttons).toContain("Reject");
+    expect(buttons).not.toContain("Cancel");
+    expect(
+      screen.getByRole("link", { name: "Review in PayKit" }),
+    ).toHaveAttribute("href", "https://paykit.test/dashboard/confirm/tx-1");
+  });
+
+  it("shows a rejected order as closed, not as needing attention", async () => {
+    await show({ status: "cancelled", problem: PAYMENT_REJECTED });
+    expect(
+      screen.getByText("Rejected, payment not found."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Needs attention/)).not.toBeInTheDocument();
   });
 
   it("keeps showing a problem whose alert did not send", async () => {

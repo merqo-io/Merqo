@@ -148,7 +148,11 @@ export default async function BillingPage() {
         />
       </Section>
 
-      <Section surface="elevated" title="Record a payment">
+      <Section
+        surface="elevated"
+        title="Record a payment"
+        description="PayNow plan orders are recorded automatically. Do not record them by hand."
+      >
         <PaymentForm today={sgDayKey(now)} />
       </Section>
 

@@ -12,6 +12,7 @@ import {
   confirmAndGrantOrder,
   isStuckGrant,
   reconcileOrder,
+  rejectOrder,
 } from "@/lib/plan-orders/service";
 import { closeAsRefunded } from "@/lib/plan-orders/close";
 import { getOrder } from "@/lib/plan-orders/store";
@@ -114,6 +115,8 @@ const CONFIRM_REFUSALS: Record<string, string> = {
   paykit_not_found: "PayKit has no record of that payment. Check the order.",
   closing:
     "This order is being closed as refunded. Use Close as refunded to finish.",
+  cancelled:
+    "The payment is confirmed in PayKit, but the order was cancelled, so no plan was started. Refund it or grant the plan by hand.",
 };
 
 export async function confirmPlanOrderAction(
@@ -140,7 +143,10 @@ export async function confirmPlanOrderAction(
           onConfirmed: () => note({ outcome: "confirmed_in_paykit" }),
         });
         if (outcome in CONFIRM_REFUSALS) {
-          if (outcome === "paykit_not_found") await note({ outcome });
+          if (outcome === "paykit_not_found" || outcome === "cancelled") {
+            await note({ outcome });
+            refresh();
+          }
           return { success: false, error: CONFIRM_REFUSALS[outcome] };
         }
         await note({ outcome, ...(await orderState(id)) });
@@ -228,6 +234,39 @@ export async function cancelPlanOrderAction(
         return { success: true };
       } catch (err) {
         return failure("cancelPlanOrderAction", err);
+      }
+    },
+  );
+}
+
+const REJECT_REFUSALS = {
+  not_rejectable: "Only an order the vendor marked as paid can be rejected.",
+  confirmed: "PayKit shows that payment as confirmed. Use Check payment.",
+  paid_after_cancel:
+    "The order is cancelled, but PayKit now shows the payment as made. No plan was started. Check your bank app, then refund it or grant the plan by hand.",
+};
+
+export async function rejectPlanOrderAction(
+  input: z.input<typeof reasonSchema>,
+): Promise<ActionResult> {
+  await requireMerqoTeam();
+  const parsed = reasonSchema.safeParse(input);
+  if (!planOrdersEnabled() || !parsed.success) {
+    return { success: false, error: GENERIC_ERROR };
+  }
+  const { id, reason } = parsed.data;
+  return runAdminAction(
+    "merqo.plan-order.reject",
+    { targetId: id, reason },
+    async ({ actorId }) => {
+      try {
+        const outcome = await rejectOrder(id);
+        refresh();
+        if (outcome === "rejected") return { success: true };
+        await noteResult(actorId, "merqo.plan-order.reject", id, { outcome });
+        return { success: false, error: REJECT_REFUSALS[outcome] };
+      } catch (err) {
+        return failure("rejectPlanOrderAction", err);
       }
     },
   );

@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   reconcileOrder: vi.fn(),
   confirmAndGrantOrder: vi.fn(),
   cancelOrder: vi.fn(),
+  rejectOrder: vi.fn(),
   closeAsRefunded: vi.fn(),
   getOrder: vi.fn(),
   isStuckGrant: vi.fn(),
@@ -20,6 +21,7 @@ vi.mock("@/lib/plan-orders/service", () => ({
   reconcileOrder: m.reconcileOrder,
   confirmAndGrantOrder: m.confirmAndGrantOrder,
   cancelOrder: m.cancelOrder,
+  rejectOrder: m.rejectOrder,
   isStuckGrant: m.isStuckGrant,
 }));
 vi.mock("@/lib/plan-orders/close", () => ({
@@ -33,6 +35,7 @@ import {
   checkPlanOrderAction,
   closeRefundedPlanOrderAction,
   confirmPlanOrderAction,
+  rejectPlanOrderAction,
   retryPlanOrderGrantAction,
 } from "./actions";
 
@@ -85,6 +88,13 @@ const ACTIONS = [
     service: m.cancelOrder,
   },
   {
+    name: "reject",
+    capability: "merqo.plan-order.reject",
+    run: () => rejectPlanOrderAction({ id: ID, reason: WHY }),
+    bad: () => rejectPlanOrderAction({ id: "nope", reason: WHY }),
+    service: m.rejectOrder,
+  },
+  {
     name: "close",
     capability: "merqo.plan-order.close-refunded",
     run: () => closeRefundedPlanOrderAction({ id: ID, reason: WHY }),
@@ -104,6 +114,7 @@ beforeEach(() => {
   m.getOrder.mockResolvedValue({ status: "granted", grantRef: "sub-1" });
   m.confirmAndGrantOrder.mockResolvedValue("granted");
   m.cancelOrder.mockResolvedValue(true);
+  m.rejectOrder.mockResolvedValue("rejected");
   m.isStuckGrant.mockReturnValue(true);
   m.closeAsRefunded.mockResolvedValue("closed");
 });
@@ -237,6 +248,7 @@ describe("confirmPlanOrderAction", () => {
     ["already_confirmed", /Check payment/],
     ["paykit_not_found", /no record/],
     ["closing", /being closed as refunded/],
+    ["cancelled", /no plan was started/],
   ])("explains a %s refusal and records it failed", async (outcome, text) => {
     m.confirmAndGrantOrder.mockResolvedValue(outcome);
     const res = await confirmPlanOrderAction({ id: ID });
@@ -245,10 +257,10 @@ describe("confirmPlanOrderAction", () => {
     expect(outcomes().at(-1)).toBe("failed");
   });
 
-  it("keeps a dangling PayKit transaction visible", async () => {
-    m.confirmAndGrantOrder.mockResolvedValue("paykit_not_found");
+  it.each(["paykit_not_found", "cancelled"])("logs %s", async (outcome) => {
+    m.confirmAndGrantOrder.mockResolvedValue(outcome);
     await confirmPlanOrderAction({ id: ID });
-    expect(outcomes()).toContain("paykit_not_found");
+    expect(outcomes()).toContain(outcome);
   });
 
   it("records a mismatch as failed while the page shows the problem", async () => {
@@ -256,6 +268,17 @@ describe("confirmPlanOrderAction", () => {
     expect(await confirmPlanOrderAction({ id: ID })).toEqual({ success: true });
     expect(outcomes()).toEqual(["started", "mismatch", "failed"]);
   });
+});
+
+it.each([
+  ["not_rejectable", /marked as paid/],
+  ["confirmed", /Check payment/],
+  ["paid_after_cancel", /No plan was started/],
+])("explains a %s reject outcome and records it", async (outcome, text) => {
+  m.rejectOrder.mockResolvedValue(outcome);
+  const res = await rejectPlanOrderAction({ id: ID, reason: WHY });
+  expect(res.success === false && res.error).toMatch(text);
+  expect(outcomes()).toEqual(["started", outcome, "failed"]);
 });
 
 describe("retryPlanOrderGrantAction", () => {

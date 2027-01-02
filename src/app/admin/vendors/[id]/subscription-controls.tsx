@@ -293,7 +293,7 @@ export function RefundEndSubscriptionButton({
       className="min-h-11 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
       title={`Refund and end ${label} for ${email} now?`}
       description={closing.wrap(
-        "Merqo does not move money: send the refund yourself, this only records it. Your reason is saved with this action in the activity log.",
+        "Merqo does not move money: send the refund yourself, this only records it. If a plan order paid for it, also delete that payment in Billing so the income total stays right. Your reason is saved with this action in the activity log.",
       )}
       consequence="Their kits drop to Free right away unless another plan or pass covers them."
       confirmLabel="Refund and end now"

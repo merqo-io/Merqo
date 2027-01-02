@@ -7,6 +7,10 @@ export const PAID_AFTER_CANCEL =
  *  finished: it is never granted or checked for a payment again. */
 export const CLOSED_AS_REFUNDED = "closed as refunded";
 
+/** Staff found no money for a payment the vendor claimed, and cancelled the
+ *  order. */
+export const PAYMENT_REJECTED = "payment not found, rejected by staff";
+
 /** Starts the problem of a paid order that has not been granted. Gaining it is
  *  what alerts the founder, and a grant removes it; any other problem is a
  *  note that outlives the grant. */
