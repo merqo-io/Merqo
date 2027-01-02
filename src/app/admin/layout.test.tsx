@@ -69,9 +69,10 @@ describe("AdminLayout", () => {
     await show();
 
     expect(tabs()).toEqual(TABS);
-    expect(
-      screen.getByRole("link", { name: "Merqo admin home" }),
-    ).toHaveAttribute("href", "/admin");
+    const home = screen.getByRole("link", { name: "Merqo admin home" });
+    expect(home).toHaveAttribute("href", "/admin");
+    expect(home).toHaveClass("focus-visible:ring-2", "focus-visible:ring-ring");
+    expect(home.className).not.toMatch(/ring-\[3px\]|ring-ring\/50/);
     expect(screen.getByText("page content")).toBeInTheDocument();
     expect(screen.getByRole("contentinfo")).toBeInTheDocument();
     expect(

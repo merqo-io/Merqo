@@ -22,7 +22,8 @@ or scoped to `dashboard/`/`landing/`.
 - `dashboard-nav.test.tsx` — RTL tests: wordmark/badge, active-link rule,
   kit switcher, trigger subtitle/initials, menu-item order (no Plan item),
   the switch link, the collapse breakpoint (default `sm`, and `xl`),
-  Feedback/Get-help submit wiring and sign-out.
+  Feedback/Get-help submit wiring, sign-out and the wordmark link's 2px focus
+  ring.
 - `dashboard-tour.tsx` — `DashboardTour({ seen })`: thin adapter wiring
   merqo's own step content (`tour-steps.ts`), `markTourSeen`, and routing
   into `@merqo/ui`'s shared `DashboardTour`, which owns the tour mechanism
