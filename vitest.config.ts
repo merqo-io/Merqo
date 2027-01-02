@@ -1,10 +1,10 @@
 import { defineConfig } from "vitest/config";
 import { fileURLToPath } from "node:url";
 
+// Test workers: 4 on GitHub Actions only; CI is also set by local gate runs, which should stay at 2.
 export default defineConfig({
   envDir: false,
   test: {
-    // Not CI: local gate runs set that too and should stay at 2.
     maxWorkers: process.env.GITHUB_ACTIONS ? 4 : 2,
     environment: "node",
     globals: true,
